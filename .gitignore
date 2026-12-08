@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+runs/
+.lavish/
+*.log
+docs/01*
