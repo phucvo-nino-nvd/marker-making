@@ -8,7 +8,7 @@ import spyrrow
 
 from checker import check, set_area
 
-TIME_BUDGET = 100
+TIME_BUDGET = 105
 ATTEMPT_SECONDS = 15
 SEPARATION = 1.001
 CIRCLE_SIDES = 32
@@ -22,11 +22,11 @@ def shape(p):
     return [(r * math.cos(2 * math.pi * k / CIRCLE_SIDES), r * math.sin(2 * math.pi * k / CIRCLE_SIDES)) for k in range(CIRCLE_SIDES)]
 
 
-def pack(inp, n, seconds, seed):
+def pack(inp, n, seconds, seed, initial=None):
     pieces = inp["pieces"]
     items = [spyrrow.Item(str(i), shape(p), demand=p["quantity"] * n, allowed_orientations=None) for i, p in enumerate(pieces)]
     config = spyrrow.StripPackingConfig(total_computation_time=seconds, min_items_separation=SEPARATION, seed=seed)
-    sol = spyrrow.StripPackingInstance("", inp["W"], items).solve(config)
+    sol = spyrrow.StripPackingInstance("", inp["W"], items).solve(config, initial_solution=initial)
     copies, placements = [0] * len(pieces), []
     for it in sol.placed_items:
         i = int(it.id)
@@ -41,7 +41,7 @@ def pack(inp, n, seconds, seed):
         else:
             pl["vertices"] = [[round(tx + c * x - s * y, 12), round(ty + s * x + c * y, 12)] for x, y in p["vertices"]]
         placements.append(pl)
-    return sol.width, {"placements": placements}
+    return sol.width, {"placements": placements}, sol
 
 
 def write(path, out):
@@ -55,9 +55,9 @@ def solve(inp, path, budget=TIME_BUDGET):
     write(path, {"placements": []})
     L = inp["L"]
     upper = int(L * inp["W"] // set_area(inp))
-    n, best, seed = max(1, int(upper * START_FILL)), 0, 0
+    n, best, seed, warm = max(1, int(upper * START_FILL)), 0, 0, {}
     while n <= upper and (left := budget - (time.monotonic() - start)) >= 1:
-        width, out = pack(inp, n, min(ATTEMPT_SECONDS, int(left)), seed)
+        width, out, sol = pack(inp, n, min(ATTEMPT_SECONDS, int(left)), seed, warm.get(n))
         ok = check(inp, out)["valid"]
         print(f"n={n} width={width:.0f} ok={ok} t={time.monotonic() - start:.0f}s", file=sys.stderr)
         estimate = int(n * L / width)
@@ -65,6 +65,7 @@ def solve(inp, path, budget=TIME_BUDGET):
             write(path, out)
             best, n = n, max(n + 1, estimate)
         else:
+            warm[n] = min(sol, warm.get(n, sol), key=lambda s: s.width)
             n = max(best + 1, min(n - 1, estimate))
         seed += 1
     return best
