@@ -57,7 +57,12 @@ def solve(inp, path, budget=TIME_BUDGET):
     upper = int(L * inp["W"] // set_area(inp))
     n, best, seed, warm = max(1, int(upper * START_FILL)), 0, 0, {}
     while n <= upper and (left := budget - (time.monotonic() - start)) >= 1:
-        width, out, sol = pack(inp, n, min(ATTEMPT_SECONDS, int(left)), seed, warm.get(n))
+        try:
+            width, out, sol = pack(inp, n, min(ATTEMPT_SECONDS, int(left)), seed, warm.get(n))
+        except ValueError:
+            print(f"n={n} warm rejected", file=sys.stderr)
+            del warm[n]
+            continue
         ok = check(inp, out)["valid"]
         print(f"n={n} width={width:.0f} ok={ok} t={time.monotonic() - start:.0f}s", file=sys.stderr)
         estimate = int(n * L / width)
