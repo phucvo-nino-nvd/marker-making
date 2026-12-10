@@ -2,7 +2,7 @@ use jagua_rs::Instant;
 use pyo3::Python;
 use sparrow::util::terminator::Terminator;
 use std::cell::Cell;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
@@ -12,6 +12,8 @@ pub struct PythonTerminator {
     // This is to circumvent the fact that kill borrow immutably but there is two loops: exploration and compression
     finished: RwLock<Cell<bool>>,
     pub eval_budget: Option<EvalBudget>,
+    /// Set by the solution listener once a feasible layout reaches the target width
+    pub reached: Arc<AtomicBool>,
 }
 
 /// Stops each phase after a number of evaluations instead of (or before) its time limit,
@@ -50,6 +52,7 @@ impl EvalBudget {
 impl Terminator for PythonTerminator {
     fn kill(&self) -> bool {
         self.finished.read().expect("I fucked up the lock mechanism").get()
+            || self.reached.load(Ordering::Relaxed)
             || self.timeout.is_some_and(|timeout| Instant::now() > timeout)
             || self.eval_budget.as_ref().is_some_and(EvalBudget::exhausted)
             || (Python::attach(|py| match py.check_signals() {

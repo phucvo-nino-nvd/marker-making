@@ -22,7 +22,7 @@ use sparrow::util::listener::{
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -634,10 +634,17 @@ impl SolutionListener for ProgressListener {
 struct SolListener {
     progress: Option<ProgressListener>,
     evals: Arc<AtomicU64>,
+    target_width: Option<f32>,
+    reached: Arc<AtomicBool>,
 }
 
 impl SolutionListener for SolListener {
     fn report(&mut self, report: ReportType, solution: &SPSolution) {
+        if matches!(report, ReportType::ExplFeas | ReportType::CmprFeas)
+            && self.target_width.is_some_and(|w| solution.strip_width() <= w)
+        {
+            self.reached.store(true, Ordering::Relaxed);
+        }
         if let Some(p) = self.progress.as_mut() {
             p.report(report, solution);
         }
@@ -747,6 +754,8 @@ fn all_unique(strings: &[&str]) -> bool {
 ///       Must be strictly positive. Defaults to 50, sparrow's default.
 ///     n_focussed_samples (int, optional): Number of placements sampled around the item's current position for each item move.
 ///       Can be 0. Defaults to 25, sparrow's default.
+///     target_width (Optional[float], optional): Stop as soon as a feasible layout at most this wide is found,
+///       instead of compressing further until the time limit. Defaults to None (no target).
 ///
 /// Raises:
 ///     ValueError: If the combination of time arguments is invalid, if `max_evaluations` is 0, or if an advanced option has an invalid value.
@@ -771,6 +780,7 @@ struct StripPackingConfigPy {
     strike_limit: Option<usize>,
     n_container_samples: usize,
     n_focussed_samples: usize,
+    target_width: Option<f32>,
 }
 
 impl StripPackingConfigPy {
@@ -826,7 +836,7 @@ impl StripPackingConfigPy {
 impl StripPackingConfigPy {
     #[new]
     #[allow(clippy::too_many_arguments)]
-    #[pyo3(signature = (early_termination=true,quadtree_depth=None,min_items_separation=None,total_computation_time=600,exploration_time=None,compression_time=None,num_workers=None,seed=None,max_evaluations=None,narrow_concavity_cutoff=None,poly_simpl_tolerance=DEFAULT_POLY_SIMPL_TOLERANCE,max_conseq_failed_attempts=None,compression_failure_decay_ratio=None,iter_no_imprv_limit=None,strike_limit=None,n_container_samples=DEFAULT_N_CONTAINER_SAMPLES,n_focussed_samples=DEFAULT_N_FOCUSSED_SAMPLES))]
+    #[pyo3(signature = (early_termination=true,quadtree_depth=None,min_items_separation=None,total_computation_time=600,exploration_time=None,compression_time=None,num_workers=None,seed=None,max_evaluations=None,narrow_concavity_cutoff=None,poly_simpl_tolerance=DEFAULT_POLY_SIMPL_TOLERANCE,max_conseq_failed_attempts=None,compression_failure_decay_ratio=None,iter_no_imprv_limit=None,strike_limit=None,n_container_samples=DEFAULT_N_CONTAINER_SAMPLES,n_focussed_samples=DEFAULT_N_FOCUSSED_SAMPLES,target_width=None))]
     fn new(
         py: Python<'_>,
         early_termination: bool,
@@ -846,6 +856,7 @@ impl StripPackingConfigPy {
         strike_limit: Option<usize>,
         n_container_samples: usize,
         n_focussed_samples: usize,
+        target_width: Option<f32>,
     ) -> PyResult<Self> {
         if quadtree_depth.is_some() {
             PyErr::warn(
@@ -895,6 +906,7 @@ impl StripPackingConfigPy {
             strike_limit,
             n_container_samples,
             n_focussed_samples,
+            target_width,
         };
         config.validate_advanced()?;
         Ok(config)
@@ -1272,6 +1284,8 @@ impl StripPackingInstancePy {
             .transpose()?;
         let evals = Arc::new(AtomicU64::new(0));
         let mut terminator = terminator::PythonTerminator::default();
+        let reached = Arc::new(AtomicBool::new(false));
+        terminator.reached = reached.clone();
         terminator.eval_budget = config.max_evaluations.map(|budget| {
             terminator::EvalBudget::new(
                 evals.clone(),
@@ -1286,6 +1300,8 @@ impl StripPackingInstancePy {
                 item_ids: self.items.iter().map(|i| i.id.clone()).collect(),
             }),
             evals,
+            target_width: config.target_width,
+            reached,
         };
 
         py.detach(move || {

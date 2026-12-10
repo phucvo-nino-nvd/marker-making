@@ -361,6 +361,8 @@ class StripPackingConfig:
           Must be strictly positive. Defaults to 50, sparrow's default.
         n_focussed_samples (int, optional): Number of placements sampled around the item's current position for each item move.
           Can be 0. Defaults to 25, sparrow's default.
+        target_width (Optional[float], optional): Stop as soon as a feasible layout at most this wide is found,
+          instead of compressing further until the time limit. Defaults to None (no target).
 
     Raises:
         ValueError: If the combination of time arguments is invalid, if `max_evaluations` is 0, or if an advanced option has an invalid value.
@@ -368,7 +370,7 @@ class StripPackingConfig:
     The advanced options are meant for power users, the defaults reproduce the historical behaviour of spyrrow exactly.
     """
     def __deepcopy__(self, /, _memo: Any) -> StripPackingConfig: ...
-    def __new__(cls, /, early_termination: bool = True, quadtree_depth: int | None = None, min_items_separation: float | None = None, total_computation_time: int | None = 600, exploration_time: int | None = None, compression_time: int | None = None, num_workers: int | None = None, seed: int | None = None, max_evaluations: int | None = None, narrow_concavity_cutoff: tuple[float, float] | None = None, poly_simpl_tolerance: float | None = ..., max_conseq_failed_attempts: int | None = None, compression_failure_decay_ratio: float | None = None, iter_no_imprv_limit: int | None = None, strike_limit: int | None = None, n_container_samples: int = ..., n_focussed_samples: int = ...) -> StripPackingConfig: ...
+    def __new__(cls, /, early_termination: bool = True, quadtree_depth: int | None = None, min_items_separation: float | None = None, total_computation_time: int | None = 600, exploration_time: int | None = None, compression_time: int | None = None, num_workers: int | None = None, seed: int | None = None, max_evaluations: int | None = None, narrow_concavity_cutoff: tuple[float, float] | None = None, poly_simpl_tolerance: float | None = ..., max_conseq_failed_attempts: int | None = None, compression_failure_decay_ratio: float | None = None, iter_no_imprv_limit: int | None = None, strike_limit: int | None = None, n_container_samples: int = ..., n_focussed_samples: int = ..., target_width: float | None = None) -> StripPackingConfig: ...
     @property
     def compression_failure_decay_ratio(self, /) -> float | None: ...
     @compression_failure_decay_ratio.setter

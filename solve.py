@@ -12,7 +12,7 @@ TIME_BUDGET = 105
 ATTEMPT_SECONDS = 15
 SEPARATION = 1.001
 CIRCLE_SIDES = 32
-START_FILL = 0.6
+START_FILL = 0.8
 
 
 def shape(p):
@@ -25,7 +25,7 @@ def shape(p):
 def pack(inp, n, seconds, seed, initial=None):
     pieces = inp["pieces"]
     items = [spyrrow.Item(str(i), shape(p), demand=p["quantity"] * n, allowed_orientations=None) for i, p in enumerate(pieces)]
-    config = spyrrow.StripPackingConfig(total_computation_time=seconds, min_items_separation=SEPARATION, seed=seed)
+    config = spyrrow.StripPackingConfig(total_computation_time=seconds, min_items_separation=SEPARATION, seed=seed, target_width=inp["L"])
     sol = spyrrow.StripPackingInstance("", inp["W"], items).solve(config, initial_solution=initial)
     copies, placements = [0] * len(pieces), []
     for it in sol.placed_items:
