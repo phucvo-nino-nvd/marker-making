@@ -6,7 +6,9 @@
 
 mod columns;
 mod compact;
+mod contact;
 mod engine;
+mod rows;
 mod geom;
 mod output;
 mod problem;

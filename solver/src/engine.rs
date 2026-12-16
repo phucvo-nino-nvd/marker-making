@@ -13,6 +13,8 @@
 //!      to the sheet length with sparrow's separator (guided local search on an overlap proxy), shrinking in
 //!      adaptive steps. Reaching the sheet length proves n + 1 sets fit; repeat until the time runs out.
 
+mod seam;
+
 use crate::problem::{circumscribed_polygon, Problem, Shape};
 use anyhow::Result;
 use float_cmp::approx_eq;
@@ -42,7 +44,7 @@ use sparrow::sample::uniform_sampler::convert_sample_to_closest_feasible;
 use sparrow::util::listener::DummySolListener;
 use sparrow::util::terminator::BasicTerminator;
 use std::cmp::Reverse;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -177,6 +179,9 @@ pub struct Engine {
     pub set_items: Vec<usize>,
     /// maximum number of sets the instance can hold (demand = quantity * n_cap)
     pub n_cap: usize,
+    /// Exact fraction of the sheet occupied by one complete set.
+    set_fraction: f64,
+    fill_masks: Vec<crate::raster::Templates>,
     rng: Xoshiro256PlusPlus,
     /// portfolio mode: best layout found by any search (None = single search)
     pub shared: Option<Shared>,
@@ -269,6 +274,8 @@ impl Engine {
             shift: (sep - cfg.margin) as f64,
             set_items,
             n_cap,
+            set_fraction: problem.set_area() / (problem.length * problem.width),
+            fill_masks: (0..problem.types.len()).map(|_| Default::default()).collect(),
             rng: Xoshiro256PlusPlus::seed_from_u64(cfg.seed),
             shared: None,
         })
@@ -357,6 +364,458 @@ impl Engine {
         Ok(Some(prob.save()))
     }
 
+    fn row_counts(&self, n: usize) -> Vec<usize> {
+        let mut counts = vec![0; self.instance.items.len()];
+        for &i in &self.set_items { counts[i] += n; }
+        counts
+    }
+
+    fn row_candidate(
+        &self, n: usize, rank: usize, mode: crate::rows::Sampling, weight: f64,
+        cache: &OnceLock<Option<crate::rows::Catalog>>, deadline: Instant, bound: f32,
+    ) -> Result<Option<SPProblem>> {
+        self.row_variant(n, (rank, mode), weight, cache, deadline, bound, None)
+    }
+
+    fn row_variant(
+        &self, n: usize, plan: (usize, crate::rows::Sampling), weight: f64,
+        cache: &OnceLock<Option<crate::rows::Catalog>>, deadline: Instant, bound: f32,
+        priorities: Option<&[f32]>,
+    ) -> Result<Option<SPProblem>> {
+        let (rank, mode) = plan;
+        let mut prob = SPProblem::new(self.instance.clone())?;
+        prob.change_strip_width(1.22 * self.target_width)?;
+        let mut counts = self.row_counts(n);
+        let Some(catalog) = cache.get_or_init(|| {
+            crate::rows::catalog(&prob, &counts, self.target_width, mode, deadline, false)
+        }) else { return Ok(None) };
+        if crate::rows::build(&mut prob, &mut counts, catalog, rank.saturating_sub(1)).is_none() {
+            return Ok(None);
+        }
+        let mut remaining = Vec::new();
+        for &i in &self.set_items {
+            remaining.extend(std::iter::repeat_n(i, std::mem::take(&mut counts[i])));
+        }
+        if let Some(priority) = priorities {
+            remaining.sort_by(|&a,&b| priority[b].total_cmp(&priority[a]));
+        }
+        if self.raster_fill(&mut prob, &remaining, deadline, weight, bound).is_none() {
+            return Ok(None);
+        }
+        prob.fit_strip()?;
+        info!("[ROW] {n} sets at {:.1}, rank {rank}", prob.strip_width());
+        Ok(Some(prob))
+    }
+
+    fn refill_rows(
+        &self, n: usize, prob: &mut SPProblem, plan: (usize, crate::rows::Sampling),
+        cache: &OnceLock<Option<crate::rows::Catalog>>, until: Instant,
+    ) -> Result<Option<(Vec<f32>, f64)>> {
+        let before = prob.strip_width();
+        let mut rng = self.rng.clone();
+        let area: Vec<_> = self.instance.items.iter().map(|(item, _)| item.shape_cd().area()).collect();
+        let mut best = area.clone();
+        let mut weight = 0.06;
+        let short = before <= self.target_width * 1.03;
+        let mut original = None;
+        let mut attempts = 0;
+        for i in 0..36 {
+            if Instant::now() >= until || prob.strip_width() <= self.target_width * 1.012 {
+                break;
+            }
+            let mut perturb = |trial: usize| {
+                let mut priority = if trial % 4 == 0 { area.clone() } else { best.clone() };
+                let pressure = match trial % 4 {
+                    0 => [0.0, 0.025, 0.10, 0.16, 0.04][(trial / 4) % 5],
+                    1 => rng.random_range(0.0..0.14),
+                    _ => weight,
+                };
+                if trial % 4 != 0 {
+                    let amount = if trial % 4 == 1 { 0.65 } else { 0.30 };
+                    for w in &mut priority {
+                        *w *= 1.0 + amount * rng.random_range(-1.0_f32..1.0);
+                    }
+                }
+                (priority, pressure)
+            };
+            let a = perturb(i * 2);
+            let b = perturb(i * 2 + 1);
+            let bound = prob.strip_width();
+            let build = |v: &(Vec<f32>, f64)| {
+                self.row_variant(n, plan, v.1, cache, until, bound, Some(&v.0))
+            };
+            let (first, second) = if self.cfg.threads >= 2 {
+                std::thread::scope(|scope| {
+                    let worker = std::thread::Builder::new().spawn_scoped(scope, || build(&b));
+                    let first = build(&a);
+                    let second = worker.ok().map(|w| w.join().expect("gap search failed"));
+                    (first, second)
+                })
+            } else {
+                (build(&a), Some(build(&b)))
+            };
+            for ((priority, pressure), candidate) in [(a, Some(first)), (b, second)] {
+                attempts += 1;
+                if let Some(Some(candidate)) = candidate.transpose()?
+                    && candidate.strip_width() < prob.strip_width()
+                {
+                    best = priority;
+                    weight = pressure;
+                    let previous = std::mem::replace(prob, candidate);
+                    if short && original.is_none() { original = Some(previous); }
+                }
+            }
+        }
+        // Small length wins alone may not compensate for a tighter
+        // contact chain in an already short stack. Require a gain of
+        // one and a half nominal fine cuts before switching the layout.
+        if before - prob.strip_width() < 1.5 * self.cfg.step_min * before
+            && let Some(previous) = original
+        {
+            info!("[ROW] retain original after {:.1}mm gain", before - prob.strip_width());
+            *prob = previous;
+        }
+        info!("[ROW] refill {attempts} attempts {before:.1} -> {:.1}", prob.strip_width());
+        Ok((prob.strip_width() < before).then_some((best, weight)))
+    }
+
+    fn tune_rows(
+        &self, n: usize, prob: &mut SPProblem, plan: &mut (usize, crate::rows::Sampling),
+        cache: &mut OnceLock<Option<crate::rows::Catalog>>, until: Instant,
+        priorities: Option<(Vec<f32>, f64)>,
+    ) -> Result<()> {
+        let before = prob.strip_width();
+        let mut parent = (priorities.is_some(), priorities.as_ref().map_or(0.06, |v| v.1));
+        let mut rng = self.rng.clone();
+        let mut attempts = 0;
+        let mut accepted = 0;
+        for _ in 0..96 {
+            if Instant::now() >= until || prob.strip_width() <= self.target_width * 1.018 {
+                break;
+            }
+            let Some(Some(basis)) = cache.get() else { break };
+            let mut sample = || {
+                // Inherit the order that filled the parent well.
+                // Occasionally resample ordinary order or edge preference.
+                let settings = match rng.random_range(0..5) {
+                    0 => (false, 0.06),
+                    1 => (parent.0, rng.random_range(0.0..0.14)),
+                    _ => parent,
+                };
+                (OnceLock::from(basis.reshape(plan.0, &mut rng)), settings)
+            };
+            let a = sample();
+            let b = sample();
+            let mode = plan.1;
+            let bound = prob.strip_width();
+            let build = |v: &(OnceLock<Option<crate::rows::Catalog>>, (bool, f64))| {
+                let (reuse, weight) = v.1;
+                let order = priorities.as_ref().filter(|_| reuse).map(|x| x.0.as_slice());
+                self.row_variant(n, (1, mode), weight, &v.0, until, bound, order)
+            };
+            let (first, second) = if self.cfg.threads >= 2 {
+                std::thread::scope(|scope| {
+                    let worker = std::thread::Builder::new().spawn_scoped(scope, || build(&b));
+                    let first = build(&a);
+                    let second = worker.ok().map(|w| w.join().expect("stack adjustment failed"));
+                    (first, second)
+                })
+            } else {
+                (build(&a), Some(build(&b)))
+            };
+            for ((next, settings), result) in [(a, Some(first)), (b, second)] {
+                attempts += 1;
+                if let Some(Some(candidate)) = result.transpose()?
+                    && candidate.strip_width() < prob.strip_width()
+                {
+                    *prob = candidate;
+                    *cache = next;
+                    parent = settings;
+                    plan.0 = 1;
+                    accepted += 1;
+                }
+            }
+        }
+        info!("[ROW] adjusted {accepted}/{attempts} stacks {before:.1} -> {:.1}", prob.strip_width());
+        Ok(())
+    }
+
+    fn rows_fill(&mut self, mut n: usize, deadline: Instant, diversify: bool, incumbent: usize) -> Result<Option<Found>> {
+        let now = Instant::now();
+        let sample_until = now + deadline.saturating_duration_since(now).mul_f64(0.52);
+        use crate::rows::Sampling;
+        let mut chosen = OnceLock::new();
+        let mut alternate: Option<SPSolution> = None;
+        let Some(mut prob) = self.row_candidate(n, 0, Sampling::Standard, 0.06, &chosen, deadline, f32::INFINITY)? else { return Ok(None) };
+        if !diversify && prob.strip_width() > self.target_width * 1.03 {
+            // A slow initial compression leaves little time to add sets.
+            // Check the strongest fine-angle pattern before committing.
+            let until = now + deadline.saturating_duration_since(now).mul_f64(0.32);
+            if Instant::now() < until
+                && let Some(alt) = self.row_candidate(n, 1, Sampling::Fine, 0.06, &OnceLock::new(), until, f32::INFINITY)?
+                && alt.strip_width() < self.target_width * 1.015
+            {
+                info!("[ROW] early fine-angle replacement at {:.1}", alt.strip_width());
+                prob = alt;
+            }
+        }
+        // On a very long first jump, one fewer set can still improve
+        // the incumbent and leave most of the budget for the last set.
+        if !diversify && n > incumbent + 1 && prob.strip_width() > self.target_width * 1.05
+            && deadline.saturating_duration_since(Instant::now()).as_secs_f64() < self.cfg.sep_cap_min
+            && let Some(lower) = self.row_candidate(n - 1, 0, Sampling::Standard,
+                0.06, &OnceLock::new(), deadline, f32::INFINITY)?
+            && lower.strip_width() < self.target_width * 1.025
+        {
+            info!("[ROW] smaller initial jump at {:.1}", lower.strip_width());
+            n -= 1;
+            prob = lower;
+        }
+        if diversify {
+            // The plan score estimates the quality of the large rows alone.
+            // Compare fitted lengths after placing all remaining copies.
+            // First test ordinary tilts. If we still need substantial
+            // compression, use the remaining time for finer rotations.
+            let coarse_until = now + deadline.saturating_duration_since(now).mul_f64(0.28);
+            let mut preferred = (0, Sampling::Standard);
+            let mut tried = crate::rows::Tried::default();
+            let mut finite: Option<crate::rows::Catalog> = None;
+            for mode in [Sampling::Tight, Sampling::Fine, Sampling::Finite, Sampling::Aligned, Sampling::Sequence, Sampling::Balanced, Sampling::Layers] {
+                // When the strip is still long, compare discrete layer
+                // counts before committing to another large contraction.
+                if mode == Sampling::Layers && prob.strip_width() < self.target_width * 1.04 {
+                    break;
+                }
+                let refine = mode != Sampling::Tight;
+                // A marginal reduction in length can destroy the slack
+                // needed to slide a finite stack. Try compressing it first.
+                let threshold = if preferred.1 == Sampling::Finite { 1.022 } else { 1.016 };
+                if refine && prob.strip_width() < self.target_width * threshold {
+                    break;
+                }
+                let cache = OnceLock::new();
+                let until = if refine { sample_until } else { coarse_until };
+                // On short searches, rank the first few skeletons of each
+                // pitch family before spending the rest on group order.
+                let preview = sample_until.saturating_duration_since(now).as_secs_f64() < 1.75;
+                let candidates = match mode {
+                    Sampling::Tight | Sampling::Fine | Sampling::Finite if preview => 4,
+                    // Distribute a short preview across both groupings.
+                    Sampling::Aligned if preview => 6,
+                    Sampling::Sequence if preview => 16,
+                    Sampling::Balanced if preview => 10,
+                    Sampling::Aligned => 16,
+                    Sampling::Sequence => 24,
+                    Sampling::Balanced => 34,
+                    Sampling::Layers => 24,
+                    _ => 11,
+                };
+                if mode != Sampling::Layers && let Some(basis) = &finite {
+                    let _ = cache.set(basis.reorder(mode, until, &tried, candidates));
+                }
+                // No separator is running here. Use at most one extra CPU
+                // from this engine's allocation to fill a second layout.
+                // Read the pair in rank order, independent of finish order.
+                let mut pending = None;
+                for rank in 1..=candidates {
+                    let bound = prob.strip_width();
+                    let build = |rank| self.row_candidate(n, rank, mode, 0.06, &cache, until, bound);
+                    let time_to_rank = until.saturating_duration_since(Instant::now());
+                    let close = match mode {
+                        // Stop the initial sweep within one percent of the
+                        // target and spend the balance on fitting the gaps.
+                        Sampling::Tight => 1.01,
+                        Sampling::Finite if preferred.1 == mode
+                            && time_to_rank.as_secs_f64() < 0.65 => 1.022,
+                        _ => 1.014,
+                    };
+                    if prob.strip_width() < self.target_width * close || Instant::now() >= until {
+                        break;
+                    }
+                    if rank == 1 && self.cfg.threads >= 2 && cache.get().is_none() {
+                        // Finish generating the shared profiles before
+                        // either worker starts on the pair of layouts.
+                        let _ = cache.set(crate::rows::catalog(
+                            &prob, &self.row_counts(n), self.target_width, mode, until, true,
+                        ));
+                    }
+                    let result = if let Some(next) = pending.take() {
+                        next
+                    } else if self.cfg.threads >= 2 && rank < candidates {
+                        std::thread::scope(|scope| {
+                            let worker = std::thread::Builder::new().spawn_scoped(scope, || build(rank + 1));
+                            let here = build(rank);
+                            if let Ok(worker) = worker {
+                                pending = Some(worker.join().expect("row evaluation failed"));
+                            }
+                            here
+                        })
+                    } else {
+                        build(rank)
+                    };
+                    let result = result?;
+                    let Some(Some(catalog)) = cache.get() else { break };
+                    if rank > catalog.len() { break; }
+                    // Remember even the pruned ranks. They cannot become
+                    // competitive as the bound only decreases.
+                    if matches!(mode, Sampling::Finite | Sampling::Aligned | Sampling::Sequence) {
+                        catalog.record(rank, &mut tried);
+                    }
+                    let Some(candidate) = result else { continue };
+                    if candidate.strip_width() < prob.strip_width() {
+                        // A slightly longer plan can have a different
+                        // contact network. Keep one complete runner-up.
+                        if prob.strip_width() <= self.target_width * 1.04
+                            && prob.strip_width() > candidate.strip_width() + 0.5
+                        {
+                            alternate = Some(prob.save());
+                        }
+                        preferred = (rank, mode);
+                        prob = candidate;
+                    }
+                }
+                if mode == Sampling::Finite {
+                    finite = cache.into_inner().flatten();
+                } else if mode == preferred.1 {
+                    chosen = cache;
+                }
+            }
+            if preferred.1 == Sampling::Finite {
+                chosen = OnceLock::from(finite);
+            }
+            // Long contractions are sensitive to the shape of the gaps
+            // between rows. Keep the best skeleton and change the order
+            // in which remaining kinds compete for its free pockets.
+            let left = sample_until.saturating_duration_since(Instant::now());
+            let mut fill_settings = None;
+            // Also try changing the fill order on medium strips when
+            // we can afford to compress a second arrangement. Start
+            // from the same catalog and keep the old layout on ties.
+            // If the medium fill saves too little length, a full
+            // contraction will still take several fine separator windows.
+            // Account for that cost before displacing the primary layout.
+            let strides = (prob.strip_width() / self.target_width - 1.0) / self.cfg.step_init;
+            let allowance = (5.0 * self.cfg.sep_cap_min * f64::from(strides)).max(5.0 * self.cfg.sep_cap_min);
+            let medium = prob.strip_width() > self.target_width * 1.021
+                && left.as_secs_f64() > allowance;
+            if medium || (prob.strip_width() > self.target_width * 1.03
+                && left.as_secs_f64() > 3.0 * self.cfg.sep_cap_min)
+            {
+                let until = Instant::now() + left.mul_f64(0.45);
+                let prior = (prob.strip_width() <= self.target_width * 1.04).then(|| prob.save());
+                fill_settings = self.refill_rows(n, &mut prob, preferred, &chosen, until)?;
+                if fill_settings.is_some() && prior.is_some() {
+                    alternate = prior;
+                }
+            }
+            // Keep a wide window to compress the new stack. A shorter
+            // candidate can still need several failed cuts at its seams.
+            let left = sample_until.saturating_duration_since(Instant::now());
+            // Reordering the free pieces can still leave a steep
+            // shoulder on one of the occupied rows. Explore that phase
+            // too when the fit needs more than two nominal shifts.
+            let adjust = fill_settings.is_some() && prob.strip_width() > self.target_width * 1.02
+                && left.as_secs_f64() > 5.0 * self.cfg.sep_cap_min;
+            if adjust || (prob.strip_width() > self.target_width * 1.03
+                && left.as_secs_f64() > 3.0 * self.cfg.sep_cap_min)
+            {
+                let until = Instant::now() + left.mul_f64(0.55);
+                let prior = (prob.strip_width() <= self.target_width * 1.04).then(|| prob.save());
+                self.tune_rows(n, &mut prob, &mut preferred, &mut chosen, until, fill_settings)?;
+                if let Some(before) = prior
+                    && before.strip_width() > prob.strip_width() + 0.5
+                    && alternate.as_ref().is_none_or(|alt| alt.strip_width() > self.target_width * 1.03)
+                {
+                    alternate = Some(before);
+                }
+            }
+            // Layouts with similar lengths can have very different blocking
+            // chains. Use spare construction time for alternative gap fills
+            // while retaining the incumbent for full compression.
+            if prob.strip_width() > self.target_width && prob.strip_width() < self.target_width * 1.025 {
+                let (rank, mode) = preferred;
+                // Paired evaluations can finish well before the sampling
+                // cutoff. Leave time to settle a longer contact chain on
+                // the primary candidate before trying other gap weights.
+                let reserve = if prob.strip_width() > self.target_width * 1.01 { 1.35 } else { 0.7 };
+                for weight in [0.025, 0.10, 0.0] {
+                    if sample_until.saturating_duration_since(Instant::now()).as_secs_f64() < reserve {
+                        break;
+                    }
+                    // When only a short probe remains, spend it on the
+                    // leading fill unless a variant saves a sizable part
+                    // of its contraction. A partial fill can already
+                    // rule out such a reduction by its rightmost edge.
+                    let bound = if prob.strip_width() > self.target_width * 1.01
+                        && sample_until.saturating_duration_since(Instant::now()).as_secs_f64()
+                            < 3.0 * self.cfg.sep_cap_min
+                    {
+                        prob.strip_width() - 0.10 * (prob.strip_width() - self.target_width)
+                    } else { f32::INFINITY };
+                    let Some(mut alt) = self.row_candidate(n, rank, mode, weight, &chosen, sample_until, bound)? else { continue };
+                    if alt.strip_width() <= self.target_width {
+                        alt.change_strip_width(self.target_width)?;
+                        return Ok(Some(Found { n, sol: alt.save() }));
+                    }
+                    if alt.strip_width() > self.target_width * 1.025 { continue; }
+                    if (alt.strip_width() - prob.strip_width()).abs() > 0.5
+                        && alternate.as_ref().is_none_or(|old| old.strip_width() > self.target_width * 1.03)
+                    {
+                        alternate = Some(alt.save());
+                    }
+                    let mut sep = Separator::new(alt, self.rng.clone(), self.sep_config());
+                    if crate::contact::probe(&mut sep, self.target_width, sample_until) {
+                        info!("[ROW] alternate gap fill at weight {weight} reached {n}");
+                        return Ok(Some(Found { n, sol: sep.prob.save() }));
+                    }
+                }
+            }
+            info!("[ROW] best complete width {:.1}", prob.strip_width());
+        }
+        if prob.strip_width() <= self.target_width {
+            prob.change_strip_width(self.target_width)?;
+            return Ok(Some(Found { n, sol: prob.save() }));
+        }
+        let stream = Xoshiro256PlusPlus::seed_from_u64(self.rng.random());
+        let mut sep = Separator::new(prob, stream.clone(), self.sep_config());
+        let width = sep.prob.strip_width();
+        // A long strip normally needs multiple cuts. If there is less
+        // than one separator window left after the initial rigid fit,
+        // allow one quick cut when it would put the strip within the
+        // short-contraction range of contact projection.
+        // A stalled fit can exit early but still costs several sweeps.
+        let projection_time = (0.0006 * sep.prob.layout().placed_items().len() as f64).min(0.6);
+        if diversify && width > self.target_width * (1.0 + 2.5 * self.cfg.step_init)
+            && deadline.saturating_duration_since(Instant::now()).as_secs_f64() < self.cfg.sep_cap_min + projection_time
+        {
+            let fits = crate::contact::probe(&mut sep, self.target_width, deadline);
+            return Ok(fits.then(|| Found { n, sol: sep.prob.save() }));
+        }
+        // A large one-shot contraction can jam long rows before the gaps
+        // redistribute. Start from a verified intermediate width if possible.
+        if diversify && width > self.target_width * 1.03 && width < self.target_width * 1.06 {
+            let now = Instant::now();
+            let first = now + deadline.saturating_duration_since(now).mul_f64(0.30);
+            let halfway = (width + self.target_width) * 0.5;
+            if crate::contact::squeeze(&mut sep, halfway, first) {
+                info!("[ROW] intermediate width {halfway:.1}");
+            }
+        }
+        let primary = self.compress_with_rebuild(&mut sep, deadline, None, diversify, alternate.is_some());
+        if primary.is_some() || Instant::now() >= deadline || self.shared_n() >= n {
+            return Ok(primary.map(|sol| Found { n, sol }));
+        }
+        let Some(next) = alternate else { return Ok(None) };
+        // Both fits use the same thread allowance, sequentially. Build
+        // a fresh tracker for the independent, complete row arrangement.
+        drop(sep);
+        let mut prob = SPProblem::new(self.instance.clone())?;
+        prob.restore(&next);
+        info!("[ROW] backup complete width {:.1} after {width:.1}", next.strip_width());
+        let mut sep = Separator::new(prob, stream, self.sep_config());
+        Ok(self.compress_with_rebuild(&mut sep, deadline, None, true, false).map(|sol| Found { n, sol }))
+    }
+
     /// Stage 1b: starting above the set-by-set result, try global largest-first fills with one more set each time.
     pub fn greedy_global(&mut self, start: Found, deadline: Instant, mut report: impl FnMut(&Found)) -> Result<Found> {
         let mut best = start;
@@ -368,6 +827,19 @@ impl Engine {
                     report(&best);
                 }
                 None => break,
+            }
+        }
+        if self.cfg.rot_rect && best.n > 0 && self.n_cap > best.n {
+            let now = Instant::now();
+            let until = now + deadline.saturating_duration_since(now).mul_f64(0.12);
+            let saved = self.rng.clone();
+            let n = ((0.84 * self.n_cap as f64).round() as usize).max(best.n + 1);
+            if let Some(found) = self.rows_fill(n, until, false, best.n)? {
+                info!("[ROW] reached {} sets", found.n);
+                best = found;
+                report(&best);
+            } else {
+                self.rng = saved;
             }
         }
         info!("[GREEDY] global left-bottom fill reaches {} sets", best.n);
@@ -520,36 +992,27 @@ impl Engine {
         }
     }
 
-    // A third construction starts from exactly the incumbent used by the v24 orders.
-    // Keep the baseline random stream for the separator whichever construction wins.
-    fn choose_raster_append(&mut self, incumbent: &SPSolution, order: &[usize], deadline: Instant) -> Result<Option<SPProblem>> {
-        use crate::raster::{Grid, Mask};
+    /// Insert the requested copies into a partial layout, tightening each
+    /// clear raster placement using the original continuous collision model.
+    fn raster_fill(
+        &self, prob: &mut SPProblem, order: &[usize], deadline: Instant, weight: f64, bound: f32,
+    ) -> Option<(f64, usize)> {
+        use crate::raster::Grid;
         use sparrow::eval::sample_eval::SampleEvaluator;
         use sparrow::sample::coord_descent::{refine_coord_desc, CDConfig};
         use std::collections::HashMap;
 
-        let start = Instant::now();
-        let Some(baseline) = self.choose_append(incumbent, order, deadline)? else { return Ok(None) };
-        let base_ms = start.elapsed().as_secs_f64() * 1000.0;
-        let base_width = baseline.strip_width();
-        if base_width <= self.target_width || Instant::now() >= deadline { return Ok(Some(baseline)); }
-        let raster_start = Instant::now();
-        let mut prob = SPProblem::new(self.instance.clone())?;
-        prob.restore(incumbent);
-        // The retained v24 candidate is already feasible at base_width. Extra space
-        // lets us finish and measure a wider candidate even when v24 will be kept.
-        prob.change_strip_width(base_width + 0.1 * self.target_width)?;
-        let Some(mut grid) = Grid::new(&prob) else { return Ok(Some(baseline)) };
+        let mut grid = Grid::new(prob)?;
         let mut masks = HashMap::new();
         let mut rng = self.rng.clone();
         let mut hits = 0;
         let mut search_ms = 0.0;
         for &idx in order {
-            if Instant::now() >= deadline { return Ok(Some(baseline)); }
+            if Instant::now() >= deadline { return None; }
             let item = prob.instance().item(idx).clone();
-            let variants = masks.entry(idx).or_insert_with(|| Mask::rotations(&item, &grid));
+            let variants = masks.entry(idx).or_insert_with(|| self.fill_masks[idx].for_grid(&item, &grid));
             let call = Instant::now();
-            let candidate = grid.best(variants, deadline);
+            let candidate = grid.best_weighted(variants, deadline, weight);
             search_ms += call.elapsed().as_secs_f64() * 1000.0;
             let mut evaluator = LBFEvaluator::new(prob.layout(), &item);
             let placed = candidate.and_then(|dt| {
@@ -567,14 +1030,42 @@ impl Engine {
                 None if Instant::now() < deadline => {
                     match search_placement(prob.layout(), &item, None, evaluator, self.lbf_config(), &mut rng).0 {
                         Some((dt, SampleEval::Clear { .. })) => dt,
-                        _ => return Ok(Some(baseline)),
+                        _ => return None,
                     }
                 }
-                None => return Ok(Some(baseline)),
+                None => return None,
             };
             let pk = prob.place_item(SPPlacement { item_idx: idx, d_transf: dt });
-            grid.add(prob.layout().placed_items()[pk].shape());
+            let shape = prob.layout().placed_items()[pk].shape();
+            // Remaining insertions never move this piece to the left.
+            // Only competing ranks receive a finite bound. A pruned
+            // layout is discarded and never enters compression.
+            if shape.bbox().x_max >= bound {
+                info!("[ROW] pruned fill at {:.1} against {bound:.1}", shape.bbox().x_max);
+                return None;
+            }
+            grid.add(shape);
         }
+        Some((search_ms, hits))
+    }
+
+    // A third construction starts from exactly the incumbent used by the v24 orders.
+    // Keep the baseline random stream for the separator whichever construction wins.
+    fn choose_raster_append(&mut self, incumbent: &SPSolution, order: &[usize], deadline: Instant) -> Result<Option<SPProblem>> {
+        let start = Instant::now();
+        let Some(baseline) = self.choose_append(incumbent, order, deadline)? else { return Ok(None) };
+        let base_ms = start.elapsed().as_secs_f64() * 1000.0;
+        let base_width = baseline.strip_width();
+        if base_width <= self.target_width || Instant::now() >= deadline { return Ok(Some(baseline)); }
+        let raster_start = Instant::now();
+        let mut prob = SPProblem::new(self.instance.clone())?;
+        prob.restore(incumbent);
+        // The retained v24 candidate is already feasible at base_width. Extra space
+        // lets us finish and measure a wider candidate even when v24 will be kept.
+        prob.change_strip_width(base_width + 0.1 * self.target_width)?;
+        let Some((search_ms, hits)) = self.raster_fill(&mut prob, order, deadline, 0.06, f32::INFINITY) else {
+            return Ok(Some(baseline));
+        };
         prob.fit_strip()?;
         let raster_width = prob.strip_width();
         let raster_ms = raster_start.elapsed().as_secs_f64() * 1000.0;
@@ -583,6 +1074,32 @@ impl Engine {
     }
 
     pub fn grow(&mut self, start: Found, deadline: Instant, mut report: impl FnMut(&Found)) -> Result<Found> {
+        // Reconstruct the next set count from scratch once the incremental
+        // search has spent most of the budget. Keep its best layout on failure.
+        // In width selection, a raster fill competes with both sampled
+        // orders. Other rotation and append modes keep their explicit opt-in.
+        let raster = self.cfg.append_fft
+            || (self.cfg.rot_rect && self.cfg.append_choice == AppendChoice::Width);
+        let rebuild = self.cfg.rot_rect && raster && self.shared.is_none();
+        let finish = deadline;
+        let now = Instant::now();
+        let deadline = if rebuild {
+            // Building a fine angle catalog and settling a long contact
+            // chain both have a fixed setup cost even on short searches.
+            let budget = deadline.saturating_duration_since(now);
+            // Scale the minimum reconstruction time with the number of
+            // placements a fine-angle trial will need to evaluate.
+            let placements = self.set_items.len() * (start.n + 1);
+            // The skyline beam adds another bank of row fits. Reserve
+            // enough time for a few separation steps on the best of them.
+            let setup = 2.40 + (0.0012 * placements as f64).min(1.25);
+            let rebuild_time = budget.mul_f64(0.16)
+                .max(std::time::Duration::from_secs_f64(setup))
+                .min(budget.mul_f64(0.25));
+            deadline - rebuild_time
+        } else {
+            deadline
+        };
         let mut best = start;
         let set_items = self.set_items.clone();
 
@@ -625,13 +1142,13 @@ impl Engine {
                     break;
                 }
             }
-            let appended = if self.cfg.append_fft {
+            let appended = if raster {
                 self.choose_raster_append(&best.sol, &set_items, deadline)?
             } else {
                 self.choose_append(&best.sol, &set_items, deadline)?
             };
             let Some(mut prob) = appended else {
-                return Ok(best);
+                break;
             };
             let n_try = best.n + 1;
             info!("[GROW] trying {n_try} sets, appended set needs width {:.1} (target {:.1})", prob.strip_width(), self.target_width);
@@ -644,12 +1161,57 @@ impl Engine {
                 continue;
             }
 
+            // A very long append needs a sequence of successful cuts.
+            // Reserve an independent row search when even the nominal
+            // number of cuts at a moderate pace exceeds the entire time
+            // left, including the reconstruction allowance.
+            let gap = prob.strip_width() / self.target_width - 1.0;
+            // A dense append rarely keeps the initial stride. Budget
+            // a failed full shift plus one fast recovery per nominal
+            // step, and leave enough time to reconstruct from rows.
+            // A gap smaller than one average set width can often
+            // be absorbed by shifting the appended pieces locally.
+            let dense = n_try as f64 > 0.85 * self.n_cap as f64
+                && gap * n_try as f32 > 1.0;
+            // Once even the exact area (without rounding n_cap down)
+            // exceeds the utilization goal, allow for two half steps
+            // following a failed cut before committing to a long append.
+            let pace = if dense && n_try as f64 * self.set_fraction > 0.85 {
+                self.cfg.sep_cap_min + 2.0 * self.cfg.fast_secs
+            } else {
+                (self.cfg.fast_secs + self.cfg.sep_cap_min) * if dense { 1.0 } else { 0.5 }
+            };
+            // A suffix using most of an average set width leaves
+            // little room to absorb the next cut at high density.
+            // Prefer redesigning that stack while the budget is intact.
+            // With enough time for full catalog construction and a
+            // fallback, compare new rows sooner on dense suffixes.
+            // The shorter preview budget retains its original trigger.
+            let room = finish.saturating_duration_since(Instant::now()).as_secs_f64();
+            let enough = room > 10.0 * self.cfg.sep_cap_min;
+            let dense_limit = if enough { 0.85 } else { 0.865 };
+            let crowded = n_try as f64 * self.set_fraction > dense_limit
+                && gap * n_try as f32 > 2.0 / 3.0;
+            if rebuild && gap > (if dense || crowded { 3.5 } else { 5.0 }) * self.cfg.step_init
+                && (crowded || (gap / self.cfg.step_init) as f64 * pace
+                    > finish.saturating_duration_since(Instant::now()).as_secs_f64())
+            {
+                info!("[ROW] rebuild instead of long append, gap {gap:.3}, crowded={crowded}");
+                break;
+            }
+            // The number of timed cuts on a failed append can vary.
+            // Keep a copy of the stream for the independent row search
+            // before those cuts start drawing random split positions.
+            let row_stream = self.rng.clone();
             // -- compress back to the sheet length
             let mut sep = Separator::new(prob, Xoshiro256PlusPlus::seed_from_u64(self.rng.random()), self.sep_config());
             let compressed = if self.cfg.explore {
                 self.explore_to_target(&mut sep, deadline)
             } else {
-                self.compress_to_target(&mut sep, deadline)
+                let window = if rebuild && self.cfg.attempt_stall == 0.0 {
+                    Some(finish.saturating_duration_since(deadline))
+                } else { None };
+                self.compress_with_rebuild(&mut sep, deadline, window, false, false)
             };
             match compressed {
                 Some(sol) => {
@@ -665,8 +1227,57 @@ impl Engine {
                     info!("[GROW] attempt at {n_try} sets stalled, restarting it");
                     continue;
                 }
-                None => break,
+                None => {
+                    // When many separator windows fit in the rebuild,
+                    // isolate its sampling from the preceding timed cuts.
+                    // A short preview can just continue the same search.
+                    if rebuild && finish.saturating_duration_since(Instant::now()).as_secs_f64()
+                        >= 4.0 * self.cfg.sep_cap_min
+                    {
+                        self.rng = row_stream;
+                    }
+                    break;
+                }
             }
+        }
+        while rebuild && best.n > 0 && best.n < self.n_cap && Instant::now() < finish {
+            let started = Instant::now();
+            let Some(found) = self.rows_fill(best.n + 1, finish, true, best.n)? else { break };
+            info!("[ROW] late reconstruction reached {} sets", found.n);
+            best = found;
+            report(&best);
+
+            // The first successful rebuild sometimes leaves enough time
+            // for a fresh, denser strip. Cover the observed reconstruction
+            // cost and at least three fine shifts plus two fast corrections.
+            let now = Instant::now();
+            let elapsed = now.saturating_duration_since(started).as_secs_f64();
+            let minimum = 6.0 * self.cfg.sep_cap_min + 2.0 * self.cfg.fast_secs;
+            let density = (best.n + 1) as f64 * self.set_fraction;
+            let left = finish.saturating_duration_since(now).as_secs_f64();
+            if density > 0.91 || left < minimum.max(1.2 * elapsed) {
+                break;
+            }
+            if density > 0.89 {
+                // Require spare time for row fitting and an optimistic
+                // sequence of shifts. Very dense goals are worth pursuing
+                // when even the first complete layout is fairly short.
+                let preview = finish.min(now + std::time::Duration::from_secs_f64(
+                    self.cfg.sep_cap_min,
+                ));
+                let Some(test) = self.row_candidate(best.n + 1, 0, crate::rows::Sampling::Standard,
+                    0.06, &OnceLock::new(), preview, f32::INFINITY)?
+                else { break };
+                let gap = (test.strip_width() / self.target_width - 1.0).max(0.0);
+                let cuts = f64::from(gap / self.cfg.step_init);
+                // Very dense layouts regularly descend to fine cuts.
+                // Reserve one full capped fine-cut window per nominal
+                // shift before starting a new independent row search.
+                let allowance = minimum + cuts * (3.0 * self.cfg.sep_cap_min);
+                info!("[ROW] dense preview at {:.1}, allowance {allowance:.2}s", test.strip_width());
+                if cuts > 7.5 || (gap > 0.0 && left < allowance.max(2.0 * elapsed)) { break; }
+            }
+            info!("[ROW] continuing after early success at next density {density:.4}");
         }
         Ok(best)
     }
@@ -731,7 +1342,19 @@ impl Engine {
     /// Shrinks the strip of a feasible layout until it reaches `target_width`.
     /// Returns the feasible layout at the target width, or None when the deadline hits first.
     /// Runs the LP compaction on the feasible layout in `sep`; true if it shortened the strip.
-    fn lp_compact(&self, sep: &mut Separator, lp: &crate::compact::LpConfig, deadline: Instant) -> bool {
+    fn lp_compact(
+        &self, sep: &mut Separator, lp: &crate::compact::LpConfig, deadline: Instant, seam: bool,
+    ) -> bool {
+        if self.cfg.rot_rect && sep.prob.strip_width() > self.target_width
+            && sep.prob.strip_width() < self.target_width * 1.04
+            && (if seam {
+                crate::contact::settle_seam(sep, self.target_width, deadline)
+            } else {
+                crate::contact::squeeze(sep, self.target_width, deadline)
+            })
+        {
+            return true;
+        }
         if (sep.prob.strip_width() as f64) > self.target_width as f64 * (1.0 + lp.near) {
             return false;
         }
@@ -760,25 +1383,40 @@ impl Engine {
     }
 
     fn compress_to_target(&mut self, sep: &mut Separator, deadline: Instant) -> Option<SPSolution> {
+        self.compress_with_rebuild(sep, deadline, None, false, false)
+    }
+
+    fn compress_with_rebuild(
+        &mut self, sep: &mut Separator, deadline: Instant, window: Option<std::time::Duration>,
+        row_cut: bool, has_alternate: bool,
+    ) -> Option<SPSolution> {
+        let mut consecutive = 0;
+        let mut capped_shortfall = 0.0;
         // sets in this layout (to abort when another portfolio search already has as many)
         let n_here = sep.prob.layout().placed_items().len() / self.set_items.len().max(1);
         // the freshly appended layout is feasible: close the slack of the whole layout first
         if let Some(lp) = self.cfg.lp.filter(|l| l.after_feasible) {
-            self.lp_compact(sep, &lp, deadline);
+            self.lp_compact(sep, &lp, deadline, false);
         }
         let mut last_feasible = sep.prob.save();
         let mut lp_tried_here = false;
+        let mut gradual_at = f32::INFINITY;
+        let mut previous_repair = false;
+        let mut approach: Option<SPSolution> = None;
+        let mut retraced = false;
         let mut adopted_at_width = 0usize;
         let mut from_adoption = false;
         let mut step = self.cfg.step_init;
         let mut typical_dt = self.cfg.fast_secs;
+        let mut last_gain = Instant::now();
+        let mut cost_per_mm = 0.0;
         let mut intense = false;
         let mut pool: Vec<(SPSolution, f32)> = vec![];
         let mut listener = DummySolListener;
         // stall detection: last time the feasible width shrank by at least 0.05 %
         let (mut stall_w, mut stall_t) = (last_feasible.strip_width(), Instant::now());
 
-        loop {
+        'compress: loop {
             if self.shared_n() >= n_here {
                 return None;
             }
@@ -794,9 +1432,22 @@ impl Engine {
             } else if self.cfg.attempt_stall > 0.0 && stall_t.elapsed().as_secs_f64() > self.cfg.attempt_stall {
                 return None;
             }
+            // Save the approach before short cuts harden the contact
+            // network. This snapshot is independent of the failed pool.
+            // Refresh the checkpoint every few minimum strides. A
+            // stale snapshot can give back most of a difficult fit.
+            if row_cut && !retraced
+                && w_feas < self.target_width * 1.011
+                && step <= self.cfg.step_min * 2.0
+                && approach.as_ref().is_none_or(|old|
+                    old.strip_width() - w_feas >= 3.0 * self.cfg.step_min * w_feas)
+            {
+                approach = Some(last_feasible.clone());
+            }
             // shrink from the last feasible layout, splitting at a random position
             let w_next = (w_feas * (1.0 - step)).max(self.target_width);
-            if sep.prob.strip_width() != w_next {
+            let fresh = sep.prob.strip_width() != w_next;
+            if fresh {
                 if sep.prob.strip_width() != w_feas {
                     sep.change_strip_width(w_feas, None).ok()?;
                     sep.rollback(&last_feasible, None);
@@ -809,7 +1460,19 @@ impl Engine {
                 let k = splits.len();
                 for (i, &x) in splits.iter().enumerate() {
                     let w = if i + 1 == k { w_next } else { w_feas - delta * (i + 1) as f32 / k as f32 };
-                    sep.change_strip_width(w, Some(x)).ok()?;
+                    let shifted = if row_cut && !self.cfg.split_free && k == 1 {
+                        let reduce = step > self.cfg.step_min && delta > self.cfg.step_min * w_feas
+                            && w_feas < self.target_width * 1.02;
+                        match seam::shift(&mut sep.prob, x, delta, deadline, reduce) {
+                            seam::Shift::Applied => true,
+                            seam::Shift::Fallback => false,
+                            seam::Shift::Reduce => {
+                                step = (0.5 * delta / w_feas).max(self.cfg.step_min);
+                                continue 'compress;
+                            }
+                        }
+                    } else { false };
+                    sep.change_strip_width(w, Some(if shifted { f32::MAX } else { x })).ok()?;
                 }
                 pool.clear();
                 adopted_at_width = 0;
@@ -831,11 +1494,139 @@ impl Engine {
             // cap one separation: a failing one otherwise burns many seconds that smaller steps use better
             let t_sep = Instant::now();
             let cap = (self.cfg.sep_cap_mult * typical_dt).max(self.cfg.sep_cap_min) * if step <= self.cfg.step_min { 2.0 } else { 1.0 };
+            // A stride enlarged after a fast shift can overshoot the
+            // space that remains in an append. Budget two fast shifts
+            // before returning to a shorter stride on a long contraction.
+            let cap = if window.is_some() && step > self.cfg.step_init
+                && w_feas > self.target_width * (1.0 + 3.0 * self.cfg.step_init)
+            {
+                cap.min((2.0 * self.cfg.fast_secs).max(0.5 * self.cfg.sep_cap_min))
+            } else { cap };
+            // With only a few windows left, spending the whole
+            // first one on a blocked append can prevent an easy half
+            // step and a fresh row search. Preserve time for both.
+            let cap = if window.is_some() && step == self.cfg.step_init
+                && w_feas > self.target_width * (1.0 + self.cfg.step_init)
+                && w_feas <= self.target_width * (1.0 + 3.0 * self.cfg.step_init)
+                && deadline.saturating_duration_since(t_sep).as_secs_f64() < 7.0 * self.cfg.sep_cap_min
+            {
+                cap.min((2.0 * self.cfg.fast_secs).max(0.5 * self.cfg.sep_cap_min))
+            } else { cap };
+            // Two fast successes enlarge a row cut by more than
+            // half the usual stride. Limit the first speculative
+            // attempt so a narrower follow-up still has time to run.
+            let cap = if row_cut && step > 1.5 * self.cfg.step_init
+                && w_feas - w_next > self.cfg.step_init * w_feas
+            {
+                cap.min((2.0 * self.cfg.fast_secs).max(0.5 * self.cfg.sep_cap_min))
+            } else { cap };
+            // Bound the exploratory step after regrowing a fine
+            // shift. The neighboring half step is much cheaper if
+            // projection can distribute the displacement.
+            let cap = if row_cut && step > self.cfg.step_min
+                && step < 1.2 * self.cfg.step_min
+                && w_feas < self.target_width * 1.015
+            {
+                cap.min(self.cfg.sep_cap_min)
+            } else { cap };
+            // A projected seam may stall after the stride has grown
+            // past half a step. Spend one window on local separation
+            // before going back to a shorter projected displacement.
+            let cap = if row_cut && fresh && step < self.cfg.step_min
+                && step > 0.5 * self.cfg.step_min && w_next > self.target_width
+            {
+                cap.min(self.cfg.sep_cap_min)
+            } else { cap };
+            // A slow prior success can inflate several later windows.
+            // On the finest seams, alternate a bounded local search and
+            // a simultaneous contact repair while a retry is still useful.
+            let cap = if row_cut && step <= self.cfg.step_min && w_feas < self.target_width * 1.015 {
+                cap.min(3.0 * self.cfg.sep_cap_min)
+            } else { cap };
+            // If the previous fine shift needed a collective repair,
+            // the next one often redistributes the same edge contacts.
+            // Run the repair earlier on the first attempt at this width.
+            let cuts_left = (w_feas - self.target_width) / (self.cfg.step_min * w_feas);
+            let repair_budget = f64::from(cuts_left) * 1.5 * self.cfg.sep_cap_min;
+            let cap = if previous_repair && fresh && step == self.cfg.step_min
+                && deadline.saturating_duration_since(t_sep).as_secs_f64() < repair_budget
+            {
+                cap.min(0.75 * self.cfg.sep_cap_min)
+            } else { cap };
+            previous_repair = false;
+            // If the final cut is shorter than the nominal minimum,
+            // leave a full half of the local window to bisect it.
+            let cap = if fresh && row_cut && w_next == self.target_width && step >= self.cfg.step_min
+                && w_feas - w_next <= self.cfg.step_min * w_feas && w_feas - w_next > 0.5
+            {
+                cap.min(0.5 * deadline.saturating_duration_since(t_sep).as_secs_f64())
+                    .min(self.cfg.sep_cap_min)
+            } else { cap };
             let mut capped = BasicTerminator::new();
-            capped.timeout = Some(deadline.min(t_sep + std::time::Duration::from_secs_f64(cap)).into());
-            let (sol, ct) = sep.separate(&capped, &mut listener);
+            // Preserve time for a repair and a final projection when a
+            // nearly resolved seam would otherwise run to the deadline.
+            let mut stop = deadline;
+            if row_cut && step < self.cfg.step_init && w_feas < self.target_width * 1.01 {
+                let left = deadline.saturating_duration_since(t_sep);
+                if left.as_secs_f64() > self.cfg.sep_cap_min {
+                    let reserve = left.mul_f64(0.22).min(std::time::Duration::from_secs_f64(
+                        self.cfg.sep_cap_min * 0.65,
+                    ));
+                    stop -= reserve;
+                }
+            }
+            capped.timeout = Some(stop.min(t_sep + std::time::Duration::from_secs_f64(cap)).into());
+            // A fresh sub-minimum cut initially has only small
+            // penetrations along its split. Share the displacement
+            // before individual moves scatter the loaded contacts.
+            let small = row_cut && fresh && (step < self.cfg.step_min
+                || (w_next == self.target_width && w_feas - w_next <= self.cfg.step_min * w_feas))
+                && sep.ct.get_total_loss() > 0.0;
+            let (mut sol, ct) = if small && crate::contact::probe(
+                sep, w_next, stop.min(t_sep + std::time::Duration::from_secs_f64(
+                    0.35 * self.cfg.sep_cap_min,
+                )),
+            ) {
+                info!("[CUT] projected fine seam at {w_next:.1}");
+                (sep.prob.save(), sep.ct.save())
+            } else {
+                sep.separate(&capped, &mut listener)
+            };
+            let mut loss = ct.get_total_loss();
+            // Single-piece separation can leave a few blocked contacts.
+            // Try resolving them by a simultaneous rigid motion before
+            // reverting the whole cut. Rebuild the tracker to verify it.
+            // At minimum stride the alternative is a full retry of the
+            // same cut. Allow a wider band of residuals in the last
+            // one and a half nominal steps before taking that retry.
+            let repair_limit = if step <= self.cfg.step_min && w_feas < self.target_width * 1.015 {
+                (3.0 * (w_feas - w_next) * self.height).clamp(5000.0, 30000.0)
+            } else { 5000.0 };
+            if row_cut && loss > 0.0 && loss < repair_limit && Instant::now() < deadline {
+                // A timed strike can finish on a different contact
+                // chain from the lowest-loss snapshot. Try both in a
+                // shared window before discarding a promising cut.
+                let live = sep.ct.get_total_loss();
+                let start = Instant::now();
+                let until = deadline.min(start + std::time::Duration::from_secs_f64(
+                    self.cfg.sep_cap_min * 0.5));
+                let first = if live > loss {
+                    start + until.saturating_duration_since(start).mul_f64(0.45)
+                } else { until };
+                let mut fits = crate::contact::probe(sep, w_next, first);
+                if !fits && live > loss && Instant::now() < until {
+                    info!("[CUT] restoring residual {loss:.2} from live loss {live:.2}");
+                    sep.rollback(&sol, Some(&ct));
+                    fits = crate::contact::probe(sep, w_next, until);
+                }
+                if fits {
+                    info!("[CUT] repaired residual loss {loss:.2} at {w_next:.1}");
+                    previous_repair = step <= self.cfg.step_min;
+                    sol = sep.prob.save();
+                    loss = 0.0;
+                }
+            }
             let dt = t_sep.elapsed().as_secs_f64();
-            let loss = ct.get_total_loss();
             if loss == 0.0 {
                 if adopted_at_width > 0 {
                     info!("[T13] feasible width={w_next} adoptions={adopted_at_width} direct={from_adoption}");
@@ -843,16 +1634,53 @@ impl Engine {
                     from_adoption = false;
                 }
                 info!("[CMPR] feasible at width {:.1} (step {:.3}%, {dt:.2}s)", sol.strip_width(), step * 100.0);
+                // If a large failed cut was followed by a cheap half
+                // step, recover some of the stride. A small timing
+                // margin avoids taking a much longer route after a
+                // borderline first success on the appended strip.
+                let recovered = window.is_some() && consecutive > 0
+                    && step == 0.5 * self.cfg.step_init;
+                consecutive = 0;
+                capped_shortfall = 0.0;
                 last_feasible = sol;
                 lp_tried_here = false;
                 if let Some(lp) = self.cfg.lp.filter(|l| l.after_feasible) {
-                    if self.lp_compact(sep, &lp, deadline) {
+                    if self.lp_compact(sep, &lp, deadline, row_cut) {
                         last_feasible = sep.prob.save();
                     }
                 }
                 typical_dt = 0.7 * typical_dt + 0.3 * dt;
+                // Include failed attempts and LP time between actual
+                // improvements. Estimate seconds per millimeter of net
+                // contraction, giving recent cuts the most weight.
+                if let Some(allotment) = window {
+                    let now = Instant::now();
+                    let gain = w_feas - last_feasible.strip_width();
+                    if gain > 0.0 {
+                        let elapsed = now.saturating_duration_since(last_gain).as_secs_f64();
+                        cost_per_mm = 0.5 * (cost_per_mm + elapsed / f64::from(gain));
+                        last_gain = now;
+                    }
+                    let left = deadline.saturating_duration_since(now).as_secs_f64();
+                    let gap = last_feasible.strip_width() - self.target_width;
+                    let forecast = cost_per_mm * f64::from(gap);
+                    // The next small step can overshoot the switch by
+                    // several seconds even when it makes some progress.
+                    // Account for at most one extra separator window.
+                    let next = (cost_per_mm * f64::from(step * w_feas)).min(self.cfg.sep_cap_min);
+                    // A long forecast usually includes several failed
+                    // steps for every small net advance. Move the switch
+                    // forward when even doubling the pace is insufficient.
+                    if step <= self.cfg.step_init * 0.25 && gap > self.target_width * 0.02
+                        && left < 3.8 * allotment.as_secs_f64() + next && forecast > 2.0 * left
+                    {
+                        info!("[ROW] slower than budget, {forecast:.1}s predicted for {gap:.1}mm");
+                        return None;
+                    }
+                }
                 // time-aware step: big steps only while separation stays cheap (far from the density limit)
-                step = if dt < self.cfg.fast_secs {
+                let fast = self.cfg.fast_secs * if recovered { 1.25 } else { 1.0 };
+                step = if dt < fast {
                     (step * 1.3).min(self.cfg.step_max)
                 } else if dt > self.cfg.slow_secs {
                     (step * 0.6).max(self.cfg.step_min)
@@ -862,9 +1690,216 @@ impl Engine {
                 continue;
             }
             info!("[CMPR] infeasible at width {:.1} (step {:.3}%, {dt:.2}s, loss {loss:.3})", sep.prob.strip_width(), step * 100.0);
+            consecutive += 1;
+            // Count a shortened enlarged-stride trial as one nominal
+            // failed separation when detecting a stall at this width.
+            if window.is_some() && step > self.cfg.step_init && dt >= cap {
+                capped_shortfall += (self.cfg.sep_cap_min - cap).max(0.0);
+            }
+            // Repeatedly halving the cut can spend an entire search on
+            // the same blocked strip. Try one independent reconstruction
+            // with the time otherwise available to the next few cuts.
+            let now = Instant::now();
+            // When more than three nominal cuts remain, two failed
+            // separator windows already leave little chance of finishing
+            // the current strip. Give those extra cuts to row search.
+            let long = w_feas > self.target_width * (1.0 + 3.0 * self.cfg.step_init);
+            // Absorb a small amount of timing variation on long
+            // contractions. Avoid another full separator pass if the
+            // switching point is only a fraction of a pass away.
+            let margin = if long { 0.2 * self.cfg.sep_cap_min } else { 0.0 };
+            // A costly failure can leave too little time to shrink
+            // a very long append. Leave a larger reconstruction window
+            // if more than five nominal cuts are still needed.
+            let remaining = deadline.saturating_duration_since(now).as_secs_f64();
+            let windows = if w_feas > self.target_width * (1.0 + 5.0 * self.cfg.step_init) {
+                4.0
+            } else { 2.0 };
+            // After a large failed step the next attempt halves the
+            // shift. Even a string of fast successes can run out of time
+            // if there are still many such steps between here and target.
+            // A larger step means the previous shift was fast enough
+            // to increase the stride. Allow one reduction from that
+            // successful pace before applying a conservative forecast.
+            // A fast first shift can be followed by a much larger
+            // failed cut. When its loss exceeds twice the removed area,
+            // price the remaining half strides as full separator windows.
+            if window.is_some() && long && step > self.cfg.step_init && dt >= 0.95 * cap
+                && loss > 2.0 * (w_feas - w_next) * self.height
+            {
+                let cuts = (w_feas - self.target_width) / (0.5 * step * w_feas);
+                if remaining < f64::from(cuts) * self.cfg.sep_cap_min {
+                    info!("[ROW] switching after large loss {loss:.1} with {cuts:.1} cuts left");
+                    return None;
+                }
+            }
+            if window.is_some() && long && step == self.cfg.step_init && dt >= self.cfg.sep_cap_min {
+                let cuts = (w_feas - self.target_width) / (0.5 * step * w_feas);
+                // Budget at least half a separator window per shift
+                // after an expensive failure, even for fast local moves.
+                let pace = (1.5 * self.cfg.fast_secs).max(0.5 * self.cfg.sep_cap_min);
+                if cuts > 5.0 && remaining < f64::from(cuts) * pace {
+                    info!("[ROW] switching before {cuts:.1} half steps");
+                    return None;
+                }
+            }
+            if window.is_some() && long && remaining <= self.cfg.sep_cap_min * windows
+                && dt >= self.cfg.sep_cap_min && loss as f64 > 2.0 * (w_feas - w_next) as f64 * self.height as f64
+            {
+                info!("[ROW] stalled with {remaining:.2}s left before reconstruction");
+                return None;
+            }
+            if row_cut && fresh && step < self.cfg.step_min
+                && step > 0.5 * self.cfg.step_min && w_next > self.target_width
+                && loss > 2.0 * self.height * (w_feas - w_next)
+                && remaining > self.cfg.sep_cap_min
+            {
+                step *= 0.5;
+                sep.change_strip_width(w_feas, None).ok()?;
+                sep.rollback(&last_feasible, None);
+                continue;
+            }
+            // Two failed separator windows on the exact same fine
+            // cut rarely clear a wide strip. Spend the remaining time
+            // on an independently fitted row, keeping near fits alive.
+            // If a fresh half step is itself blocked well short
+            // of the target, the preceding full step was already
+            // unsuccessful. Avoid burning another window at this cut.
+            let blocked_half = step < self.cfg.step_min && w_feas > self.target_width * 1.006
+                && loss > 2.0 * self.height * (w_feas - w_next);
+            if has_alternate && row_cut && step <= self.cfg.step_min && (!fresh || blocked_half)
+                && w_feas > self.target_width * 1.0015
+                && remaining > 6.0 * self.cfg.sep_cap_min
+            {
+                info!("[ROW] trying another arrangement after a repeated fine loss at {w_next:.1}");
+                return None;
+            }
+            // With no useful independent row left, retry from the
+            // previous approach with a different cut. This allows the
+            // chain to change before the final slides lock it again.
+            // A fresh half step can fail with a displacement loss
+            // much larger than the area removed. When there is not
+            // enough time for an independent row, skip one full retry.
+            let blocked = step < self.cfg.step_min
+                && loss > 2.0 * self.height * (w_feas - w_next)
+                && (!has_alternate || remaining <= 6.0 * self.cfg.sep_cap_min);
+            if row_cut && (!fresh || blocked) && !retraced && step <= self.cfg.step_min
+                && remaining > 2.0 * self.cfg.sep_cap_min
+                && w_feas > self.target_width + 0.5
+                && let Some(previous) = approach.take()
+            {
+                let back = previous.strip_width();
+                if back - w_feas > 1.0 || step < self.cfg.step_min {
+                    log::info!("[ROW] retracing a locked chain from {w_feas:.1} to {back:.1}");
+                    sep.change_strip_width(back, Some(f32::MAX)).ok()?;
+                    sep.rollback(&previous, None);
+                    last_feasible = previous;
+                    retraced = true;
+                    gradual_at = f32::INFINITY;
+                    pool.clear();
+                    adopted_at_width = 0;
+                    from_adoption = false;
+                    consecutive = 0;
+                    lp_tried_here = false;
+                    typical_dt = self.cfg.fast_secs;
+                    step = if remaining < 6.0 * self.cfg.sep_cap_min {
+                        0.4 * self.cfg.step_min
+                    } else { 1.5 * self.cfg.step_min };
+                    (stall_w, stall_t) = (back, now);
+                    continue;
+                }
+            }
+            // After two expensive losses at the minimum step, the
+            // remaining append needs many successful shifts on the
+            // same contact chain. Rebuild while time still permits it.
+            if window.is_some() && step <= self.cfg.step_min
+                && !fresh && dt >= self.cfg.sep_cap_min
+                && loss > 2.0 * self.height * (w_feas - w_next)
+            {
+                let fine_cuts = (w_feas - self.target_width) / (step * w_feas);
+                if fine_cuts > 8.0 && f64::from(fine_cuts) * self.cfg.sep_cap_min > remaining {
+                    info!("[ROW] stalled append needs {fine_cuts:.1} more minimum shifts");
+                    return None;
+                }
+            }
+            // At the minimum step another attempt will retry the
+            // same width for up to twice the ordinary window. Charge
+            // one observed retry when checking a long stalled strip.
+            let retry = if long && step <= self.cfg.step_min { dt.min(cap) } else { 0.0 };
+            if let Some(allotment) = window
+                && consecutive >= (if long { 2 } else { 3 }) && w_feas > self.target_width * 1.02
+                && stall_t.elapsed().as_secs_f64() + capped_shortfall >= self.cfg.sep_cap_min * (if long { 2.0 } else { 2.5 })
+                && deadline.saturating_duration_since(now).as_secs_f64()
+                    <= allotment.as_secs_f64() * (if long { 3.0 } else { 1.5 }) + margin + retry
+            {
+                // A fraction of a separator window is still useful for
+                // ranking complete rows. Preserve it for reconstruction.
+                info!("[ROW] switching to reconstruction after {consecutive} unsuccessful cuts");
+                return None;
+            }
+            // If the remaining gap is already shorter than the
+            // minimum step, the normal clamp retries exactly the same
+            // seam. Bisect the actual displacement on a fresh attempt.
+            if row_cut && w_next == self.target_width && step >= self.cfg.step_min
+                && w_feas - w_next <= self.cfg.step_min * w_feas
+                && w_feas - w_next > 0.5 && remaining > 0.5 * self.cfg.sep_cap_min
+            {
+                step = 0.5 * (w_feas - w_next) / w_feas;
+                sep.change_strip_width(w_feas, None).ok()?;
+                sep.rollback(&last_feasible, None);
+                continue;
+            }
             if step > self.cfg.step_min {
                 // too ambitious: go back to the last feasible width and try a smaller step
-                step = (step * 0.5).max(self.cfg.step_min);
+                // When the last cut was capped at the target, halve
+                // the shift actually attempted. An unchanged target
+                // would select nearly the same minimum cut a second time.
+                let failed = if row_cut && w_next == self.target_width { step.min((w_feas - w_next) / w_feas) } else { step };
+                // A regrown fine step can be just above the minimum.
+                // If it encounters a large loss, clamping the retry
+                // to the minimum barely moves the seam. Go straight
+                // to the existing half step from the feasible layout.
+                let short_retry = row_cut && failed < 1.2 * self.cfg.step_min
+                    && w_feas < self.target_width * 1.015
+                    && loss > 2.0 * self.height * (w_feas - w_next)
+                    && remaining > self.cfg.sep_cap_min;
+                step = if short_retry {
+                    0.5 * self.cfg.step_min
+                } else { (failed * 0.5).max(self.cfg.step_min) };
+                sep.change_strip_width(w_feas, None).ok()?;
+                sep.rollback(&last_feasible, None);
+                continue;
+            }
+            // A narrow minimum cut can repeatedly split the same
+            // cluster. Try marching the wall through the feasible strip
+            // once per cluster before returning to discrete restarts.
+            if row_cut && step < self.cfg.step_min && w_feas < self.target_width * 1.012
+                && w_feas + self.cfg.step_min * w_feas < gradual_at
+                && remaining > 1.5 * self.cfg.sep_cap_min
+            {
+                gradual_at = w_feas;
+                sep.change_strip_width(w_feas, Some(f32::MAX)).ok()?;
+                sep.rollback(&last_feasible, None);
+                let secs = (0.45 * remaining).min(3.5 * self.cfg.sep_cap_min);
+                let until = now + std::time::Duration::from_secs_f64(secs);
+                if crate::contact::advance_wall(sep, self.target_width, until) {
+                    return Some(sep.prob.save());
+                }
+                sep.change_strip_width(w_next, Some(f32::MAX)).ok()?;
+                sep.rollback(&sol, Some(&ct));
+            }
+            // A blocked minimum cut can still displace many tight
+            // contacts by several millimeters. Before random restarts,
+            // grant each rebuilt width one smaller cut from its last
+            // feasible snapshot. A successful cut can regrow naturally.
+            // Let an independent backup take a half step on a
+            // longer row as well. There is no other plan left to try.
+            let fine_range = if has_alternate { 1.015 } else { 1.02 };
+            if row_cut && step == self.cfg.step_min && w_feas < self.target_width * fine_range
+                && w_feas - self.target_width > 0.5 * step * w_feas
+                && remaining > self.cfg.sep_cap_min
+            {
+                step *= 0.5;
                 sep.change_strip_width(w_feas, None).ok()?;
                 sep.rollback(&last_feasible, None);
                 continue;
@@ -875,7 +1910,7 @@ impl Engine {
                     lp_tried_here = true;
                     sep.change_strip_width(w_feas, Some(f32::MAX)).ok()?;
                     sep.rollback(&last_feasible, None);
-                    if self.lp_compact(sep, &lp, deadline) {
+                    if self.lp_compact(sep, &lp, deadline, row_cut) {
                         last_feasible = sep.prob.save();
                         lp_tried_here = false;
                         step = self.cfg.step_init;

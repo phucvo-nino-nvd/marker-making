@@ -6,6 +6,7 @@ use jagua_rs::geometry::geo_enums::RotationRange;
 use jagua_rs::geometry::geo_traits::Transformable;
 use jagua_rs::geometry::primitives::{Point, SPolygon};
 use jagua_rs::probs::spp::entities::SPProblem;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 const CELL: f64 = 3.0;
@@ -87,15 +88,37 @@ fn cover(
     (y0, rows)
 }
 
+/// Immutable masks are valid for the same item and grid dimensions.
+/// Each new layout gets private cursors, starting at the first word.
+#[derive(Default)]
+pub struct Templates(OnceLock<(usize, usize, Vec<Mask>)>);
+
+impl Templates {
+    pub fn for_grid(&self, item: &Item, grid: &Grid) -> Vec<Mask> {
+        let (w,h,masks) = self.0.get_or_init(|| {
+            (grid.width, grid.height, Mask::rotations(item, grid))
+        });
+        if (*w,*h) == (grid.width,grid.height) {
+            masks.clone()
+        } else {
+            Mask::rotations(item, grid)
+        }
+    }
+}
+
+#[derive(Clone)]
 pub struct Mask {
     angle: f32,
     // Vector from the rotated item's local origin to its raster origin.
     origin: [f64; 2],
     extent_x: f64,
     width: usize,
-    rows: Vec<Vec<Span>>,
+    // This mask is reused on one monotonically growing occupancy grid.
+    // Words completely rejected at every y stay impossible for later copies.
+    first_word: usize,
+    rows: Arc<[Vec<Span>]>,
     // Cheap necessary tests. Remaining bits always receive a full row-span check.
-    probes: Vec<(usize, usize)>,
+    probes: Arc<[(usize, usize)]>,
 }
 
 impl Mask {
@@ -139,8 +162,9 @@ impl Mask {
                     origin,
                     extent_x,
                     width,
-                    rows,
-                    probes,
+                    first_word: 0,
+                    rows: rows.into(),
+                    probes: probes.into(),
                 })
             })
             .collect()
@@ -219,12 +243,16 @@ impl Grid {
         true
     }
 
-    pub fn best(&self, masks: &[Mask], deadline: Instant) -> Option<DTransformation> {
+    pub fn best(&self, masks: &mut [Mask], deadline: Instant) -> Option<DTransformation> {
+        self.best_weighted(masks, deadline, LOW_WEIGHT)
+    }
+
+    pub fn best_weighted(&self, masks: &mut [Mask], deadline: Instant, weight: f64) -> Option<DTransformation> {
         let mut best = None;
         let mut cost = f64::INFINITY;
         for mask in masks {
             let max_x = self.width - mask.width;
-            for x0 in (0..=max_x).step_by(64) {
+            for x0 in (mask.first_word..=max_x).step_by(64) {
                 if Instant::now() >= deadline {
                     return None;
                 }
@@ -232,13 +260,15 @@ impl Grid {
                 if min_cost >= cost {
                     break;
                 }
+                let mut excluded = x0 == mask.first_word;
                 for y in 0..=self.height - mask.rows.len() {
-                    let row_cost = min_cost + LOW_WEIGHT * (y as f64 * CELL);
+                    let row_cost = min_cost + weight * (y as f64 * CELL);
                     if row_cost >= cost {
+                        excluded = false;
                         break;
                     }
                     let mut offsets = low_bits((max_x - x0 + 1).min(64));
-                    for &(dx, dy) in &mask.probes {
+                    for &(dx, dy) in mask.probes.iter() {
                         offsets &= !self.word(x0 + dx, y + dy);
                         if offsets == 0 {
                             break;
@@ -248,6 +278,7 @@ impl Grid {
                         let bit = offsets.trailing_zeros() as usize;
                         let score = row_cost + bit as f64 * CELL;
                         if score >= cost {
+                            excluded = false;
                             break;
                         }
                         let x = x0 + bit;
@@ -255,11 +286,15 @@ impl Grid {
                             let tx = self.origin[0] + x as f64 * CELL - mask.origin[0];
                             let ty = self.origin[1] + y as f64 * CELL - mask.origin[1];
                             best = Some(DTransformation::new(mask.angle, (tx as f32, ty as f32)));
+                            excluded = false;
                             cost = score;
                             break;
                         }
                         offsets &= offsets - 1;
                     }
+                }
+                if excluded {
+                    mask.first_word += 64;
                 }
             }
         }
@@ -304,13 +339,14 @@ mod tests {
             origin: [0., 0.],
             words: vec![0; 76],
         };
-        let mask = Mask {
+        let mut mask = Mask {
             angle: 0.,
             origin: [0., 0.],
             extent_x: 70.0 * CELL,
             width: 70,
-            rows: vec![vec![(3, 66)], vec![(0, 5), (68, 69)], vec![(1, 67)]],
-            probes: vec![(3, 0), (69, 1)],
+            first_word: 0,
+            rows: vec![vec![(3, 66)], vec![(0, 5), (68, 69)], vec![(1, 67)]].into(),
+            probes: vec![(3, 0), (69, 1)].into(),
         };
         for seed in 0..12 {
             for y in 0..grid.height {
@@ -344,12 +380,20 @@ mod tests {
                     }
                 }
             }
+            // Each seed starts a new grid. Repeat on the same grid to verify
+            // that a cached prefix of blocked columns is never too long.
+            mask.first_word = 0;
+            let first = grid.best(
+                std::slice::from_mut(&mut mask),
+                Instant::now() + Duration::from_secs(1),
+            );
             let dt = grid.best(
-                std::slice::from_ref(&mask),
+                std::slice::from_mut(&mut mask),
                 Instant::now() + Duration::from_secs(1),
             );
             assert_eq!(minimum.is_finite(), seed > 0);
             assert_eq!(dt.is_some(), minimum.is_finite());
+            assert_eq!(first.map(|t| t.translation()), dt.map(|t| t.translation()));
             if let Some(dt) = dt {
                 let (x, y) = dt.translation();
                 assert!((f64::from(x) + LOW_WEIGHT * f64::from(y) - minimum).abs() < 1e-6);
