@@ -1,6 +1,9 @@
 .venv/
 __pycache__/
 runs/
+solver/target/
+solver/target-static/
+solver/bin/
 .lavish/
 *.log
 docs/01*

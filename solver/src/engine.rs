@@ -1,0 +1,1321 @@
+//! Set-aware search on top of sparrow / jagua-rs.
+//!
+//! Internal model: a strip of fixed height `H` and variable width, holding the pieces of `n` complete sets.
+//! jagua-rs enforces the cutting gap by inflating every piece by `sep/2` and *deflating the container* by `sep/2`.
+//! The sheet edge needs no gap, so the internal strip is made larger than the sheet by `sep - margin` on every side
+//! and the final layout is shifted back. A layout of n sets is feasible for the sheet when it is collision free in
+//! a strip of width `target_width`.
+//!
+//! Search (see docs/METHOD.md):
+//!   1. Greedy fill: add complete sets one at a time with sparrow's left-bottom-fill sampler until a set no longer
+//!      fits. Gives a feasible start with n0 sets.
+//!   2. Grow: append one more set at the right end of the strip (the strip widens), then compress the strip back
+//!      to the sheet length with sparrow's separator (guided local search on an overlap proxy), shrinking in
+//!      adaptive steps. Reaching the sheet length proves n + 1 sets fit; repeat until the time runs out.
+
+use crate::problem::{circumscribed_polygon, Problem, Shape};
+use anyhow::Result;
+use float_cmp::approx_eq;
+use itertools::Itertools;
+use jagua_rs::entities::{Item, PItemKey};
+use jagua_rs::geometry::geo_enums::RotationRange;
+use jagua_rs::geometry::geo_traits::Transformable;
+use jagua_rs::geometry::DTransformation;
+use jagua_rs::io::ext_repr::{ExtItem as BaseItem, ExtOrientation, ExtRotation, ExtSPolygon, ExtShape};
+use jagua_rs::io::import::Importer;
+use jagua_rs::probs::spp::entities::{SPInstance, SPPlacement, SPProblem, SPSolution};
+use jagua_rs::probs::spp::io::ext_repr::{ExtItem, ExtSPInstance};
+use jagua_rs::probs::spp::io::import_instance;
+use log::info;
+use ordered_float::OrderedFloat;
+use rand::prelude::{Distribution, IteratorRandom};
+use rand::rngs::Xoshiro256PlusPlus;
+use rand::{RngExt, SeedableRng};
+use rand_distr::Normal;
+use sparrow::config::DEFAULT_SPARROW_CONFIG;
+use sparrow::eval::lbf_evaluator::LBFEvaluator;
+use sparrow::eval::sample_eval::SampleEval;
+use sparrow::optimizer::explore::practically_contained_items;
+use sparrow::optimizer::separator::{FusionMode, Separator, SeparatorConfig};
+use sparrow::sample::search::{search_placement, SampleConfig};
+use sparrow::sample::uniform_sampler::convert_sample_to_closest_feasible;
+use sparrow::util::listener::DummySolListener;
+use sparrow::util::terminator::BasicTerminator;
+use std::cmp::Reverse;
+use std::sync::Arc;
+use std::time::Instant;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppendChoice {
+    Single,
+    Width,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct EngineConfig {
+    /// internal separation between inflated shapes (mm); a little more than the 1 mm gap to absorb f32 error
+    pub sep: f32,
+    /// distance kept from the sheet edges (mm), absorbs f32 error at the container
+    pub margin: f32,
+    pub threads: usize,
+    pub seed: u64,
+    /// samples per item for the left-bottom-fill constructor
+    pub lbf_samples: usize,
+    /// initial / max / min relative shrink step of the strip during compression
+    pub step_init: f32,
+    pub step_max: f32,
+    pub step_min: f32,
+    /// give up growing when no new set was added for this many seconds (0 = never)
+    pub stall_secs: f64,
+    /// a successful separation faster than this grows the shrink step, slower than `slow_secs` shrinks it
+    pub fast_secs: f64,
+    pub slow_secs: f64,
+    /// one separation may take at most max(sep_cap_min, sep_cap_mult x recent successful separation time)
+    pub sep_cap_min: f64,
+    pub sep_cap_mult: f64,
+    /// allowed rotations: multiples of this many degrees (0 = continuous rotation)
+    pub rot_step: f32,
+    /// allowed rotations: input and minimum-rectangle orientations in 90° steps (overrides rot_step)
+    pub rot_rect: bool,
+    /// grow by inserting the next set into a gap of this fraction of the sheet length (0 = append at the end)
+    pub insert_eps: f32,
+    /// separator sampling: container samples, focussed samples, coordinate descents (None = sparrow default 50/25/3)
+    pub sep_samples: Option<[usize; 3]>,
+    /// separator iterations without improvement per strike and strike limit (None = sparrow default 200/3)
+    pub sep_iters: Option<[usize; 2]>,
+    /// number of cuts per shrink step
+    pub splits: usize,
+    /// place the cuts at the bands with the most free area (instead of at random)
+    pub split_free: bool,
+    /// within this fraction above the target width, switch the separator to `intense_cfg` (0 = never)
+    pub intense_frac: f32,
+    /// intense separator: container samples, focussed samples, coordinate descents, iterations per strike, strikes
+    pub intense_cfg: [usize; 5],
+    /// polygon simplification tolerance (max relative area increase; 0 = sparrow default 0.001)
+    pub simpl_tol: f32,
+    /// sequential-LP compaction after every feasible layout during compression (None = off)
+    pub lp: Option<crate::compact::LpConfig>,
+    /// demand of the internal instance in complete sets (0 = the area bound)
+    pub demand_sets: usize,
+    /// compress an appended layout with sparrow's exploration phase (fixed 0.1 % steps, uncapped separation)
+    pub explore: bool,
+    /// abandon an n+1 attempt whose feasible width has not shrunk for this many seconds and append the set
+    /// again from the best layout (0 = never)
+    pub attempt_stall: f64,
+    /// separator workers per iteration, the best of which is kept (0 = select by thread count)
+    pub workers: usize,
+    pub fusion: FusionMode,
+    pub pool_fusion: FusionMode,
+    /// Select the default append or compare its fitted strip width with a second order.
+    pub append_choice: AppendChoice,
+    /// Also try a complete set constructed by exhaustive raster translation search.
+    pub append_fft: bool,
+}
+
+impl EngineConfig {
+    pub fn configure_workers(&self, sep: &mut SeparatorConfig) {
+        sep.fusion = self.fusion;
+        sep.max_threads = self.threads.max(1);
+        sep.n_workers = match (self.workers, sep.max_threads) {
+            (0, 1) => 3,
+            (0, 2) => 4,
+            (0, threads) => threads,
+            (workers, _) => workers,
+        };
+    }
+}
+
+impl Default for EngineConfig {
+    fn default() -> Self {
+        EngineConfig {
+            sep: 1.03,
+            margin: 0.01,
+            threads: 4,
+            seed: 0,
+            lbf_samples: 400,
+            step_init: 0.01,
+            step_max: 0.03,
+            step_min: 0.001,
+            stall_secs: 0.0,
+            fast_secs: 0.6,
+            slow_secs: 2.5,
+            sep_cap_min: 2.0,
+            sep_cap_mult: 4.0,
+            rot_step: 0.0,
+            rot_rect: false,
+            insert_eps: 0.0,
+            sep_samples: None,
+            sep_iters: None,
+            splits: 1,
+            split_free: false,
+            intense_frac: 0.0,
+            intense_cfg: [100, 50, 4, 200, 5],
+            simpl_tol: 0.0,
+            lp: None,
+            demand_sets: 0,
+            explore: false,
+            attempt_stall: 0.0,
+            workers: 0,
+            fusion: FusionMode::Off,
+            pool_fusion: FusionMode::Off,
+            append_choice: AppendChoice::Single,
+            append_fft: false,
+        }
+    }
+}
+
+pub struct Engine {
+    pub cfg: EngineConfig,
+    pub instance: SPInstance,
+    /// width of the internal strip that corresponds to the sheet length L
+    pub target_width: f32,
+    /// internal strip height (sheet width + 2 (sep - margin))
+    pub height: f32,
+    /// offset to subtract from internal coordinates to get sheet coordinates
+    pub shift: f64,
+    /// item indices of one set, largest first (each type repeated `quantity` times)
+    pub set_items: Vec<usize>,
+    /// maximum number of sets the instance can hold (demand = quantity * n_cap)
+    pub n_cap: usize,
+    rng: Xoshiro256PlusPlus,
+    /// portfolio mode: best layout found by any search (None = single search)
+    pub shared: Option<Shared>,
+}
+
+/// A feasible layout with the number of complete sets it holds.
+/// Best layout shared between portfolio searches: (pieces in sheet coordinates, number of sets).
+pub type Shared = Arc<std::sync::Mutex<Option<(Vec<crate::geom::Placed>, usize)>>>;
+
+pub struct Found {
+    pub n: usize,
+    pub sol: SPSolution,
+}
+
+impl Engine {
+    pub fn new(problem: &Problem, cfg: EngineConfig) -> Result<Engine> {
+        let n_cap = problem.area_upper_bound().max(1);
+        let sep = cfg.sep;
+        let height = problem.width as f32 + 2.0 * sep - 2.0 * cfg.margin;
+        let target_width = problem.length as f32 + 2.0 * sep - 2.0 * cfg.margin;
+        let items = problem
+            .types
+            .iter()
+            .enumerate()
+            .map(|(i, t)| {
+                let search_polygon = |v: &[[f64; 2]]| ExtShape::SimplePolygon(ExtSPolygon(
+                    v.iter().map(|p| (p[0] as f32, p[1] as f32)).collect()
+                ));
+                let shape = match &t.shape {
+                    Shape::Polygon(v) if unresolved_interior(v, t.area) => {
+                        log::warn!("[ENGINE] enclosing sub-resolution interior {}", t.id);
+                        contour_enclosure(v, t.min_rect_rotation_deg())
+                    }
+                    Shape::Polygon(v) => search_polygon(v),
+                    Shape::Circle(r) => search_polygon(&circumscribed_polygon(*r)),
+                };
+                ExtItem {
+                    base: BaseItem {
+                        id: i as u64,
+                        orientation: ExtOrientation {
+                            rotation: rotation_for(t, problem, &cfg),
+                            reflection_axes: vec![],
+                        },
+                        shape,
+                        min_quality: None,
+                    },
+                    demand: (t.quantity * if cfg.demand_sets > 0 { cfg.demand_sets } else { n_cap }) as u64,
+                }
+            })
+            .collect_vec();
+        let mut ext = ExtSPInstance { name: "iu".into(), min_item_separation: sep, items, strip_height: height };
+        let base = DEFAULT_SPARROW_CONFIG;
+        let simpl = if cfg.simpl_tol > 0.0 { Some(cfg.simpl_tol) } else { base.poly_simpl_tolerance };
+        let importer = Importer::new(base.cde_config, simpl, base.narrow_concavity_cutoff_ratio);
+        let instance = import_instance(&importer, &ext).or_else(|error| {
+            // On a failed import only, identify contours the f32 engine could not build.
+            // Keep every other item, rotation and internal index unchanged.
+            let probe = importer.with_min_item_separation(sep)?;
+            let mut replaced = false;
+            for (idx, (item, piece)) in ext.items.iter_mut().zip(&problem.types).enumerate() {
+                if let Shape::Polygon(vertices) = &piece.shape
+                    && let Err(reason) = probe.import_item(&item.base, idx)
+                {
+                    log::warn!("[ENGINE] enclosing rejected contour {}: {reason}", piece.id);
+                    item.base.shape = contour_enclosure(vertices, piece.min_rect_rotation_deg());
+                    replaced = true;
+                }
+            }
+            if !replaced {
+                return Err(error);
+            }
+            import_instance(&importer, &ext)
+        })?;
+        for (idx, (item, _)) in instance.items.iter().enumerate() {
+            anyhow::ensure!(item.external_id() == idx as u64, "item order changed during import");
+        }
+        // one set, largest pieces first (the order matters for the greedy constructor)
+        let set_items = (0..problem.types.len())
+            .sorted_by_cached_key(|&i| {
+                let s = instance.item(i).shape_cd();
+                Reverse(OrderedFloat(s.surrogate().convex_hull_area * s.diameter()))
+            })
+            .flat_map(|i| std::iter::repeat_n(i, problem.types[i].quantity))
+            .collect_vec();
+        Ok(Engine {
+            cfg,
+            instance,
+            target_width,
+            height,
+            shift: (sep - cfg.margin) as f64,
+            set_items,
+            n_cap,
+            rng: Xoshiro256PlusPlus::seed_from_u64(cfg.seed),
+            shared: None,
+        })
+    }
+
+    pub(crate) fn sep_config(&self) -> SeparatorConfig {
+        let mut c = DEFAULT_SPARROW_CONFIG.expl_cfg.separator_config;
+        self.cfg.configure_workers(&mut c);
+        if let Some([cs, fs, cd]) = self.cfg.sep_samples {
+            c.sample_config.n_container_samples = cs;
+            c.sample_config.n_focussed_samples = fs;
+            c.sample_config.n_coord_descents = cd;
+        }
+        if let Some([it, st]) = self.cfg.sep_iters {
+            c.iter_no_imprv_limit = it;
+            c.strike_limit = st;
+        }
+        c.log_level = log::Level::Debug;
+        c
+    }
+
+    fn lbf_config(&self) -> SampleConfig {
+        SampleConfig { n_container_samples: self.cfg.lbf_samples, n_focussed_samples: 0, n_coord_descents: 3 }
+    }
+
+    /// Place one item at the best collision-free left-bottom position, if any.
+    fn lbf_place(&mut self, prob: &mut SPProblem, item_idx: usize) -> Option<PItemKey> {
+        let item: Arc<Item> = prob.instance().item(item_idx).clone();
+        let cfg = self.lbf_config();
+        let dt = {
+            let layout = prob.layout();
+            let evaluator = LBFEvaluator::new(layout, &item);
+            match search_placement(layout, &item, None, evaluator, cfg, &mut self.rng).0 {
+                Some((dt, SampleEval::Clear { .. })) => dt,
+                _ => return None,
+            }
+        };
+        Some(prob.place_item(SPPlacement { item_idx, d_transf: dt }))
+    }
+
+    /// Stage 1: add complete sets greedily at the sheet length until one does not fit.
+    pub fn greedy_fill(&mut self, deadline: Instant) -> Result<Found> {
+        let mut prob = SPProblem::new(self.instance.clone())?;
+        prob.change_strip_width(self.target_width)?;
+        let mut n = 0;
+        let set_items = self.set_items.clone();
+        'sets: while n < self.n_cap && Instant::now() < deadline {
+            let mut keys = Vec::with_capacity(set_items.len());
+            for &item_idx in &set_items {
+                match self.lbf_place(&mut prob, item_idx) {
+                    Some(pk) => keys.push(pk),
+                    None => {
+                        for pk in keys {
+                            prob.remove_item(pk);
+                        }
+                        break 'sets;
+                    }
+                }
+            }
+            n += 1;
+        }
+        info!("[GREEDY] {n} sets placed by left-bottom fill");
+        Ok(Found { n, sol: prob.save() })
+    }
+
+    /// Left-bottom fill of `n` complete sets at once, all pieces sorted largest first (better than set by set,
+    /// because big pieces of every set go down before the small ones fill the holes). None if a piece does not fit.
+    fn lbf_all(&mut self, n: usize, deadline: Instant) -> Result<Option<SPSolution>> {
+        let mut prob = SPProblem::new(self.instance.clone())?;
+        prob.change_strip_width(self.target_width)?;
+        let mut order: Vec<usize> = Vec::with_capacity(n * self.set_items.len());
+        // set_items is already sorted largest first; repeat every piece n times keeping that order
+        let mut last = usize::MAX;
+        for &i in &self.set_items {
+            if i != last {
+                let q = self.set_items.iter().filter(|&&j| j == i).count();
+                order.extend(std::iter::repeat_n(i, q * n));
+                last = i;
+            }
+        }
+        for item_idx in order {
+            if Instant::now() >= deadline || self.lbf_place(&mut prob, item_idx).is_none() {
+                return Ok(None);
+            }
+        }
+        Ok(Some(prob.save()))
+    }
+
+    /// Stage 1b: starting above the set-by-set result, try global largest-first fills with one more set each time.
+    pub fn greedy_global(&mut self, start: Found, deadline: Instant, mut report: impl FnMut(&Found)) -> Result<Found> {
+        let mut best = start;
+        // a global fill costs about as much as the set-by-set one; stop on the first failure (it rarely recovers)
+        while best.n < self.n_cap && Instant::now() < deadline {
+            match self.lbf_all(best.n + 1, deadline)? {
+                Some(sol) => {
+                    best = Found { n: best.n + 1, sol };
+                    report(&best);
+                }
+                None => break,
+            }
+        }
+        info!("[GREEDY] global left-bottom fill reaches {} sets", best.n);
+        Ok(best)
+    }
+
+    /// Loads a layout given in sheet coordinates (e.g. tiled blocks) as an internal solution at the sheet length.
+    /// Inverse of [`sheet_transform`]: internal = R(theta) (p + tp) + t_int, sheet = R(theta) p + T, so
+    /// t_int = T + shift - R(theta) tp. Tiny f32 collisions are cleaned by one separation; None if that fails.
+    pub fn from_placed(&mut self, placed: &[crate::geom::Placed], n: usize, deadline: Instant) -> Result<Option<Found>> {
+        let mut prob = SPProblem::new(self.instance.clone())?;
+        prob.change_strip_width(self.target_width)?;
+        for p in placed {
+            let item = prob.instance().item(p.type_idx).clone();
+            let tp = item.shape_orig().pre_transform.translation();
+            let (s, c) = p.theta.sin_cos();
+            let tx = p.t[0] + self.shift - (c * tp.0 as f64 - s * tp.1 as f64);
+            let ty = p.t[1] + self.shift - (s * tp.0 as f64 + c * tp.1 as f64);
+            let theta = p.theta.rem_euclid(2.0 * std::f64::consts::PI) as f32;
+            prob.place_item(SPPlacement { item_idx: p.type_idx, d_transf: jagua_rs::geometry::DTransformation::new(theta, (tx as f32, ty as f32)) });
+        }
+        let mut sep = Separator::new(prob, Xoshiro256PlusPlus::seed_from_u64(self.rng.random()), self.sep_config());
+        if sep.ct.get_total_loss() == 0.0 {
+            return Ok(Some(Found { n, sol: sep.prob.save() }));
+        }
+        let mut term = BasicTerminator::new();
+        term.timeout = Some(deadline.into());
+        let (sol, ct) = sep.separate(&term, &mut DummySolListener);
+        Ok((ct.get_total_loss() == 0.0).then_some(Found { n, sol }))
+    }
+
+    /// Stage 2: repeatedly add a set and compress the strip back to the sheet length.
+    /// Number of sets of the best layout shared by the portfolio (0 without a portfolio).
+    fn shared_n(&self) -> usize {
+        self.shared.as_ref().and_then(|s| s.lock().unwrap().as_ref().map(|x| x.1)).unwrap_or(0)
+    }
+
+    /// Adopt the portfolio's best layout when it has more sets than `best`.
+    fn adopt_shared(&mut self, best: &mut Found, deadline: Instant) -> Result<()> {
+        if self.shared_n() <= best.n {
+            return Ok(());
+        }
+        let Some((placed, n)) = self.shared.as_ref().and_then(|s| s.lock().unwrap().clone()) else { return Ok(()) };
+        if let Some(found) = self.from_placed(&placed, n, deadline)? {
+            info!("[GROW] adopting the portfolio's layout with {n} sets");
+            *best = found;
+        }
+        Ok(())
+    }
+
+    /// Insertion move (Santa 2025 pattern): open a gap of `eps` x sheet length at a random x, drop the next set into
+    /// it (clear spots first, overlapping otherwise) and separate in a strip `1 + eps` times the sheet length.
+    /// Returns a separator holding the feasible layout of `n + 1` sets, or None if the separation fails.
+    fn insert_set(&mut self, best: &Found, eps: f32, deadline: Instant) -> Result<Option<Separator>> {
+        let mut prob = SPProblem::new(self.instance.clone())?;
+        prob.restore(&best.sol);
+        let w0 = self.target_width;
+        let delta = eps * w0;
+        let split: f32 = self.rng.random_range(0.0..w0);
+        prob.change_strip_width(w0 + delta)?;
+        let to_shift = prob
+            .layout()
+            .placed_items()
+            .iter()
+            .filter(|(_, pi)| pi.shape().centroid().0 > split)
+            .map(|(k, pi)| (k, pi.d_transf()))
+            .collect_vec();
+        for (pk, dt) in to_shift {
+            let p = prob.remove_item(pk);
+            let t = dt.compose().translate((delta, 0.0));
+            prob.place_item(SPPlacement { item_idx: p.item_idx, d_transf: t.decompose() });
+        }
+        for item_idx in self.set_items.clone() {
+            if self.lbf_place(&mut prob, item_idx).is_some() {
+                continue;
+            }
+            let item = prob.instance().item(item_idx).clone();
+            let rot = match item.allowed_orientations().rotations() {
+                RotationRange::Discrete(a) if !a.is_empty() => *a.iter().choose(&mut self.rng).unwrap(),
+                RotationRange::Continuous => self.rng.random_range(0.0..std::f32::consts::TAU),
+                _ => 0.0,
+            };
+            let bb = item.shape_cd().transform_clone(&DTransformation::new(rot, (0.0, 0.0)).compose()).bbox();
+            let (wx, wy) = (bb.x_max - bb.x_min, bb.y_max - bb.y_min);
+            let (lo, hi) = (split - bb.x_min, split + delta - wx - bb.x_min);
+            let tx = if hi > lo { self.rng.random_range(lo..hi) } else { split + 0.5 * (delta - wx) - bb.x_min };
+            let tx = tx.clamp(-bb.x_min, w0 + delta - bb.x_max);
+            let ty = if self.height > wy { self.rng.random_range(-bb.y_min..self.height - bb.y_max) } else { -bb.y_min };
+            prob.place_item(SPPlacement { item_idx, d_transf: DTransformation::new(rot, (tx, ty)) });
+        }
+        let mut sep = Separator::new(prob, Xoshiro256PlusPlus::seed_from_u64(self.rng.random()), self.sep_config());
+        let mut capped = BasicTerminator::new();
+        let cap = std::time::Duration::from_secs_f64(2.0 * self.cfg.sep_cap_min);
+        capped.timeout = Some(deadline.min(Instant::now() + cap).into());
+        let (sol, ct) = sep.separate(&capped, &mut DummySolListener);
+        if ct.get_total_loss() == 0.0 {
+            sep.rollback(&sol, None);
+            info!("[GROW] inserted set {} into a {:.1} mm gap", best.n + 1, delta);
+            return Ok(Some(sep));
+        }
+        Ok(None)
+    }
+
+    /// Append one complete set to the same feasible incumbent. A partial construction is discarded.
+    fn append_one(&mut self, incumbent: &SPSolution, order: &[usize], deadline: Instant) -> Result<Option<SPProblem>> {
+        let mut prob = SPProblem::new(self.instance.clone())?;
+        prob.restore(incumbent);
+        let mut width = self.target_width;
+        prob.change_strip_width(width)?;
+        for &item in order {
+            if Instant::now() >= deadline {
+                return Ok(None);
+            }
+            while self.lbf_place(&mut prob, item).is_none() {
+                let diameter = prob.instance().item(item).shape_cd().diameter();
+                width += diameter.max(0.02 * width);
+                if width > 4.0 * self.target_width + 10.0 * diameter || Instant::now() >= deadline {
+                    return Ok(None);
+                }
+                prob.change_strip_width(width)?;
+            }
+        }
+        prob.fit_strip()?;
+        Ok(Some(prob))
+    }
+
+    fn choose_append(&mut self, incumbent: &SPSolution, order: &[usize], deadline: Instant) -> Result<Option<SPProblem>> {
+        let Some(first) = self.append_one(incumbent, order, deadline)? else { return Ok(None) };
+        if self.cfg.append_choice == AppendChoice::Single || first.strip_width() <= self.target_width
+            || !order.windows(2).any(|pair| pair[0] != pair[1]) {
+            return Ok(Some(first));
+        }
+
+        // The retained layout continues with its own generator, including when the alternative times out.
+        let first_rng = self.rng.clone();
+        self.rng = Xoshiro256PlusPlus::seed_from_u64(self.rng.random());
+        let alternative_order = varied_append_order(order, &mut self.rng);
+        let Some(second) = self.append_one(incumbent, &alternative_order, deadline)? else {
+            self.rng = first_rng;
+            return Ok(Some(first));
+        };
+        let (first_width, second_width) = (first.strip_width(), second.strip_width());
+        let take_second = second_width < first_width;
+        info!("[APPEND] initial={first_width:.2},{second_width:.2} alternate={take_second}");
+        if take_second {
+            Ok(Some(second))
+        } else {
+            self.rng = first_rng;
+            Ok(Some(first))
+        }
+    }
+
+    // A third construction starts from exactly the incumbent used by the v24 orders.
+    // Keep the baseline random stream for the separator whichever construction wins.
+    fn choose_raster_append(&mut self, incumbent: &SPSolution, order: &[usize], deadline: Instant) -> Result<Option<SPProblem>> {
+        use crate::raster::{Grid, Mask};
+        use sparrow::eval::sample_eval::SampleEvaluator;
+        use sparrow::sample::coord_descent::{refine_coord_desc, CDConfig};
+        use std::collections::HashMap;
+
+        let start = Instant::now();
+        let Some(baseline) = self.choose_append(incumbent, order, deadline)? else { return Ok(None) };
+        let base_ms = start.elapsed().as_secs_f64() * 1000.0;
+        let base_width = baseline.strip_width();
+        if base_width <= self.target_width || Instant::now() >= deadline { return Ok(Some(baseline)); }
+        let raster_start = Instant::now();
+        let mut prob = SPProblem::new(self.instance.clone())?;
+        prob.restore(incumbent);
+        // The retained v24 candidate is already feasible at base_width. Extra space
+        // lets us finish and measure a wider candidate even when v24 will be kept.
+        prob.change_strip_width(base_width + 0.1 * self.target_width)?;
+        let Some(mut grid) = Grid::new(&prob) else { return Ok(Some(baseline)) };
+        let mut masks = HashMap::new();
+        let mut rng = self.rng.clone();
+        let mut hits = 0;
+        let mut search_ms = 0.0;
+        for &idx in order {
+            if Instant::now() >= deadline { return Ok(Some(baseline)); }
+            let item = prob.instance().item(idx).clone();
+            let variants = masks.entry(idx).or_insert_with(|| Mask::rotations(&item, &grid));
+            let call = Instant::now();
+            let candidate = grid.best(variants, deadline);
+            search_ms += call.elapsed().as_secs_f64() * 1000.0;
+            let mut evaluator = LBFEvaluator::new(prob.layout(), &item);
+            let placed = candidate.and_then(|dt| {
+                let eval = evaluator.evaluate_sample(dt, None);
+                if !matches!(eval, SampleEval::Clear { .. }) { return None; }
+                hits += 1;
+                let cd = CDConfig {
+                    t_step_init: 3.0, t_step_limit: 0.05,
+                    r_step_init: 0.0, r_step_limit: 0.0, wiggle: false,
+                };
+                Some(refine_coord_desc((dt, eval), &mut evaluator, cd, &mut rng).0)
+            });
+            let dt = match placed {
+                Some(dt) => dt,
+                None if Instant::now() < deadline => {
+                    match search_placement(prob.layout(), &item, None, evaluator, self.lbf_config(), &mut rng).0 {
+                        Some((dt, SampleEval::Clear { .. })) => dt,
+                        _ => return Ok(Some(baseline)),
+                    }
+                }
+                None => return Ok(Some(baseline)),
+            };
+            let pk = prob.place_item(SPPlacement { item_idx: idx, d_transf: dt });
+            grid.add(prob.layout().placed_items()[pk].shape());
+        }
+        prob.fit_strip()?;
+        let raster_width = prob.strip_width();
+        let raster_ms = raster_start.elapsed().as_secs_f64() * 1000.0;
+        info!("[RASTER] base_width={base_width:.3} raster_width={raster_width:.3} base_ms={base_ms:.3} raster_ms={raster_ms:.3} search_ms={search_ms:.3} hits={hits} pieces={}", order.len());
+        Ok(Some(if raster_width < base_width { prob } else { baseline }))
+    }
+
+    pub fn grow(&mut self, start: Found, deadline: Instant, mut report: impl FnMut(&Found)) -> Result<Found> {
+        let mut best = start;
+        let set_items = self.set_items.clone();
+
+        let mut last_gain = Instant::now();
+        while Instant::now() < deadline && best.n < self.n_cap {
+            self.adopt_shared(&mut best, deadline)?;
+            if best.n >= self.n_cap {
+                break;
+            }
+            // optional stall limit: stop when the last added set is too long ago
+            let deadline = if self.cfg.stall_secs > 0.0 {
+                deadline.min(last_gain + std::time::Duration::from_secs_f64(self.cfg.stall_secs))
+            } else {
+                deadline
+            };
+            // -- insertion into a small gap, then compression (falls back to appending)
+            if self.cfg.insert_eps > 0.0 {
+                let mut done = false;
+                let mut eps = self.cfg.insert_eps;
+                for _ in 0..3 {
+                    if Instant::now() >= deadline {
+                        break;
+                    }
+                    if let Some(mut sep) = self.insert_set(&best, eps, deadline)? {
+                        if let Some(sol) = self.compress_to_target(&mut sep, deadline) {
+                            best = Found { n: best.n + 1, sol };
+                            info!("[GROW] {} sets feasible (insertion)", best.n);
+                            report(&best);
+                            last_gain = Instant::now();
+                            done = true;
+                        }
+                        break;
+                    }
+                    eps *= 2.0;
+                }
+                if done || self.shared_n() > best.n {
+                    continue;
+                }
+                if Instant::now() >= deadline {
+                    break;
+                }
+            }
+            let appended = if self.cfg.append_fft {
+                self.choose_raster_append(&best.sol, &set_items, deadline)?
+            } else {
+                self.choose_append(&best.sol, &set_items, deadline)?
+            };
+            let Some(mut prob) = appended else {
+                return Ok(best);
+            };
+            let n_try = best.n + 1;
+            info!("[GROW] trying {n_try} sets, appended set needs width {:.1} (target {:.1})", prob.strip_width(), self.target_width);
+
+            if prob.strip_width() <= self.target_width {
+                prob.change_strip_width(self.target_width)?;
+                best = Found { n: n_try, sol: prob.save() };
+                report(&best);
+                last_gain = Instant::now();
+                continue;
+            }
+
+            // -- compress back to the sheet length
+            let mut sep = Separator::new(prob, Xoshiro256PlusPlus::seed_from_u64(self.rng.random()), self.sep_config());
+            let compressed = if self.cfg.explore {
+                self.explore_to_target(&mut sep, deadline)
+            } else {
+                self.compress_to_target(&mut sep, deadline)
+            };
+            match compressed {
+                Some(sol) => {
+                    best = Found { n: n_try, sol };
+                    info!("[GROW] {n_try} sets feasible");
+                    report(&best);
+                    last_gain = Instant::now();
+                }
+                // out of time, or another portfolio search already found this many sets
+                None if self.shared_n() > best.n && Instant::now() < deadline => continue,
+                // stalled attempt: append the set again with fresh randomness
+                None if self.cfg.attempt_stall > 0.0 && Instant::now() < deadline => {
+                    info!("[GROW] attempt at {n_try} sets stalled, restarting it");
+                    continue;
+                }
+                None => break,
+            }
+        }
+        Ok(best)
+    }
+
+    /// Cut positions for one shrink step of `delta`. Random (sparrow's default), or, with `split_free`, at the vertical
+    /// bands with the most free area: a cut there creates less overlap for the separator to resolve. Free area is
+    /// estimated by spreading each piece's area uniformly over its bounding box's x-extent.
+    fn choose_splits(&mut self, prob: &SPProblem, width: f32, delta: f32) -> Vec<f32> {
+        let k = self.cfg.splits.max(1);
+        if !self.cfg.split_free {
+            return (0..k).map(|_| self.rng.random_range(0.0..width)).collect();
+        }
+        let band = 10.0f32;
+        let nb = ((width / band).ceil() as usize).max(1);
+        let mut occ = vec![0.0f32; nb];
+        for pi in prob.layout().placed_items().values() {
+            let (bb, a) = (pi.shape().bbox(), pi.shape().area());
+            let (x0, x1) = (bb.x_min.max(0.0), bb.x_max.min(width));
+            if x1 <= x0 {
+                continue;
+            }
+            let dens = a / (x1 - x0);
+            let (b0, b1) = (((x0 / band) as usize).min(nb - 1), ((x1 / band) as usize).min(nb - 1));
+            for (b, o) in occ.iter_mut().enumerate().take(b1 + 1).skip(b0) {
+                let lo = (b as f32 * band).max(x0);
+                let hi = ((b + 1) as f32 * band).min(x1);
+                *o += dens * (hi - lo).max(0.0);
+            }
+        }
+        // free area in a window of about the shift per cut, centred on each band
+        let win = ((delta / k as f32 / band).ceil() as usize).max(1);
+        let cap = band * self.height;
+        let free: Vec<f32> = occ.iter().map(|o| (cap - o).max(0.0)).collect();
+        let mut score: Vec<(f32, usize)> = (0..nb)
+            .map(|c| {
+                let lo = c.saturating_sub(win / 2);
+                let hi = (c + win / 2 + 1).min(nb);
+                (free[lo..hi].iter().sum::<f32>(), c)
+            })
+            .collect();
+        score.sort_by(|a, b| b.0.total_cmp(&a.0));
+        // pick k well separated cuts, each at random among the best 5 % of the remaining bands
+        let mut chosen: Vec<f32> = vec![];
+        let top = (nb / 20).max(3);
+        let min_dist = (width / (2 * k) as f32).max(band * win as f32);
+        for _ in 0..k {
+            let cands: Vec<usize> = score
+                .iter()
+                .filter(|(_, c)| chosen.iter().all(|&x| (x - (*c as f32 + 0.5) * band).abs() >= min_dist))
+                .take(top)
+                .map(|&(_, c)| c)
+                .collect();
+            let Some(&c) = cands.iter().choose(&mut self.rng) else { break };
+            chosen.push((c as f32 + 0.5) * band);
+        }
+        if chosen.is_empty() {
+            chosen.push(self.rng.random_range(0.0..width));
+        }
+        chosen
+    }
+
+    /// Shrinks the strip of a feasible layout until it reaches `target_width`.
+    /// Returns the feasible layout at the target width, or None when the deadline hits first.
+    /// Runs the LP compaction on the feasible layout in `sep`; true if it shortened the strip.
+    fn lp_compact(&self, sep: &mut Separator, lp: &crate::compact::LpConfig, deadline: Instant) -> bool {
+        if (sep.prob.strip_width() as f64) > self.target_width as f64 * (1.0 + lp.near) {
+            return false;
+        }
+        match crate::compact::compact(sep, lp, deadline) {
+            Some(st) => {
+                info!(
+                    "[LPC] width {:.1} -> {:.1} ({} steps, {} rows, {:.2}s, LP {:.2}s)",
+                    st.w_before, st.w_after, st.iters, st.rows, st.secs, st.solve_secs
+                );
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Sparrow's exploration phase (Gardeyn 2025, Alg. 12) on the appended layout, stopped as soon as a feasible
+    /// layout fits the sheet length.
+    fn explore_to_target(&mut self, sep: &mut Separator, deadline: Instant) -> Option<SPSolution> {
+        let mut cfg = DEFAULT_SPARROW_CONFIG.expl_cfg;
+        cfg.separator_config = self.sep_config();
+        let hit = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let mut listener = TargetListener { target: self.target_width, hit: hit.clone(), best: None };
+        let term = TargetTerm { timeout: Some(deadline), hit };
+        sparrow::optimizer::explore::exploration_phase(sep, &mut listener, &term, &cfg);
+        listener.best
+    }
+
+    fn compress_to_target(&mut self, sep: &mut Separator, deadline: Instant) -> Option<SPSolution> {
+        // sets in this layout (to abort when another portfolio search already has as many)
+        let n_here = sep.prob.layout().placed_items().len() / self.set_items.len().max(1);
+        // the freshly appended layout is feasible: close the slack of the whole layout first
+        if let Some(lp) = self.cfg.lp.filter(|l| l.after_feasible) {
+            self.lp_compact(sep, &lp, deadline);
+        }
+        let mut last_feasible = sep.prob.save();
+        let mut lp_tried_here = false;
+        let mut adopted_at_width = 0usize;
+        let mut from_adoption = false;
+        let mut step = self.cfg.step_init;
+        let mut typical_dt = self.cfg.fast_secs;
+        let mut intense = false;
+        let mut pool: Vec<(SPSolution, f32)> = vec![];
+        let mut listener = DummySolListener;
+        // stall detection: last time the feasible width shrank by at least 0.05 %
+        let (mut stall_w, mut stall_t) = (last_feasible.strip_width(), Instant::now());
+
+        loop {
+            if self.shared_n() >= n_here {
+                return None;
+            }
+            let w_feas = last_feasible.strip_width();
+            if w_feas <= self.target_width {
+                return Some(last_feasible);
+            }
+            if Instant::now() >= deadline {
+                return None;
+            }
+            if w_feas < stall_w * (1.0 - 0.0005) {
+                (stall_w, stall_t) = (w_feas, Instant::now());
+            } else if self.cfg.attempt_stall > 0.0 && stall_t.elapsed().as_secs_f64() > self.cfg.attempt_stall {
+                return None;
+            }
+            // shrink from the last feasible layout, splitting at a random position
+            let w_next = (w_feas * (1.0 - step)).max(self.target_width);
+            if sep.prob.strip_width() != w_next {
+                if sep.prob.strip_width() != w_feas {
+                    sep.change_strip_width(w_feas, None).ok()?;
+                    sep.rollback(&last_feasible, None);
+                }
+                // cut the strip at one or more positions and slide the parts left (rightmost cut first, so the
+                // positions of the cuts to its left stay valid)
+                let delta = w_feas - w_next;
+                let mut splits = self.choose_splits(&sep.prob, w_feas, delta);
+                splits.sort_by(|a, b| b.total_cmp(a));
+                let k = splits.len();
+                for (i, &x) in splits.iter().enumerate() {
+                    let w = if i + 1 == k { w_next } else { w_feas - delta * (i + 1) as f32 / k as f32 };
+                    sep.change_strip_width(w, Some(x)).ok()?;
+                }
+                pool.clear();
+                adopted_at_width = 0;
+                from_adoption = false;
+            }
+            // close to the target: fewer but more thorough separation iterations
+            if !intense && self.cfg.intense_frac > 0.0 && w_feas <= self.target_width * (1.0 + self.cfg.intense_frac) {
+                let [cs, fs, cd, it, st] = self.cfg.intense_cfg;
+                let sc = SampleConfig { n_container_samples: cs, n_focussed_samples: fs, n_coord_descents: cd };
+                sep.config.sample_config = sc;
+                sep.config.iter_no_imprv_limit = it;
+                sep.config.strike_limit = st;
+                for w in sep.workers.iter_mut() {
+                    w.sample_config = sc;
+                }
+                intense = true;
+                info!("[CMPR] intense separation from width {w_feas:.1}");
+            }
+            // cap one separation: a failing one otherwise burns many seconds that smaller steps use better
+            let t_sep = Instant::now();
+            let cap = (self.cfg.sep_cap_mult * typical_dt).max(self.cfg.sep_cap_min) * if step <= self.cfg.step_min { 2.0 } else { 1.0 };
+            let mut capped = BasicTerminator::new();
+            capped.timeout = Some(deadline.min(t_sep + std::time::Duration::from_secs_f64(cap)).into());
+            let (sol, ct) = sep.separate(&capped, &mut listener);
+            let dt = t_sep.elapsed().as_secs_f64();
+            let loss = ct.get_total_loss();
+            if loss == 0.0 {
+                if adopted_at_width > 0 {
+                    info!("[T13] feasible width={w_next} adoptions={adopted_at_width} direct={from_adoption}");
+                    adopted_at_width = 0;
+                    from_adoption = false;
+                }
+                info!("[CMPR] feasible at width {:.1} (step {:.3}%, {dt:.2}s)", sol.strip_width(), step * 100.0);
+                last_feasible = sol;
+                lp_tried_here = false;
+                if let Some(lp) = self.cfg.lp.filter(|l| l.after_feasible) {
+                    if self.lp_compact(sep, &lp, deadline) {
+                        last_feasible = sep.prob.save();
+                    }
+                }
+                typical_dt = 0.7 * typical_dt + 0.3 * dt;
+                // time-aware step: big steps only while separation stays cheap (far from the density limit)
+                step = if dt < self.cfg.fast_secs {
+                    (step * 1.3).min(self.cfg.step_max)
+                } else if dt > self.cfg.slow_secs {
+                    (step * 0.6).max(self.cfg.step_min)
+                } else {
+                    step
+                };
+                continue;
+            }
+            info!("[CMPR] infeasible at width {:.1} (step {:.3}%, {dt:.2}s, loss {loss:.3})", sep.prob.strip_width(), step * 100.0);
+            if step > self.cfg.step_min {
+                // too ambitious: go back to the last feasible width and try a smaller step
+                step = (step * 0.5).max(self.cfg.step_min);
+                sep.change_strip_width(w_feas, None).ok()?;
+                sep.rollback(&last_feasible, None);
+                continue;
+            }
+            // smallest step and still stuck: first try to compact the last feasible layout by LP
+            if let Some(lp) = self.cfg.lp.filter(|l| l.when_stuck) {
+                if !lp_tried_here {
+                    lp_tried_here = true;
+                    sep.change_strip_width(w_feas, Some(f32::MAX)).ok()?;
+                    sep.rollback(&last_feasible, None);
+                    if self.lp_compact(sep, &lp, deadline) {
+                        last_feasible = sep.prob.save();
+                        lp_tried_here = false;
+                        step = self.cfg.step_init;
+                        pool.clear();
+                        adopted_at_width = 0;
+                        from_adoption = false;
+                        continue;
+                    }
+                    // The restart pool is at the failed shrink width. Synchronise workers as well as
+                    // the master before restoring a pool layout after the LP attempt.
+                    sep.change_strip_width(w_next, Some(f32::MAX)).ok()?;
+                }
+            }
+            // smallest step and still stuck: sparrow-style restart from a pool of near-feasible layouts
+            let added = pool.binary_search_by(|(_, l)| l.partial_cmp(&loss).unwrap())
+                .unwrap_or_else(|i| i);
+            pool.insert(added, (sol, loss));
+            let pick = {
+                let d = Normal::new(0.0, 0.25).unwrap();
+                let s: f32 = d.sample(&mut self.rng);
+                ((s.abs().min(0.999)) * pool.len() as f32) as usize
+            };
+            if self.cfg.pool_fusion != FusionMode::Off {
+                let start = Instant::now();
+                let (status, result) = if pool.len() == 1 {
+                    ("first", None)
+                } else if start >= deadline {
+                    ("deadline", None)
+                } else {
+                    // The new failed layout and the best earlier layout at this width.
+                    let other = usize::from(added == 0);
+                    let result = sep.fuse_pool_parents([&pool[added].0, &pool[other].0], &|| Instant::now() >= deadline);
+                    (if result.is_some() { "evaluated" } else { "incompatible" }, result)
+                };
+                if self.cfg.pool_fusion == FusionMode::Probe {
+                    let (best, mixed) = result.unwrap_or((f32::NAN, f32::NAN));
+                    eprintln!(
+                        "T13POOL,{},{},{w_next},{status},{best},{mixed},{}",
+                        pool.len(), sep.ct.size, start.elapsed().as_micros()
+                    );
+                } else if let Some((best, mixed)) = result {
+                    if mixed < best {
+                        adopted_at_width += 1;
+                        from_adoption = true;
+                        info!("[T13] adopt width={w_next} best={best} mixed={mixed}");
+                        if mixed == 0. {
+                            info!("[T13] feasible width={w_next} adoptions={adopted_at_width} direct=true");
+                            adopted_at_width = 0;
+                            from_adoption = false;
+                            last_feasible = sep.prob.save();
+                            lp_tried_here = false;
+                            pool.clear();
+                        }
+                        // A strict improvement gets one separation pass without disruption.
+                        continue;
+                    }
+                }
+            }
+            from_adoption = false;
+            let chosen = pool[pick].0.clone();
+            sep.rollback(&chosen, None);
+            disrupt_solution(sep, 0.75);
+        }
+    }
+
+}
+
+/// Diversify the existing size-priority order while still favouring high-ranked pieces.
+fn varied_append_order(order: &[usize], rng: &mut Xoshiro256PlusPlus) -> Vec<usize> {
+    if order.is_empty() { return Vec::new(); }
+    let mut chunk = order.len().isqrt();
+    if chunk * chunk < order.len() { chunk += 1; }
+    let mut buckets: Vec<_> = order.chunks(chunk).map(<[usize]>::to_vec).collect();
+    let mut varied = Vec::with_capacity(order.len());
+    while !buckets.is_empty() {
+        let rank = (rng.random::<u64>().trailing_zeros() as usize).min(buckets.len() - 1);
+        let bucket = &mut buckets[rank];
+        let index = rng.random_range(0..bucket.len());
+        varied.push(bucket.swap_remove(index));
+        if bucket.is_empty() { buckets.remove(rank); }
+    }
+    if varied == order {
+        if let Some(other) = order.iter().position(|&i| i != order[0]) { varied.swap(0, other); }
+    }
+    varied
+}
+
+/// Stops sparrow's exploration at the deadline or once a layout fits the target width.
+struct TargetTerm {
+    timeout: Option<Instant>,
+    hit: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl sparrow::util::terminator::Terminator for TargetTerm {
+    fn kill(&self) -> bool {
+        self.hit.load(std::sync::atomic::Ordering::Relaxed) || self.timeout.is_some_and(|t| Instant::now() >= t)
+    }
+    fn new_timeout(&mut self, timeout: std::time::Duration) {
+        self.timeout = Some(Instant::now() + timeout);
+    }
+    fn timeout_at(&self) -> Option<Instant> {
+        self.timeout
+    }
+}
+
+/// Keeps the first feasible exploration layout at or below the target width.
+struct TargetListener {
+    target: f32,
+    hit: Arc<std::sync::atomic::AtomicBool>,
+    best: Option<SPSolution>,
+}
+
+impl sparrow::util::listener::SolutionListener for TargetListener {
+    fn report(&mut self, report: sparrow::util::listener::ReportType, sol: &SPSolution) {
+        use sparrow::util::listener::ReportType;
+        if matches!(report, ReportType::ExplFeas) && sol.strip_width() <= self.target && self.best.is_none() {
+            self.best = Some(sol.clone());
+            self.hit.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+}
+
+/// Tiny normalized interiors can force jagua's breadth-first pole search to
+/// allocate millions of cells before the ordinary import has a chance to fail.
+fn unresolved_interior(vertices: &[[f64; 2]], area: f64) -> bool {
+    let (mut lo, mut hi) = (vertices[0], vertices[0]);
+    for &[x, y] in &vertices[1..] {
+        lo = [lo[0].min(x), lo[1].min(y)];
+        hi = [hi[0].max(x), hi[1].max(y)];
+    }
+    let extent_sq = (hi[0] - lo[0]).powi(2) + (hi[1] - lo[1]).powi(2);
+    // Use the importer's relative edge resolution as the normalized area cutoff.
+    area <= f64::from(jagua_rs::geometry::primitives::SPolygon::MIN_EDGE_LENGTH_RATIO) * extent_sq
+}
+
+/// A search-only enclosure for a numerically thin or rejected contour. Vertices stay in the
+/// source coordinate frame so the recovered rigid motion also applies to the input.
+fn contour_enclosure(vertices: &[[f64; 2]], angle_deg: f64) -> ExtShape {
+    let (s, c) = angle_deg.to_radians().sin_cos();
+    let [ox, oy] = vertices[0];
+    let (mut lo, mut hi) = ([0.0_f64; 2], [0.0_f64; 2]);
+    let mut scale = 1.0_f64;
+    for &[x, y] in vertices {
+        let (dx, dy) = (x - ox, y - oy);
+        let q = [c * dx - s * dy, s * dx + c * dy];
+        for axis in 0..2 {
+            lo[axis] = lo[axis].min(q[axis]);
+            hi[axis] = hi[axis].max(q[axis]);
+        }
+        scale = scale.max(x.abs()).max(y.abs());
+    }
+    // Give the pole search an interior at its first 10-level resolution and
+    // cover rounding of the four corners when converting back to source-space f32.
+    let diagonal = (hi[0] - lo[0]).hypot(hi[1] - lo[1]);
+    let pad = (diagonal / 512.0).max(0.01).max(16.0 * f64::from(f32::EPSILON) * scale);
+    let [x0, y0] = lo.map(|x| x - pad);
+    let [x1, y1] = hi.map(|x| x + pad);
+    let corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    ExtShape::SimplePolygon(ExtSPolygon(corners.into_iter().map(|[x, y]| {
+        ((ox + c * x + s * y) as f32, (oy - s * x + c * y) as f32)
+    }).collect()))
+}
+
+/// Allowed rotations of one piece type. Discrete modes keep only angles at which the piece fits the sheet; when a
+/// mode leaves none (e.g. a long piece given diagonally), fall back to the minimum-rectangle angles, then to free rotation.
+fn rotation_for(t: &crate::problem::PieceType, problem: &Problem, cfg: &EngineConfig) -> ExtRotation {
+    let (l, w) = (problem.length, problem.width);
+    let keep = |angles: Vec<f32>| -> Vec<f32> { angles.into_iter().filter(|&a| t.fits_at(a as f64, l, w)).collect() };
+    let discrete: Option<Vec<f32>> = if cfg.rot_rect {
+        Some(t.candidate_angles_deg())
+    } else if cfg.rot_step > 0.0 {
+        let k = (360.0 / cfg.rot_step).round().max(1.0) as usize;
+        Some((0..k).map(|i| i as f32 * 360.0 / k as f32).collect())
+    } else {
+        None
+    };
+    let Some(angles) = discrete else { return ExtRotation::Continuous {} };
+    let ok = keep(angles);
+    if !ok.is_empty() {
+        return ExtRotation::Discrete { angles: ok };
+    }
+    let ok = keep(t.candidate_angles_deg());
+    if !ok.is_empty() {
+        log::info!("[ENGINE] piece {}: no fitting angle in the chosen set, using its minimum-rectangle angles", t.id);
+        return ExtRotation::Discrete { angles: ok };
+    }
+    log::info!("[ENGINE] piece {}: using free rotation", t.id);
+    ExtRotation::Continuous {}
+}
+
+/// Converts an internal placement into (type index, rotation, translation) in sheet coordinates.
+/// `shift` is `Engine::shift`: internal coordinates minus `shift` are sheet coordinates.
+pub fn sheet_transform(shift: f64, item: &Item, dt: jagua_rs::geometry::DTransformation) -> (usize, f64, [f64; 2]) {
+        let pre = item.shape_orig().pre_transform;
+        let (tp, theta_p) = (pre.translation(), pre.rotation() as f64);
+        let theta = dt.rotation() as f64;
+        let t = dt.translation();
+        let (s, c) = theta.sin_cos();
+        let (tpx, tpy) = (tp.0 as f64, tp.1 as f64);
+        // internal = R(theta) (R(theta_p) p + tp) + t
+        let tx = c * tpx - s * tpy + t.0 as f64 - shift;
+        let ty = s * tpx + c * tpy + t.1 as f64 - shift;
+        (item.idx(), theta + theta_p, [tx, ty])
+}
+
+/// Disruption step of sparrow's exploration phase (Gardeyn 2025, Alg. 12; MIT licence, adapted):
+/// swap two large items and carry along the small items that sat inside them.
+fn disrupt_solution(sep: &mut Separator, large_item_percentile: f32) {
+    if sep.prob.layout().placed_items().len() < 2 {
+        return;
+    }
+    // placed items only (the instance holds spare demand for extra sets)
+    let mut ch_areas: Vec<f32> = sep
+        .prob
+        .layout()
+        .placed_items()
+        .values()
+        .map(|pi| pi.shape().surrogate().convex_hull_area)
+        .collect();
+    ch_areas.sort_by(|a, b| b.total_cmp(a));
+    let total: f32 = ch_areas.iter().sum();
+    let mut cum = 0.0;
+    let mut cutoff = 0.0;
+    for a in &ch_areas {
+        cum += a;
+        if cum > total * large_item_percentile {
+            cutoff = *a;
+            break;
+        }
+    }
+    let large = sep
+        .prob
+        .layout()
+        .placed_items()
+        .iter()
+        .filter(|(_, pi)| pi.shape().surrogate().convex_hull_area >= cutoff);
+    let Some((pk1, pi1)) = large.clone().choose(&mut sep.rng) else { return };
+    let second = large
+        .clone()
+        .filter(|(_, pi)| {
+            !approx_eq!(f32, pi.shape().area(), pi1.shape().area(), epsilon = pi1.shape().area() * 0.01)
+                && !approx_eq!(f32, pi.shape().diameter(), pi1.shape().diameter(), epsilon = pi1.shape().diameter() * 0.01)
+        })
+        .choose(&mut sep.rng)
+        .or_else(|| sep.prob.layout().placed_items().iter().filter(|(pk, _)| *pk != pk1).choose(&mut sep.rng));
+    let Some((pk2, pi2)) = second else { return };
+    let (dt1_old, dt2_old) = (pi1.d_transf(), pi2.d_transf());
+    let dt1_new = convert_sample_to_closest_feasible(dt2_old, pi1.item());
+    let dt2_new = convert_sample_to_closest_feasible(dt1_old, pi2.item());
+    let pk1 = sep.move_item(pk1, dt1_new);
+    let pk2 = sep.move_item(pk2, dt2_new);
+    // items now practically inside a swapped item are carried over to the space that item vacated
+    for (pk, old, new, other) in [(pk1, dt1_old, dt1_new, pk2), (pk2, dt2_old, dt2_new, pk1)] {
+        let conv = new.compose().inverse().transform(&old.compose());
+        for ck in practically_contained_items(sep.prob.layout(), pk).into_iter().filter(|k| *k != other) {
+            let Some(cpi) = sep.prob.layout().placed_items().get(ck) else { continue };
+            let new_dt = cpi.d_transf().compose().transform(&conv).decompose();
+            let new_dt = convert_sample_to_closest_feasible(new_dt, cpi.item());
+            sep.move_item(ck, new_dt);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::compact::LpConfig;
+    use crate::problem::PieceType;
+    use std::time::Duration;
+
+    #[test]
+    fn whole_contour_area_guard_distinguishes_slivers_from_short_seams() {
+        let needle = [[0., 0.], [2800., 0.], [1250., 0.0001]];
+        let seam = [[0., 0.], [0.000001, 0.], [400., 0.], [400., 500.], [0., 500.]];
+        assert!(unresolved_interior(&needle, crate::problem::polygon_area(&needle)));
+        assert!(!unresolved_interior(&seam, crate::problem::polygon_area(&seam)));
+    }
+
+    #[test]
+    fn collapsed_notch_retries_only_the_rejected_polygon() {
+        let v = vec![[0., 0.], [800., 0.], [800., 700.], [510.000001, 700.],
+                     [510.000001, 385.], [510., 385.], [510., 700.], [200., 750.], [0., 500.]];
+        let area = crate::problem::polygon_area(&v);
+        assert!(!unresolved_interior(&v, area));
+        let sheet = Problem { length: 6000., width: 1500., types: vec![
+            PieceType { id: "notch".into(), quantity: 1, area, shape: Shape::Polygon(v) },
+            PieceType { id: "circle".into(), quantity: 1, area: std::f64::consts::PI * 400.0_f64.powi(2), shape: Shape::Circle(400.) },
+        ] };
+        let engine = Engine::new(&sheet, EngineConfig::default()).unwrap();
+        assert_eq!(engine.instance.item(0).shape_orig().shape.n_vertices(), 4);
+        assert_eq!(engine.instance.item(1).shape_orig().shape.n_vertices(), circumscribed_polygon(400.).len());
+    }
+
+    #[test]
+    fn copies_of_a_rejected_sliver_keep_the_original_outline() {
+        let triangle = vec![[0., 0.], [2800., 0.], [2800., 0.0001]];
+        let sheet = Problem { length: 6000., width: 1500., types: vec![
+            PieceType { id: "sliver".into(), quantity: 1, area: 0.14, shape: Shape::Polygon(triangle.clone()) },
+            PieceType { id: "circle".into(), quantity: 1, area: std::f64::consts::PI * 400.0_f64.powi(2), shape: Shape::Circle(400.) },
+        ] };
+        let mut engine = Engine::new(&sheet, EngineConfig::default()).unwrap();
+        let found = engine.greedy_fill(Instant::now() + Duration::from_secs(5)).unwrap();
+        assert!(found.n > 0);
+        let placed = crate::output::placed_from_solution(&sheet, engine.shift, &found.sol);
+        assert_eq!(placed.len(), found.n * sheet.pieces_per_set());
+        let exported = crate::output::export(&sheet, &placed, found.n, "{}");
+        assert!(exported.n > 0);
+        let json: serde_json::Value = serde_json::from_str(&exported.json).unwrap();
+        let slivers: Vec<_> = json["placements"].as_array().unwrap().iter()
+            .filter(|p| p["piece_id"] == "sliver").collect();
+        assert_eq!(slivers.len(), exported.n);
+        for p in slivers {
+            assert_eq!(p["vertices"].as_array().unwrap().len(), triangle.len());
+        }
+    }
+
+    #[test]
+    fn rounded_enclosure_contains_an_oblique_offset_contour() {
+        let v = [[50000., -24000.], [52240., -22320.], [52239.99994, -22319.99992]];
+        let ExtShape::SimplePolygon(ExtSPolygon(corners)) = contour_enclosure(&v, -0.6_f64.atan2(0.8).to_degrees()) else { unreachable!() };
+        for i in 0..4 {
+            let (ax, ay) = corners[i];
+            let (bx, by) = corners[(i + 1) % 4];
+            for [x, y] in v {
+                let cross = (f64::from(bx) - f64::from(ax)) * (y - f64::from(ay))
+                    - (f64::from(by) - f64::from(ay)) * (x - f64::from(ax));
+                assert!(cross > 0.0);
+            }
+        }
+    }
+
+    fn two_squares(cfg: EngineConfig) -> (Engine, Separator) {
+        let square = PieceType {
+            id: "square".into(), quantity: 1, area: 1600.0,
+            shape: Shape::Polygon(vec![[0.0, 0.0], [40.0, 0.0], [40.0, 40.0], [0.0, 40.0]]),
+        };
+        let sheet = Problem { length: 120.0, width: 45.0, types: vec![square] };
+        let engine = Engine::new(&sheet, cfg).unwrap();
+        let mut prob = SPProblem::new(engine.instance.clone()).unwrap();
+        prob.change_strip_width(engine.target_width).unwrap();
+        let bb = prob.instance().item(0).shape_cd().bbox();
+        for x in [3.0, 53.0] {
+            prob.place_item(SPPlacement {
+                item_idx: 0,
+                d_transf: DTransformation::new(0.0, (x - bb.x_min, 3.0 - bb.y_min)),
+            });
+        }
+        let sep = Separator::new(prob, Xoshiro256PlusPlus::seed_from_u64(1), engine.sep_config());
+        assert_eq!(sep.ct.get_total_loss(), 0.0);
+        (engine, sep)
+    }
+
+    #[test]
+    fn append_perturbation_preserves_every_copy() {
+        for seed in 1..32 {
+            let order = [0, 0, 0, 1, 1, 2, 3, 3];
+            let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
+            let mut varied = varied_append_order(&order, &mut rng);
+            assert_ne!(varied, order);
+            varied.sort();
+            assert_eq!(varied, order);
+            assert_eq!(varied_append_order(&[2, 2], &mut rng), [2, 2]);
+            assert!(varied_append_order(&[], &mut rng).is_empty());
+        }
+    }
+
+    #[test]
+    fn single_append_preserves_primary_layout_and_random_stream() {
+        let rectangle = |id: &str, width: f64| PieceType {
+            id: id.to_owned(), quantity: 1, area: width * 40.0,
+            shape: Shape::Polygon(vec![[0.0, 0.0], [width, 0.0], [width, 40.0], [0.0, 40.0]]),
+        };
+        let sheet = Problem { length: 88.0, width: 43.0, types: vec![rectangle("a", 40.0), rectangle("b", 58.0)] };
+        let signature = |prob: &SPProblem| {
+            prob.layout().placed_items().values().map(|p| {
+                let t = p.d_transf();
+                (p.item().idx(), t.rotation().to_bits(), t.translation().0.to_bits(), t.translation().1.to_bits())
+            }).collect::<Vec<_>>()
+        };
+        for seed in [3, 7, 11] {
+            let cfg = EngineConfig { seed, threads: 1, rot_step: 90.0, ..Default::default() };
+            assert_eq!(cfg.append_choice, AppendChoice::Single);
+            let mut engine = Engine::new(&sheet, cfg).unwrap();
+            let mut empty = SPProblem::new(engine.instance.clone()).unwrap();
+            empty.change_strip_width(engine.target_width).unwrap();
+            let incumbent = empty.save();
+            let initial_rng = engine.rng.clone();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let first = engine.append_one(&incumbent, &[0, 1], deadline).unwrap().unwrap();
+            assert!(first.strip_width() > engine.target_width);
+            let first_next_draw = engine.rng.random::<u64>();
+            engine.rng = initial_rng.clone();
+            let single = engine.choose_append(&incumbent, &[0, 1], deadline).unwrap().unwrap();
+            assert_eq!(signature(&single), signature(&first));
+            assert_eq!(engine.rng.random::<u64>(), first_next_draw);
+
+            engine.rng = initial_rng;
+            engine.cfg.append_choice = AppendChoice::Width;
+            let best = engine.choose_append(&incumbent, &[0, 1], deadline).unwrap().unwrap();
+            assert_eq!(best.layout().placed_items().len(), 2);
+            assert!(best.strip_width() <= first.strip_width());
+            if best.strip_width() == first.strip_width() {
+                assert_eq!(signature(&best), signature(&first));
+                assert_eq!(engine.rng.random::<u64>(), first_next_draw);
+            }
+        }
+    }
+
+    #[test]
+    fn worker_count_and_concurrency_are_independent() {
+        for (threads, workers, expected) in [(1, 0, 3), (2, 0, 4), (4, 0, 4), (8, 0, 8), (1, 7, 7), (4, 1, 1)] {
+            let (_, sep) = two_squares(EngineConfig { threads, workers, ..Default::default() });
+            assert_eq!(sep.workers.len(), expected);
+            assert_eq!(sep.thread_pool.unwrap().current_num_threads(), threads.min(expected));
+        }
+    }
+
+    #[test]
+    fn compression_returns_feasible_target_at_expired_deadline() {
+        let (mut engine, mut sep) = two_squares(EngineConfig { threads: 1, ..Default::default() });
+        let accepted = engine.compress_to_target(&mut sep, Instant::now()).unwrap();
+        assert_eq!(accepted.strip_width(), engine.target_width);
+    }
+
+    #[test]
+    fn pool_restart_after_filtered_stuck_lp_restores_worker_widths() {
+        let cfg = EngineConfig {
+            threads: 2, step_init: 0.5, step_min: 0.5,
+            // The small strip cannot hold both squares. Return each failed separation immediately.
+            sep_iters: Some([0, 0]),
+            lp: Some(LpConfig { after_feasible: false, when_stuck: true, near: 0.0, ..Default::default() }),
+            ..Default::default()
+        };
+        let (mut engine, mut sep) = two_squares(cfg);
+        engine.target_width = 64.0;
+        let deadline = Instant::now() + Duration::from_millis(100);
+        assert!(engine.compress_to_target(&mut sep, deadline).is_none());
+        assert_eq!(sep.prob.strip_width(), engine.target_width);
+        for worker in &sep.workers {
+            assert_eq!(worker.prob.strip_width(), engine.target_width);
+        }
+    }
+}

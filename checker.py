@@ -2,9 +2,11 @@ import json
 import math
 import sys
 from collections import Counter
+from pathlib import Path
 
 import numpy as np
 import shapely
+from shapely.errors import GEOSException
 from shapely.geometry import Point, Polygon
 
 G = 1.0
@@ -27,12 +29,15 @@ def set_area(inp):
     )
 
 
-def check(inp, out):
+def check(inp, out, *, a_set=None):
     L, W = inp["L"], inp["W"]
+    if not isinstance(out, dict) or not isinstance(out.get("placements"), list):
+        return invalid(inp, "expected a placements list")
     types = {p["id"]: p for p in inp["pieces"]}
-    a_set = set_area(inp)
+    if a_set is None:
+        a_set = set_area(inp)
     need = Counter({k: p["quantity"] for k, p in types.items()})
-    placements = out.get("placements", [])
+    placements = out["placements"]
     errors, shapes, owner, counts = [], [], [], {}
 
     for i, pl in enumerate(placements):
@@ -84,6 +89,17 @@ def check(inp, out):
     }
 
 
+def invalid(inp, reason):
+    return {"valid": False, "n": 0, "WA": inp["L"] * inp["W"], "utilization": 0.0, "errors": [reason]}
+
+
+def check_file(inp, path, *, a_set=None):
+    try:
+        return check(inp, json.loads(Path(path).read_text()), a_set=a_set)
+    except (OSError, ValueError, TypeError, OverflowError, LookupError, RecursionError, GEOSException) as exc:
+        return invalid(inp, str(exc))
+
+
 if __name__ == "__main__":
-    inp, out = (json.load(open(p)) for p in sys.argv[1:3])
-    print(json.dumps(check(inp, out), indent=1))
+    inp = json.loads(Path(sys.argv[1]).read_text())
+    print(json.dumps(check_file(inp, sys.argv[2]), indent=1))

@@ -30,6 +30,9 @@ assert r["valid"] and r["n"] == 2, r
 assert abs(r["WA"] - (9e6 - 2 * (2 * 4800 + math.pi * 2500))) < 0.01, r
 
 assert check(EXAMPLE, {"placements": []}) == {"valid": True, "n": 0, "WA": 9e6, "utilization": 0.0, "errors": []}
+for bad in ({}, None, [], {"placements": None}, {"placements": {}}, {"placements": "bad"}):
+    r = check(EXAMPLE, bad)
+    assert not r["valid"] and r["n"] == 0 and r["WA"] == 9e6 and r["errors"], r
 
 r = check(EXAMPLE, {"placements": example_set(1, 0) + example_set(2, 230)})
 assert not r["valid"] and r["n"] == 0, r
