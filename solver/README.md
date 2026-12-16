@@ -10,17 +10,16 @@ run these commands to build, solve, check and benchmark.
 
 ```sh
 cargo build --locked --release --manifest-path solver/Cargo.toml
-python solve.py data/train/set_000068.json /tmp/iu-68.json --seed 223
+./solver/target/release/nest data/train/set_000068.json /tmp/iu-68.json --time-limit 110 --threads 2 --seed 223
 python checker.py data/train/set_000068.json /tmp/iu-68.json
 python bench.py 20 2 --time-limit 110 --seed 223
 ```
 
-Both Python entry points build the native `solver/target/release/nest` automatically
-when Cargo is available. Prebuild before timed runs. The benchmark builds once
-before scheduling jobs and sets the solver thread count to the cores per job.
-`solve.py` defaults to two threads, seed 1 and 110 seconds.
-The CLI passes the input path directly to Rust. Python callers can also pass
-a dictionary to `solve()`. The independent checker requires a `placements`
+Use separate input and output paths when running `nest` directly.
+`bench.py` builds the solver once before timing when Cargo is available.
+The two positional arguments select the number of cases and CPU cores per job.
+Each solver uses as many threads as cores assigned to its job.
+The independent checker requires a `placements`
 list and scores an empty list as zero sets. Benchmark crashes and timeouts
 incur full-sheet waste even if an earlier checkpoint is valid.
 
