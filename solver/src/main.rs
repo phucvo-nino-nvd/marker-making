@@ -313,12 +313,16 @@ impl Writer<'_> {
             log::warn!("[MAIN] exact validation dropped {} set(s) (min clearance {:.6})", ex.dropped, ex.min_clearance);
         }
         let _guard = self.lock.lock().unwrap();
-        if ex.n > BEST_N.load(Ordering::SeqCst) && output::write_atomic(&self.args.output, &ex.json).is_ok() {
-            BEST_N.store(ex.n, Ordering::SeqCst);
-            log::info!("[MAIN] wrote n={} (min clearance {:.4} mm)", ex.n, ex.min_clearance);
-            return ex.dropped == 0;
+        if ex.n <= BEST_N.load(Ordering::SeqCst) {
+            return false;
         }
-        false
+        if let Err(e) = output::write_atomic(&self.args.output, &ex.json) {
+            log::warn!("[MAIN] could not write n={}: {e}", ex.n);
+            return false;
+        }
+        BEST_N.store(ex.n, Ordering::SeqCst);
+        log::info!("[MAIN] wrote n={} (min clearance {:.4} mm)", ex.n, ex.min_clearance);
+        ex.dropped == 0
     }
 }
 
@@ -382,21 +386,43 @@ fn run_native(problem: &Problem, cfg: EngineConfig, sets: usize, start: Instant,
     Ok(())
 }
 
+/// A later search update may still trail a solution saved by Outline.
+fn remember_best(slot: &Mutex<Option<(Vec<Placed>, usize)>>, n: usize, layout: impl FnOnce() -> Vec<Placed>) {
+    let mut best = slot.lock().unwrap();
+    if best.as_ref().is_none_or(|x| x.1 < n) {
+        *best = Some((layout(), n));
+    }
+}
+
+#[test]
+fn later_equal_or_smaller_layout_does_not_replace_a_warm_start() {
+    let slot = Mutex::new(None);
+    remember_best(&slot, 2, Vec::new);
+    remember_best(&slot, 1, || panic!("regressed"));
+    remember_best(&slot, 2, || panic!("duplicate"));
+    remember_best(&slot, 3, Vec::new);
+    assert_eq!(slot.into_inner().unwrap().unwrap().1, 3);
+}
+
 fn run_engine(
     problem: &Problem,
     cfg: EngineConfig,
     deadline: Instant,
     warm: Option<(Vec<Placed>, usize)>,
     shared: Option<Shared>,
-    mut on_found: impl FnMut(&[Placed], usize),
+    on_found: impl Fn(&[Placed], usize) -> bool + Sync,
 ) -> Result<()> {
     let mut engine = Engine::new(problem, cfg)?;
     engine.shared = shared;
+    // Both paths must use the same sheet mapping and atomic writer.
+    engine.fine.checkpoint = Some(&on_found);
     let shift = engine.shift;
-    let mut emit = |f: &Found| on_found(&output::placed_from_solution(problem, shift, &f.sol), f.n);
+    let emit = |f: &Found| {
+        on_found(&output::placed_from_solution(problem, shift, &f.sol), f.n);
+    };
     let greedy = engine.greedy_fill(deadline)?;
     emit(&greedy);
-    let mut start = if greedy.n > 0 { engine.greedy_global(greedy, deadline, |f| emit(f))? } else { greedy };
+    let mut start = if greedy.n > 0 { engine.greedy_global(greedy, deadline, emit)? } else { greedy };
     if let Some((placed, n)) = warm {
         if n > start.n {
             match engine.from_placed(&placed, n, deadline)? {
@@ -409,7 +435,9 @@ fn run_engine(
         }
     }
     // grow also from n = 0: the greedy sampler can miss the few rotations at which a large set fits
-    engine.grow(start, deadline, |f| emit(f))?;
+    let result = engine.grow(start, deadline, emit);
+    engine.fine.flush();
+    result?;
     Ok(())
 }
 
@@ -521,27 +549,29 @@ fn main() -> Result<()> {
         let k = args.tile;
         let (sub, pitch) = block_layout(&problem, k);
         let block_deadline = start + (deadline - start).mul_f64(args.tile_frac.clamp(0.05, 0.95));
-        let mut warm: Option<(Vec<Placed>, usize)> = None;
+        let warm = Mutex::new(None);
         let block_cfg = EngineConfig { stall_secs: 0.08 * (deadline - start).as_secs_f64(), ..cfg };
         run_engine(&sub, block_cfg, block_deadline, None, None, |placed, n| {
             let all = tile(&problem, placed, k, pitch);
-            let _ = writer.offer(&all, n * k, "tile");
-            warm = Some((all, n * k));
+            let written = writer.offer(&all, n * k, "tile");
+            remember_best(&warm, n * k, || all);
+            written
         })?;
-        run_engine(&problem, cfg, deadline, warm, None, |placed, n| {
-            writer.offer(placed, n, "refine");
+        run_engine(&problem, cfg, deadline, warm.into_inner().unwrap(), None, |placed, n| {
+            writer.offer(placed, n, "refine")
         })?;
     } else if blocks <= 1 && (args.rot_step > 0.0 || args.rot_rect) && args.cont_after > 0.0 {
         // Discrete angles first (fast, aligned layouts), then free rotation from the best layout found.
         let switch = start + (deadline - start).mul_f64(args.cont_after.clamp(0.05, 0.95));
-        let mut warm: Option<(Vec<Placed>, usize)> = None;
+        let warm = Mutex::new(None);
         run_engine(&problem, cfg, switch, None, None, |placed, n| {
-            let _ = writer.offer(placed, n, "discrete");
-            warm = Some((placed.to_vec(), n));
+            let written = writer.offer(placed, n, "discrete");
+            remember_best(&warm, n, || placed.to_vec());
+            written
         })?;
         let cont = EngineConfig { rot_step: 0.0, rot_rect: false, ..cfg };
-        run_engine(&problem, cont, deadline, warm, None, |placed, n| {
-            writer.offer(placed, n, "continuous");
+        run_engine(&problem, cont, deadline, warm.into_inner().unwrap(), None, |placed, n| {
+            writer.offer(placed, n, "continuous")
         })?;
     } else if blocks <= 1 && args.portfolio > 1 {
         // Portfolio: k searches with different seeds split the threads; a search that falls behind adopts the best layout.
@@ -555,12 +585,11 @@ fn main() -> Result<()> {
                 sc.spawn(move || {
                     let sh = shared.clone();
                     let r = run_engine(problem, cfg_j, deadline, None, Some(shared), |placed, n| {
-                        if writer.offer(placed, n, "portfolio") {
-                            let mut g = sh.lock().unwrap();
-                            if g.as_ref().is_none_or(|x| x.1 < n) {
-                                *g = Some((placed.to_vec(), n));
-                            }
+                        let written = writer.offer(placed, n, "portfolio");
+                        if written {
+                            remember_best(&sh, n, || placed.to_vec());
                         }
+                        written
                     });
                     if let Err(e) = r {
                         log::warn!("[MAIN] search {j} failed: {e:#}");
@@ -570,13 +599,13 @@ fn main() -> Result<()> {
         });
     } else if blocks <= 1 {
         run_engine(&problem, cfg, deadline, None, None, |placed, n| {
-            writer.offer(placed, n, "direct");
+            writer.offer(placed, n, "direct")
         })?;
     } else {
         // Block mode: solve a sheet of length L_b, then repeat it `blocks` times along x, 1 mm (+ margin) apart.
         let (sub, pitch) = block_layout(&problem, blocks);
         run_engine(&sub, cfg, deadline, None, None, |placed, n| {
-            writer.offer(&tile(&problem, placed, blocks, pitch), n * blocks, "blocks");
+            writer.offer(&tile(&problem, placed, blocks, pitch), n * blocks, "blocks")
         })?;
     }
     println!("RESULT n={} time={:.3}", BEST_N.load(Ordering::SeqCst), start.elapsed().as_secs_f64());
