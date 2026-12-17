@@ -3,6 +3,10 @@
 //! commit a result only after rebuilding and checking the collision tracker.
 
 mod convex;
+mod outline;
+pub(crate) use outline::Outline;
+mod unlock;
+pub use unlock::unlock;
 
 use jagua_rs::entities::PItemKey;
 use jagua_rs::geometry::DTransformation;
@@ -27,6 +31,20 @@ struct Body {
 }
 
 impl Body {
+    fn move_to(&mut self, shape: &jagua_rs::geometry::primitives::SPolygon, dt: DTransformation) {
+        let (x, y) = dt.translation();
+        let c = shape.centroid();
+        let bb = shape.bbox();
+        self.angle = dt.rotation() as f64;
+        self.origin = [x as f64, y as f64];
+        self.center = [c.0 as f64, c.1 as f64];
+        self.pts = shape.vertices().iter().map(|p| [p.0 as f64, p.1 as f64]).collect();
+        for part in &mut self.parts {
+            part.refresh(&self.pts);
+        }
+        self.bounds = [bb.x_min as f64, bb.y_min as f64, bb.x_max as f64, bb.y_max as f64];
+    }
+
     // Derivative of the motion of point p along normal u with respect to
     // (dx, dy, radius * dtheta). Scaling keeps rotations comparable to translations.
     fn jacobian(&self, p: Point, u: Point) -> Motion {
@@ -230,11 +248,13 @@ fn relieve(
     if prob.change_strip_width(target).is_err() {
         return 0;
     }
+    // Fill the occupancy grid directly, keeping the actual
+    // layout and its collision index intact during relocation.
+    let Some(mut grid) = Grid::new(&prob) else { return 0 };
     for b in bodies.iter() {
         let dt = DTransformation::new(b.angle as f32, (b.origin[0] as f32, b.origin[1] as f32));
-        prob.place_item(SPPlacement { item_idx: b.item, d_transf: dt });
+        grid.add(&prob.instance().item(b.item).shape_cd().transform_clone(&dt.compose()));
     }
-    let Some(mut grid) = Grid::new(&prob) else { return 0 };
     let mut force = vec![0.0; bodies.len() + 1];
     for r in rows {
         force[r.a] += r.lambda;
@@ -266,63 +286,109 @@ fn relieve(
         };
         let shape = item.shape_cd().transform_clone(&dt.compose());
         grid.add(&shape);
-        let (x, y) = dt.translation();
-        let c = shape.centroid();
-        let bb = shape.bbox();
-        b.angle = dt.rotation() as f64;
-        b.origin = [x as f64, y as f64];
-        b.center = [c.0 as f64, c.1 as f64];
-        b.pts = shape.vertices().iter().map(|p| [p.0 as f64, p.1 as f64]).collect();
-        for part in &mut b.parts {
-            part.refresh(&b.pts);
-        }
-        b.bounds = [bb.x_min as f64, bb.y_min as f64, bb.x_max as f64, bb.y_max as f64];
+        b.move_to(&shape,dt);
         moved += 1;
     }
     moved
 }
 
+/// A stalled cut identifies a blocking pair. Expand only along loaded
+/// contacts, leaving the rest fixed during this repacking attempt.
+/// Inspired by the failure-localized neighborhoods of GeoNest
+/// (arXiv:2609.38863). The regular projections still verify the fit.
+fn release_group(
+    sep: &Separator, bodies: &mut [Body], rows: &[Contact], target: f32, deadline: Instant,
+) -> Option<usize> {
+    use crate::raster::{Grid, Mask};
+    use jagua_rs::geometry::geo_traits::Transformable;
+    use jagua_rs::probs::spp::entities::SPProblem;
+
+    let n = bodies.len();
+    let seed = rows.iter().filter(|r| r.rhs > 0.03)
+        .max_by(|a,b| a.rhs.total_cmp(&b.rhs))?;
+    let mut hops = vec![usize::MAX; n+1];
+    hops[seed.a] = 0;
+    if seed.b < n { hops[seed.b] = 0; }
+    let mut force = vec![0.; n+1];
+    for r in rows {
+        force[r.a] += r.lambda;
+        force[r.b] += r.lambda;
+    }
+    for depth in 0..3 {
+        for r in rows.iter().filter(|r| r.b < n && r.lambda > 0.05) {
+            if hops[r.a] == depth { hops[r.b] = hops[r.b].min(depth+1); }
+            if hops[r.b] == depth { hops[r.a] = hops[r.a].min(depth+1); }
+        }
+    }
+    let instance = sep.prob.instance();
+    let mut chosen: Vec<_> = (0..n).filter_map(|i| {
+        let area = instance.item(bodies[i].item).shape_cd().area();
+        (hops[i] <= 3 && area < 14000. && force[i] > 0.1).then_some((i, area))
+    }).collect();
+    chosen.sort_by(|a,b| hops[a.0].cmp(&hops[b.0]).then_with(|| force[b.0].total_cmp(&force[a.0])));
+    chosen.truncate(7);
+    if chosen.is_empty() || Instant::now() >= deadline { return None; }
+    let mut free = vec![false;n];
+    for &(i,_) in &chosen { free[i] = true; }
+    let mut prob = SPProblem::new(instance.clone()).ok()?;
+    prob.change_strip_width(target).ok()?;
+    let mut grid = Grid::new(&prob)?;
+    for (i,b) in bodies.iter().enumerate() {
+        if free[i] { continue; }
+        let dt = DTransformation::new(b.angle as f32, (b.origin[0] as f32, b.origin[1] as f32));
+        grid.add(&instance.item(b.item).shape_cd().transform_clone(&dt.compose()));
+    }
+    chosen.sort_by(|a,b| b.1.total_cmp(&a.1));
+    let mut moves = Vec::with_capacity(chosen.len());
+    for (i,_) in chosen {
+        if Instant::now() >= deadline { return None; }
+        let item = instance.item(bodies[i].item);
+        let mut masks = Mask::rotations(item, &grid);
+        let dt = grid.best_fitted(&mut masks, deadline, 0.02, 0.75)?;
+        let shape = item.shape_cd().transform_clone(&dt.compose());
+        grid.add(&shape);
+        moves.push((i,dt,shape));
+    }
+    // The group commits as a unit so no quantity can disappear
+    // when a later member has no insertion or the budget runs out.
+    let count = moves.len();
+    for (i,dt,shape) in moves {
+        bodies[i].move_to(&shape,dt);
+    }
+    log::info!("[CONTACT] released {count} blockers");
+    Some(count)
+}
+
 pub fn squeeze(sep: &mut Separator, target: f32, deadline: Instant) -> bool {
-    project_strip(sep, target, deadline, Pass::Direct)
+    project_strip(sep, target, deadline, Pass::Direct, None)
 }
 
 /// Relocation is more useful on the new seam after a successful cut.
-pub fn settle_seam(sep: &mut Separator, target: f32, deadline: Instant) -> bool {
-    project_strip(sep, target, deadline, Pass::Seam)
+pub fn settle_seam(sep: &mut Separator, target: f32, deadline: Instant, fine: &mut Outline) -> bool {
+    project_strip(sep, target, deadline, Pass::Seam, Some(fine))
 }
 
 /// Use only for standalone candidates that will be discarded on failure.
 /// Keep every projection step when separation may continue from this state.
 pub fn probe(sep: &mut Separator, target: f32, deadline: Instant) -> bool {
-    project_strip(sep, target, deadline, Pass::Probe)
+    project_strip(sep, target, deadline, Pass::Probe, None)
 }
 
 /// Continue a blocked row with a sequence of small contractions.
 /// Keep the original feasible layout unless the entire row fits.
 pub fn advance_wall(sep: &mut Separator, target: f32, deadline: Instant) -> bool {
-    project_strip(sep, target, deadline, Pass::Gradual)
+    project_strip(sep, target, deadline, Pass::Gradual, None)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Pass { Direct, Seam, Probe, Gradual }
 
-fn project_strip(
-    sep: &mut Separator, target: f32, deadline: Instant, pass: Pass,
-) -> bool {
-    let seam = pass == Pass::Seam;
-    let probe = pass == Pass::Probe;
-    let gradual = pass == Pass::Gradual;
-    let t0=Instant::now();
-    let before=sep.prob.strip_width();
-    let cb=sep.prob.layout().container().outer_cd().bbox();
-    let offset=before as f64-cb.x_max as f64;
-    let mut right=cb.x_max as f64;
-    let goal = target as f64 - offset - 0.02;
+fn strip_bodies(sep: &Separator) -> Vec<Body> {
     let partitions: Vec<_> = sep.prob.instance().items.iter().map(|(item, _)| {
         let p: Vec<_> = item.shape_cd().vertices().iter().map(|p| [p.0 as f64, p.1 as f64]).collect();
         convex::partition(&p)
     }).collect();
-    let mut bodies:Vec<_>=sep.prob.layout().placed_items().iter().map(|(key,pi)|{
+    sep.prob.layout().placed_items().iter().map(|(key,pi)|{
         let shape=pi.shape();
         let c=shape.centroid();
         let dt=pi.d_transf();
@@ -334,7 +400,22 @@ fn project_strip(
         inv_radius:1.0/(0.35*shape.diameter() as f64).max(1.0),
         pts, parts,
         bounds:[bb.x_min as f64,bb.y_min as f64,bb.x_max as f64,bb.y_max as f64]}
-    }).collect();
+    }).collect()
+}
+
+fn project_strip(
+    sep: &mut Separator, target: f32, deadline: Instant, pass: Pass, fine: Option<&mut Outline>,
+) -> bool {
+    let seam = pass == Pass::Seam;
+    let probe = pass == Pass::Probe;
+    let gradual = pass == Pass::Gradual;
+    let t0=Instant::now();
+    let before=sep.prob.strip_width();
+    let cb=sep.prob.layout().container().outer_cd().bbox();
+    let offset=before as f64-cb.x_max as f64;
+    let mut right=cb.x_max as f64;
+    let goal = target as f64 - offset - 0.02;
+    let mut bodies = strip_bodies(sep);
     let n=bodies.len();
     // An unfinished separator cut can already be at the requested
     // width. In that case just resolve the residual contacts.
@@ -354,6 +435,7 @@ fn project_strip(
     // of submillimeter penetrations. Keep projecting as long as
     // the peak residual falls across each additional block.
     let max_steps = if gradual { 680 } else if seam { 640 } else { 208 };
+    let mut local_attempt = false;
     let mut last_clear = 0;
     for step in 0..max_steps {
         if gradual {
@@ -361,6 +443,9 @@ fn project_strip(
             if step > last_clear + 15 && (step - last_clear) % 20 == 0 {
                 let intermediate = target + (right - goal) as f32;
                 let changed = relieve(sep, &mut bodies, &rows, intermediate, deadline);
+                let changed = if changed == 0 && step - last_clear == 40 && residual > 0.10 {
+                    release_group(sep, &mut bodies, &rows, intermediate, deadline).unwrap_or(0)
+                } else { changed };
                 if changed == 0 && step - last_clear > 60 && residual > 1.0 { break; }
                 moved += changed;
             }
@@ -395,9 +480,13 @@ fn project_strip(
             last_load = residual;
             let changed = relieve(sep, &mut bodies, &rows, target, deadline);
             let tail_limit = if seam { 1.1 } else { 0.65 };
-            if changed == 0 && (moved == 0 || residual > tail_limit) {
-                break;
-            }
+            let changed = if changed == 0 && (moved == 0 || residual > tail_limit) {
+                if !seam || local_attempt || before > 1.01 * target { break; }
+                local_attempt = true;
+                let Some(count) = release_group(sep, &mut bodies, &rows, target, deadline)
+                    else { break };
+                count
+            } else { changed };
             moved += changed;
         }
         if Instant::now() >= deadline {
@@ -501,6 +590,9 @@ fn project_strip(
     let ok = resized && sep.ct.get_total_loss() == 0.0;
     log::info!("[CONTACT] {before:.1} -> {width:.1} ok={ok} steps={steps} moved={moved} error={residual:.4} {:.3}s",t0.elapsed().as_secs_f64());
     if !ok {
+        if residual < 0.65 && Instant::now() < deadline && let Some(fine) = fine {
+            fine.retry(&sep.prob,&bodies,&unlock::save(&bodies),residual,deadline);
+        }
         let _=sep.change_strip_width(before,Some(f32::MAX));
         sep.rollback(&saved,None);
     }
