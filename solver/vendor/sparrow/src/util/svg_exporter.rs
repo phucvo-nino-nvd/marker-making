@@ -2,9 +2,32 @@ use crate::consts::DRAW_OPTIONS;
 use crate::util::io;
 use crate::util::listener::{ReportType, SolutionListener};
 use jagua_rs::io::svg::s_layout_to_svg;
-use jagua_rs::probs::spp::entities::SPSolution;
+use jagua_rs::probs::spp::entities::{SPProblem, SPSolution};
 use log::Level;
 use std::path::Path;
+use std::sync::LazyLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+const LIVE_INTERVAL_MS: u64 = 100;
+static LIVE_PATH: LazyLock<Option<String>> = LazyLock::new(|| std::env::var("NEST_LIVE_SVG").ok());
+static LIVE_LAST_MS: AtomicU64 = AtomicU64::new(0);
+
+pub fn live_svg(prob: &SPProblem) {
+    let Some(path) = LIVE_PATH.as_deref() else { return };
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    let last = LIVE_LAST_MS.load(Ordering::Relaxed);
+    if now < last + LIVE_INTERVAL_MS || LIVE_LAST_MS.compare_exchange(last, now, Ordering::Relaxed, Ordering::Relaxed).is_err() {
+        return;
+    }
+    let sol = prob.save();
+    let svg = s_layout_to_svg(sol.layout_snapshot(), 0, DRAW_OPTIONS, &format!("width {:.1}", sol.strip_width()));
+    let tmp = format!("{path}.{:?}.tmp", std::thread::current().id());
+    if svg::save(&tmp, &svg).is_ok() {
+        let _ = std::fs::rename(&tmp, path);
+    }
+}
+
 pub struct SvgExporter {
     svg_counter: usize,
     /// Path to write the final SVG file to, if provided
