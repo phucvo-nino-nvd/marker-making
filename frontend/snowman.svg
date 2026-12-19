@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 54" shape-rendering="crispEdges" role="img" aria-label="A smiling snowman with a knitted red scarf">
+<path fill="#274a8b" d="M4 49h7v-2h29v2h5v3H4z"/>
+<path stroke="#66343b" stroke-width="2" fill="none" d="M16 36 4 26V20m-1 5H0m5 2 4-5m23 14 11-12h5m-6 2v-6"/>
+<path fill="#90b4ed" d="M15 26h18v3h3v4h3v11h-3v4h-4v2H16v-2h-4v-3H9V34h3v-5h3z"/>
+<path fill="#fffaf0" d="M15 30h15v2h4v4h2v7h-4v3H16v-2h-4V34h3z"/>
+<path fill="#abcbf9" d="M16 10h16v3h3v10h-3v3H16v-2h-3V13h3z"/>
+<path fill="#fffdf3" d="M16 12h14v2h3v7h-3v3H17v-2h-2v-8h1z"/>
+<path fill="#e63a41" d="M13 24h11v1h10v4h-8v2H12v-5h1zM29 28h5v11h-5z"/>
+<path fill="#ffcb54" d="M14 24h2v6h-2zM20 24h2v6h-2zM29 33h5v2h-5zM29 37h5v2h-5z"/>
+<path fill="#172446" d="M17 1h14v2h2v8h5v3H10v-3h6V3h1zM17 16h2v2h-2zM26 16h2v2h-2zM19 21h2v1h-2zM25 21h2v1h-2zM21 22h4v1h-4zM21 33h3v3h-3zm0 6h3v3h-3z"/>
+<path fill="#de3543" d="M16 8h17v3H16z"/>
+<path fill="#fb9038" d="M20 18h4v2h-8v-1h4z"/>
+<path fill="#f59383" d="M15 19h2v2h-2zM28 19h3v2h-3z"/>
+<path fill="#388573" d="M30 7h6V3h-4v2h-2z"/><path fill="#ffbd4d" d="M29 7h3v3h-3z"/>
+</svg>

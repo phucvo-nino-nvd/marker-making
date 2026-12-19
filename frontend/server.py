@@ -1,6 +1,7 @@
 import hashlib
 import io
 import json
+import math
 import os
 import subprocess
 import sys
@@ -22,6 +23,16 @@ PORT = int(os.environ.get("PORT", 8000))
 NEST = next((p for p in (ROOT / "solver/bin/nest", ROOT / "solver/target/release/nest") if p.exists()), None)
 WORK = Path(tempfile.mkdtemp(prefix="nest-ui-"))
 TICK = 0.3
+ASSETS = {
+    "/pixel-license.txt": "text/plain",
+    "/village.png": "image/png",
+    "/snowman.svg": "image/svg+xml",
+    "/workshop.css": "text/css",
+    "/village.css": "text/css",
+    "/workshop.js": "text/javascript",
+    "/village.js": "text/javascript",
+    "/replay.js": "text/javascript",
+}
 
 lock = threading.Lock()
 jobs = {}
@@ -34,7 +45,7 @@ def output(j):
 
 def rescore(j):
     out = output(j)
-    if out.exists() and j["mtime"] != (mtime := out.stat().st_mtime):
+    if out.exists() and j["mtime"] != (mtime := out.stat().st_mtime_ns):
         j["mtime"], j["score"] = mtime, check(j["inp"], json.loads(out.read_text()))
 
 
@@ -64,26 +75,43 @@ def schedule():
             for j in jobs.values():
                 if j["state"] == "running" and j["proc"].poll() is not None:
                     j.update(state="done" if j["proc"].returncode == 0 else "failed", end=time.monotonic())
-                    rescore(j)
+                    try:
+                        rescore(j)
+                    except (ValueError, KeyError, ArithmeticError, TypeError, OSError):
+                        j.update(state="failed", score={})
             running = sum(j["state"] == "running" for j in jobs.values())
             for j in jobs.values():
                 if running >= settings["parallel"]:
                     break
                 if j["state"] == "queued":
-                    launch(j)
+                    try:
+                        launch(j)
+                    except OSError:
+                        j.update(state="failed", score={})
+                        continue
                     running += 1
         time.sleep(TICK)
 
 
 def enqueue(files, seconds, threads, live):
+    if not isinstance(files, dict) or not files or not 1 <= seconds <= 600 or not 1 <= threads <= 64:
+        raise ValueError("Select files and use 1–600 seconds and 1–64 threads.")
+    bounds = {}
     for name, inp in files.items():
-        assert isinstance(inp, dict) and inp["L"] > 0 and inp["W"] > 0 and inp["pieces"], f"{name}: not an instance"
+        if not name or "/" in name or "\\" in name or not isinstance(inp, dict) or not inp.get("pieces"):
+            raise ValueError("Expected named instance files.")
+        if not all(math.isfinite(inp[k]) and inp[k] > 0 for k in ("L","W")):
+            raise ValueError(f"{name}: invalid sheet dimensions")
+        a = set_area(inp)
+        if not math.isfinite(a) or a <= 0:
+            raise ValueError(f"{name}: invalid set area")
+        bounds[name] = int(inp["L"] * inp["W"] // a)
     for name, inp in files.items():
         if name in jobs:
             halt(jobs.pop(name))
         d = WORK / hashlib.sha1(name.encode()).hexdigest()[:16]
         d.mkdir(exist_ok=True)
-        upper = int(inp["L"] * inp["W"] // set_area(inp))
+        upper = bounds[name]
         jobs[name] = dict(inp=inp, dir=d, time=seconds, threads=threads, live=live, upper=upper, state="queued", start=None, end=None, score={}, mtime=None)
 
 
@@ -133,8 +161,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         q = parse_qs(url.query)
-        if url.path == "/":
-            self.file(HERE / "index.html", "text/html; charset=utf-8")
+        if url.path in {"/", "/index.html", "/how-to-play", "/puzzle", "/compare", "/demo", "/timeline", "/checks", "/solver", "/letter"}:
+            page = (HERE / "index.html").read_bytes().replace(b'<html lang="en">', b'<html lang="en" data-server>', 1)
+            self.reply(200, page, "text/html; charset=utf-8")
+        elif url.path == "/solve":
+            self.file(HERE / "solver.html", "text/html; charset=utf-8")
+        elif url.path == "/sample.json":
+            self.file(ROOT / "data/train/set_000531.json", "application/json")
+        elif url.path in ASSETS:
+            self.file(HERE / url.path[1:], ASSETS[url.path])
         elif url.path == "/live.svg":
             self.job_file(q, "live.svg", "image/svg+xml")
         elif url.path == "/output.json":
@@ -147,6 +182,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404)
 
     def do_POST(self):
+        if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
+            return self.reply(403)
         url = urlparse(self.path)
         q = parse_qs(url.query)
         if url.path == "/outputs.zip":
@@ -166,8 +203,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             files = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             with lock:
-                settings["parallel"] = max(1, int(q["parallel"][0]))
+                parallel = int(q["parallel"][0])
+                if not 1 <= parallel <= 64:
+                    raise ValueError("Use 1–64 parallel runs.")
                 enqueue(files, float(q["time"][0]), int(q["threads"][0]), q["live"][0] == "1")
+                settings["parallel"] = parallel
         except Exception as exc:
             return self.reply(400, json.dumps({"error": f"{type(exc).__name__}: {exc}"}).encode())
         self.reply(200)
