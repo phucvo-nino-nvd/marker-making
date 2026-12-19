@@ -1,288 +1,188 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Resonance</title>
-<style>
-  :root {
-    color-scheme: light;
-    --bg: #efebe4; --panel: #fcfaf6; --panel-soft: #f5f2ec; --ink: #2a231d; --muted: #6b6359;
-    --line: #ddd6ca; --line-soft: #ebe6dd; --control: #cbc2b3; --accent: #3d2d20; --accent-soft: #efe7da;
-    --canvas: #f2eee7; --grid: #e8e2d8; --bar: #f4ecdd; --bar-ink: #3d2d20; --bar-muted: #6e6152;
-    --bar-line: #e0d4c0; --bar-control: rgba(255, 255, 255, .45); --sheet: #fffdf9; --danger: #b42318;
-    --good: #14532d; --good-soft: #e3efdc; --good-line: #86c29b; --bad-soft: #fbe8d6;
-    --shadow: 0 8px 24px rgba(40, 30, 20, .14); --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-    font: 14px system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink); background: var(--bg);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      color-scheme: dark;
-      --bg: #1c1916; --panel: #25211d; --panel-soft: #2d2823; --ink: #f3e3c3; --muted: #b5a893;
-      --line: #3e3730; --line-soft: #312c27; --control: #554b41; --accent: #f3e3c3; --accent-soft: rgba(243, 227, 195, .12);
-      --canvas: #1f1c19; --grid: #29251f; --bar: #25211d; --bar-ink: #f3e3c3; --bar-muted: #b5a893;
-      --bar-line: #3e3730; --bar-control: rgba(243, 227, 195, .08); --sheet: #322c26; --danger: #ff8a80;
-      --good: #9be0b2; --good-soft: #1f2a21; --good-line: #2f6b43; --bad-soft: #3a2b1d; --shadow: 0 8px 24px rgba(0, 0, 0, .5);
-    }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
-  button, input { font: inherit; color: var(--ink); }
-  button, .button {
-    min-height: 36px; padding: 0 12px; border: 1px solid var(--control); border-radius: 6px; background: var(--panel);
-    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
-  }
-  button:hover:not(:disabled), .button:hover { background: var(--panel-soft); }
-  button:disabled { cursor: not-allowed; opacity: .5; }
-  button.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
-  button.primary:hover:not(:disabled) { background: var(--muted); }
-  input[type=number] { width: 76px; min-height: 34px; padding: 0 8px; border: 1px solid var(--control); border-radius: 6px; background: var(--panel); font-family: var(--mono); }
-  .top-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 16px; color: var(--bar-ink); background: var(--bar); border-bottom: 1px solid var(--bar-line); }
-  .top-bar > button { color: var(--bar-ink); background: var(--bar-control); border-color: var(--bar-line); }
-  .top-bar > button:hover:not(:disabled) { background: var(--bar-line); }
-  .top-bar > button.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
-  .brand { font-weight: 700; font-size: 16px; letter-spacing: -.01em; margin-right: 8px; }
-  .button input { display: none; }
-  .field { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; color: var(--muted); }
-  .top-bar .field { color: var(--bar-muted); }
-  .spacer { flex: 1; }
-  .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
-  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-  .layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px 1fr; }
-  aside { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 12px; background: var(--panel); border-right: 1px solid var(--line); }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .files { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
-  .file-item {
-    display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; text-align: left;
-    border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
-  }
-  .file-item.selected { border: 2px solid var(--accent); background: var(--accent-soft); padding: 5px 9px; }
-  .file-item .fname { font-family: var(--mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
-  .file-item .fstat { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; }
-  .file-item { cursor: pointer; }
-  .file-item:hover { background: var(--panel-soft); }
-  .check { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
-  .fstat.running { color: #16a34a; }
-  .fstat.stopped { color: #d97706; }
-  .fstat.failed, .fstat.invalid { color: var(--danger); }
-  .list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 11px; font-size: 13px; color: var(--muted); }
-  .list-head label { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--ink); }
-  .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 24px 8px; }
-  .content { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-  .metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; padding: 12px 16px 0; }
-  .metric { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
-  .metric-value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; display: flex; align-items: center; gap: 8px; }
-  .metric-value small { font-size: 13px; font-weight: 400; color: var(--muted); }
-  .progress { height: 6px; border-radius: 3px; background: var(--line-soft); overflow: hidden; }
-  .progress > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
-  .pill { font-size: 24px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-  .pill.good { color: #16a34a; }
-  .pill.bad { color: var(--danger); }
-  main { flex: 1; min-height: 0; display: grid; padding: 12px 16px 16px; }
-  .batch .single, .single .batch, .none .single, .none .batch { display: none !important; }
-  .content > .hint { display: none; }
-  .none > .hint { display: flex; flex: 1; align-items: center; justify-content: center; color: var(--muted); }
-  .batch-panel { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; }
-  .batch-card { width: min(560px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
-  .batch-card .progress { height: 10px; border-radius: 5px; }
-  .batch-card .metric-value { font-size: 32px; }
-  .card { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .card-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line-soft); }
-  .view {
-    flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 16px; color: var(--muted); font-size: 13px;
-    background-color: var(--canvas);
-    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-  .view svg { max-width: 100%; max-height: 100%; border-radius: 4px; box-shadow: var(--shadow); background: var(--sheet); }
-  .view polygon, .view circle { stroke: rgba(0, 0, 0, .35); stroke-width: 1px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-</style>
-</head>
-<body>
-<header class="top-bar">
-  <span class="brand">Resonance</span>
-  <span class="spacer"></span>
-  <label class="field">Time limit (s) <input id="time" type="number" value="110" min="1" max="600"></label>
-  <label class="field">Threads <input id="threads" type="number" value="2" min="1" max="64"></label>
-  <label class="field">Parallel runs <input id="parallel" type="number" value="1" min="1" max="64"></label>
-  <button id="run" class="primary" disabled>Run</button>
-  <button id="stop" disabled>Stop</button>
-  <button id="download" disabled>Download submission</button>
-</header>
-<div class="layout">
-  <aside>
-    <div class="row">
-      <label class="button"><input id="folder" type="file" webkitdirectory multiple>Open folder</label>
-      <label class="button"><input id="pick" type="file" accept=".json,application/json" multiple>Open files</label>
-    </div>
-    <div class="list-head"><label><input id="selectAll" class="check" type="checkbox">Select all</label><span class="mono" id="checkedCount">0 selected</span></div>
-    <div class="files" id="files"><div class="empty">Open a folder of instance JSON files</div></div>
-  </aside>
-  <div class="content none" id="content">
-    <div class="hint">Select one file to view its best layout, or several to run them as a batch</div>
-    <section class="metrics single">
-      <div class="metric" id="statusCard"><span class="label">Status</span><span class="metric-value"><span id="state">–</span></span></div>
-      <div class="metric"><span class="label">Elapsed</span><span class="metric-value" id="elapsed">–</span><div class="progress"><span id="bar"></span></div></div>
-      <div class="metric"><span class="label">Sets</span><span class="metric-value" id="n">–</span></div>
-      <div class="metric"><span class="label">Utilization</span><span class="metric-value" id="util">–</span></div>
-      <div class="metric"><span class="label">Waste (WA)</span><span class="metric-value" id="wa">–</span></div>
-      <div class="metric"><span class="label">Checker</span><span class="metric-value" id="valid">–</span></div>
-    </section>
-    <main class="single">
-      <section class="card"><div class="card-head"><span class="label">Best valid layout</span></div><div class="view" id="best">No valid layout yet</div></section>
-    </main>
-    <div class="batch-panel batch">
-      <div class="batch-card">
-        <div class="field"><span class="label">Processing</span><span class="mono" id="batchCount">–</span></div>
-        <div class="progress"><span id="batchBar"></span></div>
-        <div class="row">
-          <div class="metric"><span class="label">Total sets</span><span class="metric-value" id="batchSets">–</span></div>
-          <div class="metric"><span class="label">Total waste</span><span class="metric-value" id="batchWA">–</span></div>
-        </div>
-      </div>
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Santa’s Pixel Atelier</title>
+<link rel="icon" href="snowman.svg">
+<link rel="stylesheet" href="workshop.css">
+<link rel="stylesheet" href="village.css">
+</head><body>
+<div id="audioBar" role="group" aria-label="Sound settings">
+  <button id="music" aria-label="Music" aria-pressed="false" title="Play Jingle Bells"><svg viewBox="0 0 20 20"><path d="M6 4h4V3h4V2h4v13h-2v2h-5v-4h2v-1h3V6h-4v1H8v9H6v2H1v-4h2v-1h3z"/></svg></button>
+  <button id="effects" aria-label="Sound effects" aria-pressed="true" title="Mute sound effects"><svg viewBox="0 0 20 20"><path d="M1 7h4V5h2V3h3v14H7v-2H5v-2H1zm11-1h2v2h1v4h-1v2h-2zm3-4h2v2h1v2h1v8h-1v2h-1v2h-2v-3h1v-2h1V7h-1V5h-1z"/></svg></button>
+</div>
+<div id="app"><section id="village" aria-label="Santa's Pixel Atelier">
+  <div class="landscape">
+    <img src="village.png" width="1672" height="941" alt="A spool of red thread leads through the snow to Santa’s Pixel Atelier.">
+    <canvas id="lights" aria-hidden="true" width="836" height="470"></canvas>
+    <button class="door" data-dest="game" aria-label="Begin the puzzle through the red door"></button>
+  </div>
+  <div class="intro">
+    <h1>Santa’s fabric cutting puzzle</h1>
+    <div class="choices" role="group" aria-label="Choose an activity">
+      <canvas id="ribbon" width="174" height="35" aria-hidden="true"></canvas>
+      <button data-dest="how"><canvas></canvas>How to play</button>
+      <button data-dest="game"><canvas></canvas>Start puzzle</button>
+      <button data-dest="work"><canvas></canvas>Watch demo</button>
+      <button data-dest="live"><canvas></canvas>Run solver</button>
     </div>
   </div>
+  <button id="motion" aria-label="Pause landscape animation" aria-pressed="true"><svg width="20" height="20" viewBox="0 0 20 20"><path class="pause" d="M5 3h3v14H5zM12 3h3v14h-3z"/><path class="resume" d="M5 3v14l12-7z"/></svg></button>
+</section>
+<nav><button id="back" aria-label="Return to the village"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 8H2M8 2L2 8L8 14"/></svg>Village<img class="friend" src="snowman.svg" alt=""><span hidden id="gain"></span></button><div class="navs" aria-label="Views"><button data-page="work" aria-pressed="true"><i data-icon="cut"></i>Layout</button><button data-page="progress" aria-pressed="false"><i data-icon="chart"></i>Timeline</button><button data-page="checks" aria-pressed="false"><i data-icon="shield"></i>Checks</button></div>
+<button class="launch">Run solver</button></nav>
+<main>
+<section id="how" hidden>
+  <h2 tabindex="-1">How to play</h2>
+  <p class="lead">How many outfits can you cut from one sheet of fabric? Only complete outfits count.</p>
+  <div class="lesson">
+    <figure>
+      <svg viewBox="0 0 172 80" role="img" aria-label="One stocking before and after a half turn." shape-rendering="crispEdges">
+        <path fill="#08142b" stroke="#de9451" stroke-width="2" d="M2 2h168v76H2z"/>
+        <g id="sock"><path fill="#fb6879" d="M13 19h20v22h35v19H13z"/>
+          <path fill="#ffe5ba" d="M13 19h20v6H13zM61 41h7v19h-7z"/>
+          <path fill="#bd354a" d="M13 52h8v8h-8z"/></g>
+        <use href="#sock" transform="rotate(180 86 40)"/>
+        <path d="M73 43v-8h4v-4h15v4h4v6h-4v-5H78v7zM87 40h14v3h-3v3h-3v3h-3v-3h-3v-3h-2z" fill="#ffc45c"/>
+      </svg>
+      <figcaption>Turn a piece to use an empty corner.</figcaption>
+    </figure>
+    <div><h3>Cutting rules</h3>
+      <ul><li>Keep every piece inside the fabric.</li><li>Move and rotate pieces. Don’t flip or resize them.</li><li>Leave at least 1 mm between pieces. The puzzle grid does this for you.</li></ul>
+    </div>
+  </div>
+  <h3>Try these in order</h3>
+  <ol class="route">
+    <li><b>Start puzzle</b> · Place three pieces and compare your layout with ours.</li>
+    <li><b>Watch demo</b> · Place the first 15 pieces, then follow each outfit or choose Auto-play.</li>
+    <li><b>Run solver</b> · Try a sample, files or a folder. Save the results.</li>
+  </ol>
+  <div class="advance"><button id="begin" class="go">Start puzzle</button></div>
+</section>
+<section id="game" hidden>
+  <h2 tabindex="-1">Can you fit two stockings and a scarf?</h2>
+  <p class="lead" id="guide" role="status"></p>
+  <div class="tabletop">
+    <div class="swatch"><div id="board" role="group" aria-label="Fabric, four columns by three rows"></div></div>
+    <div class="tray">
+      <div class="score"><b id="count"></b><span>420 × 320 mm</span></div>
+      <div id="patterns"></div>
+      <div class="commands"><button id="rotate">Rotate</button><button id="undo">Undo</button><button id="clear">Reset</button></div>
+
+    </div>
+  </div>
+  <div class="advance"><button id="compare">Show the solution</button><button id="skip">Skip to the full demo</button></div>
+</section>
+<section id="compareView" hidden>
+  <h2 id="comparisonTitle" tabindex="-1">Two ways to cut the same scrap</h2>
+  <div class="pair">
+    <figure><figcaption id="yours"></figcaption><canvas id="hand"></canvas></figure>
+    <figure><figcaption>Our algorithm · 3 of 3</figcaption><canvas id="mini"></canvas></figure>
+  </div>
+  <p id="compareText" class="lead"></p>
+  <p class="lead">Now try a full sheet. Each outfit needs 15 pieces. A missing piece means the whole outfit doesn’t count.</p>
+  <div class="advance"><button id="demo" class="go">Watch the full demo</button><button id="retry">Try again</button></div>
+</section>
+<section id="live" hidden>
+  <h2 tabindex="-1">Run the solver</h2>
+  <p class="lead">Try case 531 or choose your own patterns. One file shows its final layout. A batch shows progress and saves a ZIP.</p>
+  <form id="search">
+    <div class="sources">
+      <button type="button" id="sample" aria-pressed="true">Case 531</button>
+      <button type="button" id="filesBtn">Open files</button>
+      <button type="button" id="folderBtn">Open folder</button>
+      <input type="file" id="upload" hidden multiple accept=".json,application/json">
+      <input type="file" id="folder" hidden webkitdirectory multiple>
+    </div>
+    <p id="privacy">Only selected JSON files are sent to Vercel when you run. Keep confidential patterns offline.</p>
+    <div id="selection" hidden>
+      <div class="chooseRow"><label><input type="checkbox" id="allFiles"> Select all</label><span id="chosen"></span></div>
+      <div id="caseList"></div>
+    </div>
+    <div class="settings">
+      <label>Seconds per file<input id="seconds" type="number" min="1" max="5" value="5" required></label>
+      <label>Threads per worker<select id="threads"><option>1</option><option>2</option></select></label>
+      <label>Parallel workers<select id="workers"><option>1</option><option>2</option></select></label>
+      <label>Seed<input id="seed" type="number" min="1" max="999999" step="1" required value="1"></label>
+      <button class="go" id="run">Run solver</button>
+      <button type="button" id="stop" hidden>Stop queue</button>
+    </div>
+    <p id="capacity"></p>
+  </form>
+  <div id="batch" hidden><div id="batchSummary"></div><progress id="batchBar" aria-label="Files processed" value="0" max="1"></progress></div>
+  <div id="result" role="status"></div>
+  <canvas id="fresh" hidden></canvas>
+  <div class="advance"><a class="go" id="download" hidden download="layout.json">Save layout JSON</a><button id="liveDemo">Watch the recorded demo</button><button id="liveEnd" hidden>Receive your letter</button></div>
+</section>
+<section id="end" hidden>
+  <div id="post">
+    <h2 tabindex="-1">A letter from Santa</h2>
+    <button id="unwrap" aria-expanded="false" aria-controls="letter">
+      <svg viewBox="0 0 200 132" role="img" aria-label="A red envelope tied with golden ribbon, sealed with a star">
+        <g shape-rendering="crispEdges">
+        <path fill="#091431" d="M9 24h182v104H9z"/>
+        <path fill="#ffd280" d="M12 20h176v102H12z"/>
+        <path fill="#992039" d="M14 22h172v98H14z"/>
+        <path fill="#c73143" d="M14 24l78 52-78 43zm172 0-78 52 78 43z"/>
+        <path fill="#fa6553" d="M14 118l86-53 86 53z"/>
+        <path fill="#b52340" d="M14 120l86-52 86 52z"/>
+        <path fill="#791d39" d="M14 22h172v8l-86 59-86-59z"/>
+        <path fill="#ffd185" d="M14 22h172v4l-86 57-86-57z"/>
+        <path fill="#e34549" d="M14 22h172l-86 58z"/>
+        <path fill="#ffcc60" d="M93 20h14v102H93zM12 64h176v12H12z"/>
+        <path fill="#ffeb9f" d="M96 20h3v102h-3zM12 66h176v3H12z"/>
+        <path fill="#ee9d32" d="M97 21L80 6H63v15l17 5h40l17-5V6h-17l-17 15z"/>
+        <path fill="#8a3734" d="M69 12h9l11 9H75l-6-3zm62 0h-9l-11 9h14l6-3z"/>
+        <path fill="#ffdc78" d="M94 14h12v13H94zM28 34h2v8h-2zm-3 3h8v2h-8zm143 61h2v8h-2zm-3 3h8v2h-8z"/>
+        <path fill="#942039" stroke="#ffda80" stroke-width="2" d="M91 52h18v4h6v7h4v14h-4v6h-6v4H91v-4h-6v-6h-4V63h4v-7h6z"/>
+        <path fill="#fff0a6" d="M100 57l3 8 9 1-7 6 2 9-7-5-7 5 2-9-7-6 9-1z"/>
+        </g>
+      </svg>
+      <span class="go">Open your letter</span>
+    </button>
+  </div>
+  <article id="letter" hidden>
+  <div class="letterTop"><span>North Pole Post</span><img src="snowman.svg" alt=""></div>
+  <h2 tabindex="-1">Dear friends,</h2>
+  <p id="recap"></p>
+  <p>Every scrap you saved means a little more cloth for the next gift. The elves have already put the last offcut aside for a tiny scarf.</p>
+  <p>To the organizers and judges of the IU IT Hackathon, thank you for making this workshop possible and for spending a little of your Christmas with us.</p>
+  <p class="sign">With warm wishes,<br><em>Santa &amp; Resonance team</em></p>
+  </article>
+  <div class="advance" id="farewell" hidden><button id="return" class="go">Back to the village</button><button id="again">Play again</button></div>
+</section>
+<section id="work">
+<div class="story"><h2 tabindex="-1" id="chapter"></h2><p id="explain"></p></div>
+<div class="player"><button id="prev" title="Previous step" aria-label="Previous step"><i data-icon="prev"></i></button><button class="go" id="next">Place piece</button><button id="play"></button><div id="seek"><input id="slider" type="range" aria-label="Choose a demonstration step" min="0" max="46" value="0" step="1"></div><span id="step" aria-live="off"></span></div>
+<div class="tools">
+<div class="name"><h3>Case 531</h3><span id="evidence"></span><p>6,000 × 1,500 mm</p></div>
+<div class="flex"><label class="picker"><select id="paint" aria-label="Color by"><option value="piece">By piece</option><option value="set">By outfit</option></select><i data-icon="chev"></i></label>
+<div class="zoom"><button id="minus" aria-label="Zoom out" title="Zoom out"><i data-icon="minus"></i></button><output id="scale">100%</output><button id="plus" aria-label="Zoom in" title="Zoom in"><i data-icon="plus"></i></button><button id="reset" aria-label="Fit to view" title="Fit to view"><i data-icon="fit"></i></button></div></div>
 </div>
-<script>
-const $ = id => document.getElementById(id);
-const STATES = { queued: "Queued", running: "Running", done: "Done", stopped: "Stopped", failed: "Failed" };
-let files = new Map(), checked = new Set(), selected = null, jobs = {}, shownKey = null, lastList = null;
-
-const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const PALETTE = ["#22d3ee", "#34d399", "#a78bfa", "#fb923c", "#f472b6", "#facc15", "#f87171", "#38bdf8", "#a3e635", "#818cf8", "#2dd4bf", "#fbbf24", "#e879f9", "#4ade80", "#60a5fa", "#fda4af"];
-const color = i => PALETTE[i % PALETTE.length];
-const finished = j => j && ["done", "stopped", "failed"].includes(j.state);
-const active = j => j && ["running", "queued"].includes(j.state);
-const sum = (list, f) => list.reduce((s, j) => s + f(j), 0);
-
-async function load(list) {
-  const picked = [...list].filter(f => /\.json$/i.test(f.name));
-  const parsed = await Promise.all(picked.map(async f => {
-    try { const inp = JSON.parse(await f.text()); return inp && Array.isArray(inp.pieces) ? [f.name, inp] : null; } catch { return null; }
-  }));
-  const ok = parsed.filter(Boolean);
-  ok.forEach(([name, inp]) => files.set(name, inp));
-  files = new Map([...files].sort(([a], [b]) => a.localeCompare(b)));
-  if (ok.length < picked.length) alert(`${picked.length - ok.length} file(s) skipped: not instance JSON`);
-  if (!checked.size && files.size) checked = new Set([files.keys().next().value]);
-  render();
-}
-$("folder").onchange = e => load(e.target.files);
-$("pick").onchange = e => load(e.target.files);
-
-$("files").onclick = e => {
-  const item = e.target.closest("[data-name]");
-  if (!item) return;
-  const name = item.dataset.name;
-  if (e.target.type !== "checkbox") checked = new Set([name]);
-  else e.target.checked ? checked.add(name) : checked.delete(name);
-  render();
-};
-$("selectAll").onchange = e => { checked = new Set(e.target.checked ? files.keys() : []); render(); };
-
-$("run").onclick = async () => {
-  const names = [...files.keys()].filter(n => checked.has(n));
-  const body = Object.fromEntries(names.map(n => [n, files.get(n)]));
-  const q = `time=${$("time").value}&threads=${$("threads").value}&parallel=${$("parallel").value}`;
-  const r = await fetch(`/run?${q}`, { method: "POST", body: JSON.stringify(body) });
-  if (!r.ok) return alert((await r.json()).error);
-  shownKey = null;
-  if (selected) $("best").textContent = "No valid layout yet";
-  poll();
-};
-$("stop").onclick = () => fetch("/stop", { method: "POST" }).then(poll);
-$("download").onclick = async () => {
-  const names = [...checked];
-  const r = selected
-    ? await fetch(`/output.json?name=${encodeURIComponent(selected)}`)
-    : await fetch("/outputs.zip", { method: "POST", body: JSON.stringify(names) });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(await r.blob());
-  a.download = selected ? selected.replace(/\.json$/i, "") + "_output.json" : "submissions.zip";
-  a.click();
-};
-
-function drawBest(inp, out) {
-  const { L, W } = inp;
-  const index = Object.fromEntries(inp.pieces.map((p, i) => [p.id, i]));
-  const shapes = out.placements.map(pl => {
-    const i = index[pl.piece_id];
-    if (pl.center) return `<circle cx="${pl.center[0]}" cy="${pl.center[1]}" r="${inp.pieces[i].radius}" fill="${color(i)}"/>`;
-    return `<polygon points="${pl.vertices.map(v => v.join(",")).join(" ")}" fill="${color(i)}"/>`;
-  }).join("");
-  $("best").innerHTML = `<svg viewBox="0 0 ${L} ${W}" preserveAspectRatio="xMidYMid meet">
-    <g transform="translate(0 ${W}) scale(1 -1)"><rect width="${L}" height="${W}" style="fill: var(--sheet)"/>${shapes}</g></svg>`;
-}
-
-function render() {
-  const names = [...files.keys()];
-  const list = names.length ? names.map(name => {
-    const j = jobs[name];
-    const cls = j ? (j.valid === false ? "invalid" : j.state) : "";
-    const stat = !j ? "" : j.state === "running" ? `Running · ${j.elapsed.toFixed(0)} s` : finished(j) && j.n != null ? `${j.n}/${j.upper} · ${(j.utilization * 100).toFixed(1)}%` : STATES[j.state];
-    return `<div class="file-item${checked.has(name) ? " selected" : ""}" data-name="${esc(name)}">
-      <input class="check" type="checkbox"${checked.has(name) ? " checked" : ""}><span class="fname">${esc(name)}</span><span class="fstat ${cls}">${stat}</span></div>`;
-  }).join("") : '<div class="empty">Open a folder of instance JSON files</div>';
-  if (list !== lastList) $("files").innerHTML = lastList = list;
-  $("selectAll").checked = names.length > 0 && checked.size === names.length;
-  $("selectAll").indeterminate = checked.size > 0 && checked.size < names.length;
-  $("checkedCount").textContent = `${checked.size} selected`;
-
-  const single = checked.size === 1 ? [...checked][0] : null;
-  if (single !== selected) {
-    selected = single;
-    shownKey = null;
-    $("best").textContent = "No valid layout yet";
-  }
-  $("content").className = "content " + (selected ? "single" : checked.size ? "batch" : "none");
-  $("run").disabled = !checked.size;
-  $("stop").disabled = !Object.values(jobs).some(active);
-
-  const mine = [...checked].map(n => jobs[n]).filter(Boolean);
-  const scored = mine.filter(j => j.n != null);
-  const done = mine.filter(finished).length;
-  const running = mine.filter(j => j.state === "running");
-  const progress = done + sum(running, j => Math.min(1, j.elapsed / j.time));
-  const limit = mine.length ? mine[0].time : +$("time").value;
-  const left = Math.max(0, checked.size - progress) * limit / Math.max(1, +$("parallel").value);
-  const eta = running.length ? ` · about ${left >= 3600 ? (left / 3600).toFixed(1) + " h" : Math.ceil(left / 60) + " min"} left` : "";
-  $("batchCount").textContent = `${done} / ${checked.size} done · ${running.length} running${eta}`;
-  $("batchBar").style.width = checked.size ? (progress / checked.size * 100) + "%" : 0;
-  $("batchSets").textContent = scored.length ? sum(scored, j => j.n) : "–";
-  $("batchWA").innerHTML = scored.length ? `${(sum(scored, j => j.WA) / 1e6).toFixed(3)}<small>m²</small>` : "–";
-
-  const j = jobs[selected];
-  $("download").disabled = selected ? !j || !j.valid : !mine.some(m => m.valid);
-  $("state").textContent = j ? STATES[j.state] : "Not run";
-  $("elapsed").innerHTML = j && j.elapsed != null ? `${j.elapsed.toFixed(0)}<small>/ ${j.time} s</small>` : "–";
-  $("bar").style.width = j && j.elapsed != null ? Math.min(100, j.elapsed / j.time * 100) + "%" : 0;
-  $("n").innerHTML = j && j.n != null ? `${j.n}<small>/ ${j.upper} max</small>` : "–";
-  $("util").textContent = j && j.utilization != null ? (j.utilization * 100).toFixed(2) + "%" : "–";
-  $("wa").innerHTML = j && j.WA != null ? `${(j.WA / 1e6).toFixed(3)}<small>m²</small>` : "–";
-  $("valid").innerHTML = !j || j.valid == null ? "–" : j.valid ? '<span class="pill good">Valid</span>' : '<span class="pill bad">Invalid</span>';
-}
-
-let polling = false;
-async function poll() {
-  if (polling) return;
-  polling = true;
-  try { await refresh(); } finally { polling = false; }
-}
-
-async function refresh() {
-  jobs = (await (await fetch("/status")).json()).jobs;
-  render();
-  const j = jobs[selected];
-  if (j && j.n && selected + ":" + j.n !== shownKey) {
-    const name = selected;
-    shownKey = name + ":" + j.n;
-    const r = await fetch(`/output.json?name=${encodeURIComponent(name)}`);
-    if (r.ok && name === selected) drawBest(files.get(name), await r.json());
-  }
-}
-
-fetch("/status").then(r => r.json()).then(s => { $("parallel").value = Math.max(1, Math.floor(s.cpus / 4)); });
-setInterval(poll, 1000);
-poll();
-</script>
-</body>
-</html>
+<div id="crew" aria-hidden="true"></div><div class="rig"><div id="loom"><div class="rule" id="rule" aria-hidden="true"></div><canvas id="cloth" tabindex="0" role="img" aria-label="Fabric layout. Use arrow keys to select an outfit and Escape to clear."></canvas><canvas id="delivery" aria-hidden="true"></canvas><span id="hint" hidden></span></div></div>
+<div class="under"><div class="flex"><div class="legend" id="palette"></div><span id="pieces"></span></div><button id="pick">Highlight an outfit</button></div>
+<div class="metrics" aria-live="polite">
+<div class="fact"><canvas data-kind="gift" width="20" height="20"></canvas><div><small>Complete outfits</small><br hidden><b id="sets"></b></div></div>
+<div class="fact"><canvas data-kind="roll" width="20" height="20"></canvas><div><small>Fabric used</small><b id="usage"></b></div></div>
+<div class="fact"><canvas data-kind="cloth" width="20" height="20"></canvas><div><small>Waste</small><b id="waste"></b></div></div>
+<div class="fact"><canvas data-kind="time" width="20" height="20"></canvas><div><small id="timeLabel">Saved at</small><b id="time"></b></div></div>
+</div>
+<div class="advance" id="finishLine"><button id="startLive">Run a new case</button></div>
+</section>
+<section id="progress" class="article" hidden>
+<h2 tabindex="-1">From 24 to 32 outfits</h2><p class="dim">Our algorithm saved five layouts. Choose one to inspect the pieces and see both checks.</p>
+<div id="journey"></div><p id="delta" class="dim"></p>
+</section>
+<section id="checks" class="article" hidden>
+<div class="tools"><h2 tabindex="-1">Validation</h2><button id="toWork"><i data-icon="cut"></i> Layout</button></div>
+<div class="audit"><canvas data-kind="gift" width="20" height="20"></canvas><div><h3>Both checkers passed</h3><p id="proofTitle" class="dim"></p></div></div>
+<table><thead><tr><th>Checker</th><th>Outfits</th><th>Waste (m²)</th><th>Result</th></tr></thead><tbody id="proof"></tbody></table>
+<dl class="auditlist" id="limits"></dl>
+<details><summary>Source and SHA-256</summary><p id="digest"></p></details>
+</section>
+</main>
+<footer class="foot"><div class="flex"><i data-icon="file"></i><span id="sourceNote">Case 531</span></div><button id="auditBtn"><i data-icon="shield"></i>Both checks passed</button></footer>
+</div>
+<script src="replay.js"></script>
+<script src="workshop.js"></script>
+<script src="village.js"></script>
+</body></html>
