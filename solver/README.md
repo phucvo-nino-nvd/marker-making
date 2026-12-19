@@ -29,6 +29,7 @@ and [src/main.rs](src/main.rs) for search defaults. Run
 `PYTHONPATH=. python test/test_solver.py` after changes. Run
 `PYTHONPATH=. python test/test_checker.py` for the scoring rules.
 
-For the separate Linux x86-64 submission build, `./solver/build_static.sh`
-produces `solver/bin/nest-static` with musl and mimalloc. It requires rustup,
+From the project root, run `./build.sh` to create `solver/bin/nest`.
+On Linux x86-64 the script builds `solver/bin/nest-static` with musl and
+mimalloc and installs a copy as `solver/bin/nest`. This build requires rustup,
 a musl compiler, CMake, curl and binutils.

@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Called by build_static.sh with solver/ as its working directory.
+# Called by the root build.sh with solver/ as its working directory.
 set -eu
 target=x86_64-unknown-linux-musl
 toolchain=${RUSTUP_TOOLCHAIN:-1.99.1}
