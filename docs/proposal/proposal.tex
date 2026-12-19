@@ -1,0 +1,354 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+\usepackage[left=25mm,right=18mm,top=17mm,bottom=20mm,footskip=13mm]{geometry}
+\usepackage{fontspec,amsmath,graphicx,booktabs,tabularx,xcolor}
+\definecolor{linkblue}{HTML}{0056A6}
+\usepackage[unicode,colorlinks,linkcolor=linkblue,urlcolor=linkblue]{hyperref}
+\setmainfont{texgyretermes}[
+  Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,
+  ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold]
+\newcommand{\tenViet}{Tối ưu sơ đồ cắt vải bằng cách xếp rập theo hàng và điều chỉnh vị trí theo đường biên}
+\newcommand{\tenAnh}{Optimizing fabric cutting layouts through row packing and contour-based refinement}
+\hypersetup{pdftitle={\tenViet},pdfsubject={Thuyết minh đề tài vòng loại IT Hackathon 2026}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\linespread{1.12}
+\setlength{\emergencystretch}{1em}
+\newcommand{\muc}[1]{\par\addvspace{10pt}{\color{blue}\fontsize{13}{16}\selectfont\bfseries #1\par}\nobreak}
+\newcommand{\truongNhom}{Phạm Lê Huy Hoàng}
+\newcommand{\thanhVienBao}{Võ Nhất Bảo}
+\newcommand{\thanhVienPhuc}{Võ Quang Phúc}
+\newcommand{\truong}{ĐẠI HỌC QUỐC GIA\\THÀNH PHỐ HỒ CHÍ MINH\\
+  \textbf{TRƯỜNG ĐẠI HỌC QUỐC TẾ}}
+\newcommand{\trich}[1]{\hyperlink{nguon-#1}{[#1]}}
+\newcommand{\nguon}[2]{\par\hangindent=2em\noindent\MakeLinkTarget*{nguon-#1}\makebox[2em][l]{[#1]}#2\par}
+\newcommand{\hang}[1]{\rule[-3.5mm]{0pt}{10mm}#1}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}m{#1}}
+\usepackage{tikz}
+\definecolor{sea}{HTML}{93BCC7}
+\definecolor{sun}{HTML}{F6A66F}
+\definecolor{ink}{HTML}{215167}
+\definecolor{paperblue}{HTML}{F1F6F8}
+% piece13, mẫu 000472, xoay 90 độ theo chiều kim đồng hồ.
+\newcommand{\mauRap}[1]{\path[fill=#1,draw=ink,line width=.30pt] (129.384,138.320) --
+(116.950,134.479) --
+(109.633,132.377) --
+(102.481,130.358) --
+(94.342,128.440) --
+(83.027,126.209) --
+(74.050,124.628) --
+(41.813,119.196) --
+(0.000,111.874) --
+(1.774,101.515) --
+(5.104,81.840) --
+(7.035,70.313) --
+(7.969,64.606) --
+(9.610,56.385) --
+(11.259,48.613) --
+(12.699,42.001) --
+(14.634,32.952) --
+(16.748,23.608) --
+(19.065,12.924) --
+(21.867,0.672) --
+(26.218,1.249) --
+(30.585,1.743) --
+(34.464,1.975) --
+(37.458,2.046) --
+(39.678,1.968) --
+(42.306,1.884) --
+(47.343,1.381) --
+(50.052,0.714) --
+(52.314,0.000) --
+(54.585,0.681) --
+(57.306,1.393) --
+(60.097,1.718) --
+(63.342,1.980) --
+(65.562,1.954) --
+(67.931,1.833) --
+(70.220,1.199) --
+(72.337,0.521) --
+(72.740,0.350) --
+(73.137,0.536) --
+(75.229,1.286) --
+(77.496,1.952) --
+(82.130,2.969) --
+(85.687,3.513) --
+(93.673,4.398) --
+(97.546,4.630) --
+(102.861,4.832) --
+(99.798,61.232) --
+(99.444,69.263) --
+(99.299,77.958) --
+(100.561,88.724) --
+(103.168,96.367) --
+(105.010,99.632) --
+(107.178,102.516) --
+(112.597,107.171) --
+(119.561,110.553) --
+(128.941,113.036) --
+(138.269,113.886) -- cycle;}
+\begin{document}
+% Nền bìa và đầu trang thuyết minh được trích từ trang 1 và 2 của hồ sơ S1.
+\AddToHookNext{shipout/background}{%
+  \put(0,-\paperheight){\includegraphics[page=1,width=\paperwidth,height=\paperheight]{s1-artwork.pdf}}}
+\begingroup
+\sffamily
+\setlength{\unitlength}{1mm}
+\begin{picture}(167,0)
+  \put(13,-19){\makebox(120,19){\shortstack{\truong}}}
+  \put(-9,-73){\makebox(184,32){\color{white}\bfseries
+    \shortstack{\fontsize{21}{25}\selectfont HỒ SƠ ĐĂNG KÝ\\[3mm]
+    \fontsize{19}{23}\selectfont IT HACKATHON 2026}}}
+  \put(16,-110){\parbox[t]{139mm}{\raggedright\bfseries
+    {\color[HTML]{4F6228}\fontsize{13}{16}\selectfont Tên đề tài:}\par
+    \fontsize{16}{21}\selectfont\tenViet}}
+  \put(38,-149.5){\small\textbf{Thành phần tham gia thực hiện}}
+  \put(38,-160){\small\makebox[50mm][l]{\truongNhom}Nhóm trưởng}
+  \put(38,-168){\small\makebox[50mm][l]{\thanhVienBao}Thành viên}
+  \put(38,-176){\small\makebox[50mm][l]{\thanhVienPhuc}Thành viên}
+\end{picture}\par
+\endgroup
+
+\newpage
+\begingroup
+\setlength{\parskip}{4pt}
+\AddToHookNext{shipout/background}{%
+  \put(0,-145bp){\includegraphics[page=2,width=\paperwidth,height=145bp]{s1-artwork.pdf}}}
+\vspace*{34mm}
+\muc{A.\quad THÔNG TIN CHUNG}
+\muc{A1. Tên Nhóm}
+\hspace*{22mm}\textbf{Resonance}\par
+\muc{A2. Tên đề tài}
+\begin{list}{-}{\setlength{\leftmargin}{22mm}\setlength{\labelsep}{10mm}\setlength{\topsep}{2pt}}
+  \item \textbf{Tên tiếng Việt:}\par \tenViet
+  \item \textit{Tên tiếng Anh:}\par \tenAnh
+\end{list}
+
+\muc{A3. Nhóm trưởng}
+\begingroup
+\renewcommand{\arraystretch}{1.33}
+\hspace*{8mm}\begin{tabular}{@{}l l@{\hspace{13mm}} l l@{}}
+Họ và tên: & \multicolumn{3}{l}{\textbf{\truongNhom}} \\
+Khoa: & \multicolumn{3}{l}{Công nghệ thông tin} \\
+Trường: & \multicolumn{3}{l}{Đại học Khoa học Tự nhiên} \\
+Mã số sinh viên: & 24120182 \\
+Ngày, tháng, năm sinh: & 31/08/2006 & Nam/ Nữ: & Nam \\
+Địa chỉ: & \multicolumn{3}{l}{772 Trần Hưng Đạo, An Đông, TP. Hồ Chí Minh} \\
+Điện thoại: & 0908391742 & Email: & plehuyhoang@gmail.com
+\end{tabular}\par
+\endgroup
+\muc{A5. Thành viên Nhóm}
+{\footnotesize\setlength{\tabcolsep}{2pt}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\begin{tabularx}{\linewidth}{|c|>{\centering\arraybackslash}X|C{16mm}|C{19mm}|C{25mm}|C{41mm}|C{20mm}|}
+\hline
+\textbf{TT} & \textbf{Họ và tên} & \textbf{Mã số\newline sinh viên} & \textbf{Khoa} & \textbf{Trường} & \textbf{Email} & \textbf{Số điện\newline thoại} \\ \hline
+\multicolumn{7}{|l|}{Thành viên} \\ \hline
+\hang{1} & \thanhVienBao & 24120166 & Công nghệ thông tin & Đại học Khoa học Tự nhiên & bao617955@gmail.com & 0944183782 \\ \hline
+\hang{2} & \thanhVienPhuc & 24120414 & Công nghệ thông tin & Đại học Khoa học Tự nhiên & phucvo370206@gmail.com & 0772644918 \\ \hline
+\hang{3} &&&&&& \\ \hline
+\hang{4} &&&&&& \\ \hline
+\end{tabularx}}
+\endgroup
+\newpage
+\begingroup\linespread{1.10}\selectfont
+\muc{B.\quad MÔ TẢ ĐỀ TÀI}
+\muc{B1. Tổng quan tình hình nghiên cứu trong, ngoài nước}
+Mỗi mảnh rập là một mẫu dùng để cắt một chi tiết của sản phẩm may. Việc sắp các mảnh rập trên vải trước khi cắt gọi là giác sơ đồ (\textit{marker making}). Tại Việt Nam, Ngô Quốc Vinh và cộng sự~\trich{1} đã tích hợp Deepnest vào máy cắt vải tự động. Deepnest dùng đa giác cấm đặt (\textit{no-fit polygon}) để xác định những vị trí khiến hai mảnh chồng lên nhau và dùng giải thuật di truyền để tìm cách xếp ít hao vải.
+
+Gardeyn và cộng sự~\trich{2} nghiên cứu cách xếp một tập mảnh cho trước lên dải vải có chiều rộng cố định. Thuật toán Sparrow của các tác giả thử rút ngắn dải vải rồi dịch chuyển các mảnh để chúng hết chồng lên nhau. Khi có nhiều mảnh giống nhau, một cách khác là tìm cách xếp một nhóm nhỏ rồi lặp lại cách xếp đó trên tấm vải~\trich{5}.
+
+Đề thi cố định cả chiều dài và chiều rộng tấm vải. Mỗi bộ rập phải có đủ số mảnh của từng loại. Khó khăn là các khoảng trống cộng lại có thể đủ diện tích cho cả bộ nhưng từng khoảng lại quá hẹp để đặt mảnh lớn nhất.
+
+\muc{B2. Ý tưởng khoa học, tính cấp thiết và tính mới}
+Gọi \(A_{\text{bộ}}\) là tổng diện tích các mảnh trong một bộ, có tính đến số lượng từng loại. Trên tấm vải dài \(L\), rộng \(W\), diện tích vải thừa khi xếp đủ \(n\) bộ là
+\[
+  \mathrm{WA}=LW-nA_{\text{bộ}}.
+\]
+Xếp thêm một bộ hoàn chỉnh thì diện tích vải thừa giảm đúng \(A_{\text{bộ}}\). Một bộ còn thiếu dù chỉ một mảnh cũng chưa được tính. Vì vậy, trong khi tìm chỗ cho bộ thứ \(n+1\), chương trình vẫn giữ sơ đồ đã xếp đủ \(n\) bộ.
+
+Chẳng hạn, trong tệp \texttt{set\_000000.json}, mỗi bộ cần bốn mảnh \texttt{piece4}. Muốn cắt 32 bộ, cần xếp đủ 128 mảnh loại này. Các mảnh thuộc những bộ khác nhau vẫn có thể nằm cùng hàng. Nhóm thử nhiều góc xoay và độ lệch giữa các hàng để phần hẹp của mảnh này nằm cạnh phần rộng của mảnh kia. Sau mỗi hàng, chương trình dựa vào mép ngoài của các mảnh đã xếp để đặt hàng tiếp theo. Những chỗ trống còn lại có thể vừa với các mảnh nhỏ hơn.
+
+\begin{center}
+\begin{tikzpicture}[x=1mm,y=1mm,font=\small]
+\foreach \a/\s/\name in {0/0/{(a) Cùng chiều},1/56/{(b) Xoay xen kẽ},2/112/{(c) Dịch lệch hàng}}{
+\begin{scope}[shift={(\s,0)}]
+\fill[paperblue,rounded corners=2pt] (0,0) rectangle (53,28);
+\begin{scope}[shift={(2,14)},x=0.089mm,y=0.089mm]
+\foreach \j in {0,1}{
+\foreach \k/\t in {0/0,1/104,2/230,3/334}{
+\pgfmathsetmacro{\dx}{(\a==0 ? 136*\k : \t)+(\a==2 ? 22*\j : 0)}
+\pgfmathsetmacro{\dy}{-(\a==2 ? 132 : 140)*\j}
+\begin{scope}[shift={(\dx,\dy)}]
+\ifnum\a=0 \mauRap{sea}\else
+\ifodd\k \begin{scope}[shift={(138.269,138.32)},rotate=180]\mauRap{sun}\end{scope}
+\else\mauRap{sea}\fi\fi
+\end{scope}}}
+\end{scope}
+\node at (26.5,-4) {\name};
+\end{scope}}
+\end{tikzpicture}
+\end{center}
+{\small\itshape Hình 1. Ba cách xếp tám bản sao của mảnh \texttt{piece13} trong mẫu 000472, vẽ cùng tỷ lệ. Các mảnh màu cam đã xoay \(180^\circ\) so với mảnh màu xanh.\par}
+
+Để chừa khe cắt 1~mm giữa hai mảnh, chương trình tạm thêm một lớp đệm quanh đường biên đã đơn giản hóa của mỗi mảnh. Khi hai lớp đệm chồng lên nhau, hai mép rập thật vẫn có thể cách nhau đủ 1~mm. Nhóm tận dụng phần vải này bằng cách dịch hoặc xoay nhẹ các mảnh ở chỗ vướng rồi đo lại khoảng cách trên đường biên gốc. Chỉ cần đủ chỗ cho mảnh cuối cùng, cơ sở may có thể cắt thêm cả một bộ trên cùng tấm vải.
+\endgroup
+\newpage
+\begingroup\linespread{1.03}\selectfont
+\setlength{\parskip}{4pt}
+\muc{\MakeLinkTarget*{muc-b3}B3. Kết quả nghiên cứu sơ khởi}
+Nhóm chạy hai lượt trên 1.000 tệp huấn luyện của Ban Tổ chức. Mỗi tệp mô tả một tấm vải \mbox{\(6\,000\times1\,500\)~mm} và một bộ gồm 9 đến 40 mảnh thuộc 6 đến 16 loại. Nhóm dùng hai luồng cho mỗi tệp, giới hạn tìm kiếm ở 110 giây và đặt giá trị khởi tạo cho bộ sinh số ngẫu nhiên là 223.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Lượt chạy & Tệp hợp lệ & Tổng số bộ & Tổng WA (m²) & Tỷ lệ sử dụng vải \\
+\midrule
+Lần 1 & 1.000/1.000 & 19.785 & 1.323,181 & 85,298\% \\
+Lần 2 & 1.000/1.000 & 19.777 & 1.326,534 & 85,261\% \\
+\bottomrule
+\end{tabular*}\par}
+Tỷ lệ sử dụng vải bằng tổng diện tích các bộ hoàn chỉnh chia cho tổng diện tích vải (9.000~m² mỗi lượt). Trung bình hai lượt, tỷ lệ này đạt \textbf{85,279\%}. Khi xét riêng từng mẫu, 941 trong số 1.000 mẫu có tỷ lệ trung bình từ 80\% đến dưới 90\%.
+
+\definecolor{lam}{HTML}{4C72B0}
+\definecolor{cam}{HTML}{DD8452}
+\definecolor{luc}{HTML}{55A868}
+% 20261216-194145 và 20261216-195428, ghép theo tên tệp, chia khoảng theo 100 - (WA1 + WA2)/180000.
+{\centering
+\begin{tikzpicture}[x=6.9mm,y=.15mm,font=\footnotesize]
+\draw[black!60,thin] (0,0) node[left,text=black]{0} -- (22,0);
+\foreach \n in {50,100,150}{
+  \draw[black!15] (0,\n) node[left,text=black]{\n} -- (22,\n);
+}
+\node[anchor=west,inner sep=0] at (0,213) {Số mẫu};
+\foreach \n [count=\i from 0] in {0,1,0,0,0,5,5,11,11,17,26,45,60,84,113,168,164,149,100,32,9}{
+  \ifnum\n>0
+    \fill[\ifnum\i<20 lam\else luc\fi] (\i+.025,0) rectangle (\i+.975,\n);
+    \node[above,font=\scriptsize,inner sep=1.6pt] at (\i+.5,\n) {\n};
+  \fi
+}
+\foreach \i in {0,2,...,22}{
+  \draw[black!60] (\i,0) -- ++(0,-7) node[below,text=black,inner sep=1pt]{\the\numexpr70+\i\relax};
+}
+\node at (11,-51) {Tỷ lệ sử dụng vải (\%)};
+\draw[cam,very thick,dashed,preaction={draw=white,line width=2pt}] (15.279,0) -- (15.279,168) (15.279,193) -- (15.279,213)
+  node[left,text=black]{Trung bình 85,279\%};
+\draw[luc!75!black,thick] (20,0) -- (20,213) node[left,text=black]{Mục tiêu 90\%};
+\end{tikzpicture}\par}
+{\small\itshape Hình 2. Tỷ lệ sử dụng vải của 1.000 mẫu, tính trung bình hai lượt. Mỗi cột rộng 1 điểm phần trăm.\par}
+
+Có 966 tệp cho cùng số bộ ở cả hai lượt. Nhóm dùng một chương trình Python riêng để kiểm tra số lượng, hình dạng và vị trí các mảnh trên cả 2.000 sơ đồ. Tất cả đều hợp lệ. Thời gian xử lý lâu nhất cho một tệp là 108,787 giây ở lượt đầu và 108,736 giây ở lượt sau.
+
+Mẫu 000000 đạt 24 bộ khi xếp lần lượt, 29 bộ khi xếp theo hàng và 32 bộ sau khi nén và hiệu chỉnh.
+
+{\small\setlength{\tabcolsep}{2pt}
+\newcommand{\thanhBo}[2]{\textcolor{#1}{\rule[-.4pt]{\dimexpr1.65mm*#2\relax}{7pt}}\enspace#2}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llr@{}}
+\toprule
+Cách xếp trên mẫu 000000 & Số bộ & Tỷ lệ sử dụng vải \\
+\midrule
+Đặt lần lượt từng bộ từ góc dưới bên trái & \thanhBo{lam}{24} & 66,91\% \\
+Xếp lại theo hàng & \thanhBo{cam}{29} & 80,85\% \\
+Thêm bộ, nén và hiệu chỉnh vị trí & \thanhBo{luc}{32} & 89,22\% \\
+\bottomrule
+\end{tabular*}\par}
+\vspace{3mm}
+\includegraphics[width=\linewidth]{fabric-layout.pdf}\par
+{\small\itshape Hình 3. Sơ đồ cắt 32 bộ trên mẫu 000000 ở lượt đầu. Màu cam đánh dấu 12 mảnh của một bộ trong tổng số 384 mảnh. Phần trắng là diện tích vải thừa.\par}
+
+Hiệu chỉnh theo đường biên gốc giúp xếp thêm một bộ trên 59 tệp mỗi lượt. Có 39 tệp đạt kết quả này ở cả hai lượt, tức 118 lần xếp thêm một bộ trên 79 tệp khác nhau. Với mẫu 000027 ở lượt đầu, số bộ tăng từ 13 lên 14 và hai mảnh gần nhất vẫn cách nhau 1,0036~mm.
+
+Chương trình đã lưu cả 118 sơ đồ mới. Thời gian từ khi xác nhận sơ đồ hợp lệ đến khi ghi xong tệp dài nhất là 0,08 giây. Cụ thể, ở lượt thứ hai với mẫu 000926, chương trình xác nhận xếp đủ 35 bộ sau 45,65 giây và ghi xong tệp sau 45,73 giây.
+\endgroup
+\newpage
+
+\begingroup\linespread{1.09}\selectfont
+\muc{B4. Tài liệu tham khảo}
+{\small
+\nguon{1}{Ngô Quốc Vinh, Phạm Thành Tâm, Phạm Phương Tùng và Nguyễn Quốc Chí (2023). \href{https://doi.org/10.22144/ctujos.2023.159}{\textit{Thiết kế và phát triển máy cắt vải tự động}}. Tạp chí Khoa học Đại học Cần Thơ, tập 59, số 4, trang 50 đến 56.}
+\nguon{2}{Gardeyn, J., Vanden Berghe, G. và Wauters, T. (2025). \href{https://arxiv.org/abs/2509.13329}{\textit{An open-source heuristic to reboot 2D nesting research}}. arXiv:2509.13329.}
+\nguon{3}{Li, Z. và Milenkovic, V. (1995). \href{https://doi.org/10.1016/0377-2217(95)00021-H}{\textit{Compaction and separation algorithms for non-convex polygons and their applications}}. European Journal of Operational Research, 84(3), 539–561.}
+\nguon{4}{Milenkovic, V. J. (1998). \href{https://doi.org/10.1016/S0925-7721(98)00012-1}{\textit{Rotational polygon overlap minimization and compaction}}. Computational Geometry, 10(4), 305–318.}
+\nguon{5}{Costa, M. T., Gomes, A. M. và Oliveira, J. F. (2009). \href{https://doi.org/10.1016/j.ejor.2007.09.012}{\textit{Heuristic approaches to large-scale periodic packing of irregular shapes on a rectangular sheet}}. European Journal of Operational Research, 192(1), 29–40.}
+\nguon{6}{Umetani, S. và Murakami, S. (2022). \href{https://doi.org/10.1016/j.ejor.2022.03.034}{\textit{Coordinate descent heuristics for the irregular strip packing problem of rasterized shapes}}. European Journal of Operational Research, 303(3), 1009–1026.}
+\nguon{7}{Gardeyn, J., Vanden Berghe, G. và Wauters, T. (2025). \href{https://arxiv.org/abs/2508.08341}{\textit{Decoupling Geometry from Optimization in 2D Irregular Cutting and Packing Problems: an Open-Source Collision Detection Engine}}. arXiv:2508.08341.}
+\nguon{8}{Du, Z., Zhang, H., Yang, L., Xu, S. và Zhang, B. (2026). \href{https://arxiv.org/abs/2609.38863}{\textit{GeoNest: Learning to Select Failure-Aware Neighborhoods for the Irregular Knapsack Problem in a Circular Container}}. arXiv:2609.38863.}
+}
+
+\muc{B5. Kế hoạch và phương pháp nghiên cứu}
+\muc{B5.1 Mục tiêu}
+Trên 1.000 tệp huấn luyện, nhóm đặt mục tiêu dùng ít nhất 90\% diện tích vải, tức thừa tối đa 900~m². Mỗi tệp phải có kết quả hợp lệ trong 120 giây, kể cả thời gian đọc và ghi tệp.
+
+\muc{B5.2 Nội dung}
+\textbf{Nội dung 1. Tính cận trên và phân tích khoảng trống}
+
+\textbf{Mục tiêu.} Ước tính giới hạn số bộ theo diện tích và tìm nguyên nhân gây thừa vải.
+
+\textbf{Phương pháp.} Nhóm tính diện tích từng mảnh từ tọa độ đỉnh hoặc bán kính, rồi cộng theo số lượng từng loại. Chia diện tích vải cho diện tích một bộ và lấy phần nguyên, ta được cận trên \(\lfloor LW/A_{\text{bộ}}\rfloor\). Cận này chưa tính khe cắt và khoảng trống giữa các mảnh. Với sơ đồ còn thừa nhiều vải, nhóm sẽ xem cần dịch vài mảnh hay xếp lại cả vùng để tạo đủ chỗ.
+
+\textbf{Nội dung 2. Xếp thêm bộ và hiệu chỉnh theo đường biên}
+
+\textbf{Mục tiêu.} Tìm chỗ cho bộ tiếp theo và giữ lại sơ đồ tốt nhất đã có.
+
+\textbf{Phương pháp.} Chương trình ưu tiên đặt mảnh lớn ở góc dưới bên trái. Nếu thiếu chỗ, chương trình gỡ bộ dở dang và thử xếp lại các mảnh của nhiều bộ theo hàng~\trich{5}.
+
+Nhóm chia mặt vải thành các ô vuông~\trich{6} cạnh 3~mm, dùng bit 1 cho ô đã có mảnh và bit 0 cho ô trống. Ví dụ, khi dịch mảnh sang phải từng ô, một điểm trên mảnh lần lượt đi qua bốn ô \texttt{0101}. Điểm này vướng mảnh khác ở vị trí thứ hai và thứ tư nên chỉ cần xét tiếp vị trí thứ nhất và thứ ba. Chương trình theo dõi tối đa 64 vị trí ngang bằng một dãy bit riêng, ban đầu toàn số 1. Mỗi điểm bị vướng làm bit tương ứng đổi thành 0. Chương trình chỉ kiểm tra toàn bộ mảnh ở những vị trí vẫn mang giá trị 1. Với khe hẹp, chương trình tạm bỏ qua vài ô ở mép mảnh rồi kiểm tra lại trên đường biên gốc.
+
+\endgroup
+\newpage
+\begingroup\linespread{1.09}\selectfont\setlength{\parskip}{5pt}
+Khi chưa xếp vừa \(n+1\) bộ, chương trình tạm kéo dài tấm vải trong mô phỏng rồi thu ngắn dần. Ở mỗi bước, thư viện jagua-rs~\trich{7} phát hiện các mảnh chồng lên nhau. Thuật toán tìm kiếm cục bộ của Sparrow~\trich{2} sẽ thử dịch chuyển các mảnh đó. Nếu đã hết chồng lấn mà sơ đồ vẫn quá dài, chương trình có thể giải liên tiếp các bài toán quy hoạch tuyến tính~\trich{3} để dịch nhiều mảnh cùng lúc.
+
+Khi chỉ còn vài chỗ vướng, nhóm tham khảo cách chọn vùng của GeoNest~\trich{8} để thu hẹp phạm vi tìm kiếm. Nhóm chọn các mảnh gần nhau dựa vào hình dạng và vị trí, thử dịch hoặc xoay nhẹ~\trich{4} rồi đo lại khe cắt trên đường biên gốc.
+\begin{center}
+\begin{tikzpicture}[x=1mm,y=1mm,font=\small]
+\foreach \i/\lab in {0/{(a) Biên có đệm},1/{(b) Hiệu chỉnh},2/{(c) Kiểm tra khe}}{
+\begin{scope}[shift={({56*\i},0)}]
+\fill[paperblue,rounded corners=2pt] (0,0) rectangle (53,24);
+\path[fill=sea,draw=ink] (2,2)--(21,2)--(25,12)--(21,22)--(2,22)--cycle;
+\ifnum\i=0
+\path[fill=sun,draw=ink] (51,2)--(25,2)--(29,12)--(25,22)--(51,22)--cycle;
+\draw[red!70!black,dashed,thick] (24,2)--(28,12)--(24,22);
+\draw[red!70!black,dashed,thick] (22,2)--(26,12)--(22,22);
+\fill[red!55,opacity=.45] (22,2)--(26,12)--(22,22)--(24,22)--(28,12)--(24,2)--cycle;
+\else
+\begin{scope}
+\clip (2,2) rectangle (51,22);
+\path[fill=sun,draw=ink,shift={(33,12)},rotate=6] (25,-14)--(-5.6,-14)--(0,0)--(-5.6,14)--(25,14)--cycle;
+\end{scope}
+\ifnum\i=1
+\draw[ink,dashed] (25,2)--(29,12)--(25,22);
+\draw[ink,->,very thick] (28,8)--(38,8);
+\draw[ink,->,thick] (43,14) arc (0:80:5);
+\else
+\draw[ink,<->,thick] (25,12)--(31.27,8.70);
+\node[fill=white,inner sep=1.2pt] at (28,18) {\(\geq 1\) mm};
+\fi\fi
+\node at (26.5,-4) {\lab};
+\end{scope}}
+\end{tikzpicture}\par
+{\small\itshape Hình 4. Cách điều chỉnh hai mảnh ở gần nhau (hình phóng đại, không theo tỷ lệ). Nét đứt ở (a) biểu diễn mép lớp đệm, còn nét đứt ở (b) đánh dấu vị trí của mép mảnh màu cam trước khi dịch và xoay.\par}
+\end{center}
+\textbf{Nội dung 3. Kiểm tra và đánh giá kết quả}
+
+\textbf{Mục tiêu.} Kiểm tra tính hợp lệ của sơ đồ và đo ảnh hưởng của từng kỹ thuật đến lượng vải thừa.
+
+\textbf{Phương pháp.} Nhóm dùng một chương trình Python độc lập để đối chiếu từng sơ đồ với mẫu rập gốc. Mỗi bộ phải có đúng số mảnh từng loại. Các mảnh được chạm mép vải nhưng phải nằm trọn trên vải và cách nhau ít nhất 1~mm. Với đa giác, nhóm kiểm tra thứ tự các đỉnh và xác nhận mảnh chỉ được dịch chuyển hoặc xoay. Với hình tròn, nhóm dùng tọa độ tâm và bán kính gốc để xác định đường biên. Dung sai khi kiểm tra tọa độ, mép vải và khe cắt là \(10^{-6}\)~mm.
+
+Nhóm sẽ lần lượt tắt từng kỹ thuật và so sánh với phiên bản đầy đủ trên cùng 1.000 tệp, giữ nguyên các thông số ở \hyperlink{muc-b3}{mục B3}. Ví dụ, nhóm sẽ so sánh số bộ hoàn chỉnh trên từng tấm vải khi có và khi không có bước xếp theo hàng. Từ đó, nhóm sẽ đếm số tệp mà bước này giúp xếp thêm bộ, làm giảm số bộ hoặc không làm thay đổi kết quả.
+
+Diện tích một bộ rập thay đổi theo mẫu nên số bộ tăng thêm chưa cho biết lượng vải tiết kiệm được. Khi đánh giá nội bộ, nhóm ưu tiên phiên bản có tổng diện tích vải thừa nhỏ hơn trên 1.000 tấm. Nếu chênh lệch dưới \(0{,}01\)~mm², nhóm chọn phiên bản có tổng thời gian chạy ngắn hơn.
+\muc{B6. Sản phẩm của đề tài}
+Chương trình giác sơ đồ viết bằng Rust, chạy ngoại tuyến. Đầu vào là tệp JSON mô tả tấm vải và bộ rập. Tệp JSON đầu ra ghi mã bộ, mã mảnh và tọa độ các đỉnh của đa giác hoặc tâm của hình tròn.\par
+\endgroup
+\vspace{6mm}\par
+\hfill\begin{minipage}{0.52\linewidth}
+  \centering
+  \textit{Ngày 19 tháng 12 năm 2026}\\
+  \textbf{Nhóm trưởng}\\
+  \textit{(Họ tên, chữ ký)}\par
+  \includegraphics[height=23mm]{chu-ky-hoang.png}\par
+  \textbf{\truongNhom}
+\end{minipage}
+\end{document}
