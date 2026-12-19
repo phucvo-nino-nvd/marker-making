@@ -39,13 +39,10 @@ def rescore(j):
 
 
 def launch(j):
-    live = j["dir"] / "live.svg"
     output(j).unlink(missing_ok=True)
-    live.unlink(missing_ok=True)
     (j["dir"] / "input.json").write_text(json.dumps(j["inp"]))
-    env = {**os.environ, "NEST_LIVE_SVG": str(live)} if j["live"] else dict(os.environ)
     cmd = [NEST, j["dir"] / "input.json", output(j), "--time-limit", str(j["time"]), "--threads", str(j["threads"])]
-    j["proc"] = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    j["proc"] = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     j.update(state="running", start=time.monotonic(), end=None, score={}, mtime=None)
 
 
@@ -75,7 +72,7 @@ def schedule():
         time.sleep(TICK)
 
 
-def enqueue(files, seconds, threads, live):
+def enqueue(files, seconds, threads):
     for name, inp in files.items():
         assert isinstance(inp, dict) and inp["L"] > 0 and inp["W"] > 0 and inp["pieces"], f"{name}: not an instance"
     for name, inp in files.items():
@@ -84,7 +81,7 @@ def enqueue(files, seconds, threads, live):
         d = WORK / hashlib.sha1(name.encode()).hexdigest()[:16]
         d.mkdir(exist_ok=True)
         upper = int(inp["L"] * inp["W"] // set_area(inp))
-        jobs[name] = dict(inp=inp, dir=d, time=seconds, threads=threads, live=live, upper=upper, state="queued", start=None, end=None, score={}, mtime=None)
+        jobs[name] = dict(inp=inp, dir=d, time=seconds, threads=threads, upper=upper, state="queued", start=None, end=None, score={}, mtime=None)
 
 
 def summary(j):
@@ -92,7 +89,7 @@ def summary(j):
         rescore(j)
     elapsed = None if j["start"] is None else (j["end"] or time.monotonic()) - j["start"]
     s = j["score"]
-    return {"state": j["state"], "elapsed": elapsed, "time": j["time"], "live": j["live"], "upper": j["upper"],
+    return {"state": j["state"], "elapsed": elapsed, "time": j["time"], "upper": j["upper"],
             "n": s.get("n"), "valid": s.get("valid"), "utilization": s.get("utilization"), "WA": s.get("WA")}
 
 
@@ -135,8 +132,6 @@ class Handler(BaseHTTPRequestHandler):
         q = parse_qs(url.query)
         if url.path == "/":
             self.file(HERE / "index.html", "text/html; charset=utf-8")
-        elif url.path == "/live.svg":
-            self.job_file(q, "live.svg", "image/svg+xml")
         elif url.path == "/output.json":
             self.job_file(q, "output.json", "application/json")
         elif url.path == "/status":
@@ -167,7 +162,7 @@ class Handler(BaseHTTPRequestHandler):
             files = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             with lock:
                 settings["parallel"] = max(1, int(q["parallel"][0]))
-                enqueue(files, float(q["time"][0]), int(q["threads"][0]), q["live"][0] == "1")
+                enqueue(files, float(q["time"][0]), int(q["threads"][0]))
         except Exception as exc:
             return self.reply(400, json.dumps({"error": f"{type(exc).__name__}: {exc}"}).encode())
         self.reply(200)
