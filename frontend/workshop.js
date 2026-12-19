@@ -83,8 +83,8 @@ function troupe(container){
  })
 }
 const elves=troupe($('crew'))
-troupe($('liveCrew'))
-let deliveryFrame=0,liveFrame=0
+
+let deliveryFrame=0
 function stopDelivery(){
  cancelAnimationFrame(deliveryFrame)
  $('delivery').hidden=true
@@ -113,7 +113,7 @@ function lift(v,at){
    a.clearRect(0,0,layer.width,layer.height)
    let finished=true
    for(const p of flights){
-     const elapsed=now-start
+     const elapsed=(now-start)*(at>15?2:1)
      let f=Math.min(1,(elapsed-p.delay-160)/535)
      const lane=Math.floor(p.origin*6/layer.width)
      const target=Math.min(94,Math.max(6,p.tx*k/layer.width*100))
@@ -232,7 +232,7 @@ $('palette').innerHTML=colors.map((c,n)=>'<i style="background:'+c+'" title="pie
 
 function mainButton(){
  const last=+$('slider').value===list().length-1
- $('play').innerHTML=icon(timer?'stop':last?'replay':'play')+(timer?'Pause':last?'Replay':'Auto-play')
+ $('play').innerHTML=icon(timer?'stop':last?'replay':'play')+(timer?(+$('slider').value>=15?'Pause · 2×':'Pause'):last?'Replay':+$('slider').value>=15?'Play · 2×':'Auto-play')
 }
 function pause(){clearTimeout(timer);timer=null;mainButton()}
 function frame(at,animate=false){
@@ -291,7 +291,8 @@ $('next').onclick=()=>{
 }
 function autoStep(){
  const at=+$('slider').value
- const delay=[1,15,16,38,39,40,44,45].includes(at)?3200:at<=15?1200:1100
+ const baseDelay=[1,15,16,38,39,40,44,45].includes(at)?3200:at<=15?1200:1100
+ const delay=at>=15?baseDelay/2:baseDelay
  timer=setTimeout(()=>{
    frame(at+1,true)
    if(timer)autoStep()
@@ -417,6 +418,7 @@ function restoreRoute(){
 function visit(where,step=0,restore=false){
  if(!restore&&!$('village').hidden&&where!=='home')sound('walk')
  if(where==='live'&&local){location.assign('/solve');return}
+ if(where==='live')loadLimits()
  changingPage=true
  pause();stopDelivery()
  $('gain').hidden=true
@@ -563,41 +565,6 @@ $('rotate').onclick=()=>{sound('turn');angle=(angle+1)%4;renderGame()}
 $('undo').onclick=()=>{sound('pick');const p=placed.pop();picked=p.i;angle=p.angle;hover=-1;renderGame()}
 function resetGame(){placed=[];picked=0;angle=0;hover=-1;renderGame()}
 $('clear').onclick=resetGame
-function liveDelivery(input,result){
- const canvas=$('fresh')
- cancelAnimationFrame(liveFrame)
- if(reduced.matches||view!=='live'){renderResult(canvas,input,result);$('liveCrew').hidden=true;return}
- const start=performance.now()
- const items=result.placements.map((p,index)=>{
-   const idx=input.pieces.findIndex(q=>q.id===p.piece_id)
-   let x=0,y=0
-   for(const point of p.vertices){x+=point[0];y+=point[1]}
-   return {p,idx,x:x/p.vertices.length,y:y/p.vertices.length,lane:index%6}
- }).sort((p,q)=>p.x-q.x)
- canvas.hidden=false;canvas.width=1680;canvas.height=420
- const a=canvas.getContext('2d')
- function roll(t){
-   const elapsed=t-start
-   if(elapsed>=2400||view!=='live'){
-     renderResult(canvas,input,result);$('liveCrew').hidden=true;sound('put')
-     return
-   }
-   a.setTransform(.28,0,0,-.28,0,420)
-   a.fillStyle=bg;a.fillRect(0,0,6000,1500)
-   for(let i=0;i<items.length;i++){
-     const f=Math.min(1,(elapsed-1900*i/items.length)/480)
-     if(f<=0)break
-     const {p,idx,x,y,lane}=items[i]
-     const dx=((lane+.5)*1000-x)*(1-f)**3,dy=(1500-y)*(1-f)**2
-     a.beginPath()
-     for(const [px,py] of p.vertices)a.lineTo(px+dx,py+dy)
-     a.closePath();a.fillStyle=colors[idx%colors.length];a.fill()
-     a.strokeStyle=bg;a.lineWidth=6000/1100;a.stroke()
-   }
-   liveFrame=requestAnimationFrame(roll)
- }
- liveFrame=requestAnimationFrame(roll)
-}
 function renderResult(canvas,input,result,palette){
  canvas.hidden=false;canvas.width=1680;canvas.height=Math.round(canvas.width*input.W/input.L)
  const a=canvas.getContext('2d'),k=canvas.width/input.L
@@ -652,57 +619,217 @@ $('unwrap').onclick=()=>{
 }
 $('return').onclick=()=>{resetGame();highlight(0);visit('home')}
 $('again').onclick=()=>{resetGame();visit('game')}
-let downloadURL
-$('source').onchange=()=>{
- const custom=$('source').value==='custom'
- $('fileBox').hidden=!custom
- $('upload').required=custom
- $('privacy').textContent=custom?'Use a public 6000 × 1500 mm pattern with up to 40 polygon pieces, under 64 KB. Run solver sends it to Vercel for this search. Avoid confidential files.':'Change the seed to try a different starting layout.'
+// Only completed layouts travel back from the solver. The queue lives in this tab.
+const outfitCount=n=>n+(n===1?' outfit':' outfits')
+let cases=[],downloadURL,busy=false,stopping=false,limitsRead=false
+const sampleCase={name:'set_000531.json',sample:true}
+function clearResults(){
+ $('download').hidden=$('fresh').hidden=$('batch').hidden=$('liveEnd').hidden=true
+ if(downloadURL)URL.revokeObjectURL(downloadURL)
+ downloadURL=null
+ for(const c of cases)c.state.textContent=c.box.checked?'Ready':'Skipped'
+ $('result').replaceChildren()
+ delete $('result').dataset.summary
+}
+function updateSelection(){
+ const sample=$('sample').getAttribute('aria-pressed')==='true'
+ const total=sample?1:cases.filter(c=>c.box.checked).length
+ $('selection').hidden=sample
+ $('chosen').textContent=total+' of '+cases.length+' selected'
+ $('allFiles').checked=total===cases.length&&total>0
+ $('allFiles').indeterminate=total>0&&total<cases.length
+ $('workers').disabled=busy||total<2
+ if(total<2)$('workers').value='1'
+ $('run').disabled=busy||!total
+ $('run').textContent=busy?'Running…':total>1?'Run '+total+' files':'Run solver'
+ $('capacity').textContent=total>1?
+  'Each worker solves one file at a time. Keep this tab open until the batch finishes.':
+  'One file uses one worker. Choose a different seed to try another layout.'
+}
+async function loadLimits(){
+ if(limitsRead||local||location.protocol==='file:')return
+ limitsRead=true
+ try{
+   const response=await fetch('/api/solve')
+   if(!response.ok)return
+   const settings=await response.json()
+   for(const [id,limit] of [['threads',settings.threadLimit],['workers',settings.workerLimit]]){
+     if(!Number.isInteger(limit)||limit<1)continue
+     for(const opt of [...$(id).options])if(+opt.value>limit)opt.remove()
+   }
+   $('seconds').max=settings.secondsLimit
+ }catch{/* Safe defaults are also enforced in the server function. */}
+}
+function chooseFiles(list){
+ if(busy||!list.length)return
+ clearResults()
+ const picked=Array.from(list).filter(file=>/\.json$/i.test(file.name))
+ const names=new Set()
+ const items=document.createDocumentFragment()
+ cases=picked.map(file=>{
+   const row=document.createElement('label'),box=document.createElement('input')
+   const label=document.createElement('span'),state=document.createElement('span')
+   const path=file.webkitRelativePath||file.name
+   const base=file.name.slice(0,-5).replace(/[^-a-z0-9_. ]/gi,'_').slice(0,160)||'case'
+   let name=base
+   for(let i=2;names.has(name.toLowerCase());i++)name=base+'_'+i
+   names.add(name.toLowerCase())
+   box.type='checkbox';box.checked=true
+   box.onchange=()=>{clearResults();updateSelection()}
+   label.textContent=label.title=path
+   state.className='jobState';state.textContent='Ready'
+   row.append(box,label,state);items.append(row)
+   return {file,name:name+'.json',box,state}
+ })
+ $('sample').setAttribute('aria-pressed','false')
+ $('caseList').replaceChildren(items)
+ updateSelection()
+ if(!picked.length)$('result').textContent='No JSON files found. Choose a folder with pattern files or try case 531.'
+}
+$('filesBtn').onclick=()=>$('upload').click()
+$('folderBtn').onclick=()=>$('folder').click()
+for(const id of ['upload','folder'])$(id).onchange=e=>{chooseFiles(e.target.files);e.target.value=''}
+if(!('webkitdirectory' in $('folder')))$('folderBtn').hidden=true
+$('sample').onclick=()=>{
+ clearResults();cases=[];$('caseList').replaceChildren()
+ $('sample').setAttribute('aria-pressed','true');updateSelection()
+}
+$('allFiles').onchange=()=>{
+ for(const c of cases)c.box.checked=$('allFiles').checked
+ clearResults();updateSelection()
+}
+$('stop').onclick=()=>{
+ stopping=true;$('stop').disabled=true
+ $('result').textContent='Finishing active files. No more files will start.'
+}
+function lockQueue(value){
+ busy=value
+ for(const el of $('search').elements)el.disabled=value
+ $('stop').disabled=false
+ updateSelection()
+}
+// Uncompressed ZIP32. The browser writes each JSON once and keeps duplicate names distinct.
+function makeZip(entries){
+ const encoder=new TextEncoder(),parts=[],directory=[]
+ let offset=0,size=0
+ const table=Uint32Array.from({length:256},(_,n)=>{
+   for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0)
+   return n
+ })
+ const put=(buf,at,n)=>buf.setUint32(at,n,true)
+ const short=(buf,at,n)=>buf.setUint16(at,n,true)
+ for(const entry of entries){
+   const name=encoder.encode(entry.outputName),bytes=entry.bytes
+   let crc=-1
+   for(const b of bytes)crc=(crc>>>8)^table[(crc^b)&255]
+   const head=new DataView(new ArrayBuffer(30)),ref=new DataView(new ArrayBuffer(46))
+   put(head,0,0x04034b50);short(head,4,20);short(head,6,2048);short(head,12,33)
+   put(head,14,~crc);put(head,18,bytes.length);put(head,22,bytes.length);short(head,26,name.length)
+   put(ref,0,0x02014b50);short(ref,4,20)
+   new Uint8Array(ref.buffer,6,26).set(new Uint8Array(head.buffer,4))
+   put(ref,42,offset)
+   parts.push(head,name,bytes);directory.push(ref,name)
+   offset+=30+name.length+bytes.length;size+=46+name.length
+ }
+ const end=new DataView(new ArrayBuffer(22))
+ put(end,0,0x06054b50);short(end,8,entries.length);short(end,10,entries.length)
+ put(end,12,size);put(end,16,offset)
+ return new Blob([...parts,...directory,end],{type:'application/zip'})
+}
+async function solveOne(job,settings){
+ let input
+ if(!job.sample){
+   if(job.file.size>64000)throw Error('File exceeds 64 KB')
+   try{input=JSON.parse(await job.file.text())}catch{throw Error('Invalid JSON')}
+   if(!Array.isArray(input?.pieces))throw Error('Missing pattern pieces')
+ }
+ const request={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...settings,sample:!!job.sample,input})}
+ let response
+ for(let attempt=0;attempt<3;attempt++){
+   response=await fetch('/api/solve',{...request,signal:AbortSignal.timeout(25000)})
+   if(response.status!==429||stopping||attempt===2)break
+   await new Promise(done=>setTimeout(done,900*(attempt+1)))
+ }
+ if(!response.ok){
+   const err=await response.json().catch(()=>({}))
+   throw Error(err.error||'Server busy. Retry this file.')
+ }
+ const data=await response.json()
+ const placements=data.result.placements
+ if(!placements.length)throw Error('No complete outfit found')
+ const count=new Set(placements.map(p=>p.set_id)).size
+ return {...data,count,input:input||{L:6000,W:1500,pieces:shapes.map((_,i)=>({id:'piece'+i}))}}
 }
 $('search').onsubmit=async e=>{
  e.preventDefault()
- if($('run').disabled)return
- cancelAnimationFrame(liveFrame)
- $('liveCrew').hidden=true
- const seed=Number($('seed').value), sample=$('source').value==='sample'
+ if(busy)return
+ const sample=$('sample').getAttribute('aria-pressed')==='true'
+ const jobs=sample?[sampleCase]:cases.filter(c=>c.box.checked)
+ if(!jobs.length)return
+ clearResults()
  const msg=$('result')
- $('liveEnd').hidden=$('download').hidden=$('fresh').hidden=true
- delete msg.dataset.summary
- if(downloadURL)URL.revokeObjectURL(downloadURL)
  if(location.protocol==='file:'){msg.textContent='Open the hosted website or start the local server to run a search.';return}
- let input
- function lockForm(disabled){
-   for(const el of $('search').elements)el.disabled=disabled
-   $('run').textContent=disabled?'Searching…':'Run solver'
+ if(jobs.length>1000){msg.textContent='Choose at most 1,000 patterns per batch.';return}
+ const batch=jobs.length>1,parallel=Math.min(jobs.length,+$('workers').value)
+ const settings={seed:+$('seed').value,threads:+$('threads').value,seconds:+$('seconds').value}
+ stopping=false
+ lockQueue(true)
+ $('stop').hidden=$('batch').hidden=!batch
+ $('batchBar').max=jobs.length;$('batchBar').value=0
+ for(const c of cases)c.state.textContent=c.box.checked?'Queued':'Skipped'
+ const outputs=[]
+ let index=0,done=0,failed=0,total=0,running=0
+ function progress(){
+   $('batchBar').value=done
+   $('batchSummary').textContent=done+' / '+jobs.length+' processed · '+running+' running · '+failed+' failed'
  }
- lockForm(true)
- if(!sample){
-   const f=$('upload').files[0]
-   if(!f||f.size>64000){lockForm(false);msg.textContent='Choose a JSON file under 64 KB.';return}
-   try{input=JSON.parse(await f.text())}catch{lockForm(false);msg.textContent='That file could not be read as JSON. Choose a valid pattern.';return}
+ async function worker(){
+   while(!stopping&&index<jobs.length){
+     const i=index++,job=jobs[i]
+     running++;progress()
+     if(job.state)job.state.textContent='Running…'
+     try{
+       const {result,input,count,ms}=await solveOne(job,settings)
+       if(!batch){
+         renderResult($('fresh'),input,result)
+         msg.dataset.summary='Your search found '+count+' complete '+(count===1?'outfit':'outfits')+' in '+fmt(ms/1000)+' s.'
+         const tally=document.createElement('strong'),details=document.createElement('span')
+         tally.textContent=outfitCount(count)+' · '+result.placements.length+(result.placements.length===1?' piece':' pieces')
+         details.textContent='Seed '+settings.seed+' · '+fmt(ms/1000)+' s · Not independently checked'
+         msg.replaceChildren(tally,details)
+       }
+       total+=count
+       outputs.push({i,outputName:job.name.slice(0,-5)+'_output.json',bytes:new TextEncoder().encode(JSON.stringify(result))})
+       if(job.state)job.state.textContent=outfitCount(count)+' · '+fmt(ms/1000)+' s'
+     }catch(err){
+       failed++
+       const why=err.name==='TimeoutError'?'Request timed out. Retry this file.':err.message
+       if(job.state)job.state.textContent=why
+       if(!batch)msg.textContent=why
+     }finally{running--;done++;progress()}
+   }
  }
- const start=performance.now()
- $('liveCrew').hidden=false
- msg.textContent='Starting a new search…'
- const tick=setInterval(()=>{msg.textContent='Finding room for complete outfits… '+Math.floor((performance.now()-start)/1000)+' s'},1000)
  try{
-   const response=await fetch('/api/solve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sample,seed,input}),signal:AbortSignal.timeout(25000)})
-   const data=await response.json()
-   if(!response.ok){msg.textContent=data.error||'The server is busy. Please retry.';return}
-   const {result,ms}=data
-   if(!result.placements.length){msg.textContent='No complete outfit fit in this search. Try another seed.';return}
-   liveDelivery(sample?{L:6000,W:1500,pieces:shapes.map((_,i)=>({id:'piece'+i}))}:input,result)
-   const count=new Set(result.placements.map(p=>p.set_id)).size
-   msg.dataset.summary='Your search found '+count+' complete '+(count===1?'outfit':'outfits')+' in '+fmt(ms/1000)+' s.'
-   const tally=document.createElement('strong'),details=document.createElement('span')
-   tally.textContent=count+(count===1?' outfit':' outfits')+' · '+result.placements.length+' pieces'
-   details.textContent='Seed '+seed+' · '+fmt(ms/1000)+' s · Not independently checked'
-   msg.replaceChildren(tally,details)
-   $('download').href=downloadURL=URL.createObjectURL(new Blob([JSON.stringify(result)],{type:'application/json'}))
+   msg.textContent=batch?'Processing selected patterns…':'Finding room for complete outfits…'
+   await Promise.all(Array.from({length:parallel},worker))
+   for(const job of jobs.slice(index))job.state.textContent='Stopped'
+   if(batch){
+     const summary=outputs.length+' of '+jobs.length+' files solved · '+outfitCount(total)
+     msg.textContent=summary+(stopping&&index<jobs.length?' · '+(jobs.length-index)+' stopped':'')+(outputs.length?' · Not independently checked':'')
+     msg.dataset.summary=summary
+   }
+   if(!outputs.length)return
+   const blob=batch?makeZip(outputs.sort((a,b)=>a.i-b.i)):new Blob([outputs[0].bytes],{type:'application/json'})
+   $('download').download=batch?'submissions.zip':outputs[0].outputName
+   $('download').textContent=batch?'Download ZIP ('+outputs.length+')':'Save layout JSON'
+   $('download').href=downloadURL=URL.createObjectURL(blob)
    $('liveEnd').hidden=$('download').hidden=false
- }catch{msg.textContent='The solver could not be reached. Retry in a moment or watch the recorded demo.'}
- finally{if($('fresh').hidden)$('liveCrew').hidden=true;clearInterval(tick);lockForm(false)}
+   sound('ping')
+ }finally{
+   lockQueue(false);$('stop').hidden=true
+ }
 }
+updateSelection()
 // A small music box, with independent gains for the score and the workshop.
 let audio,score,fx,musicTimer,beat=0,buffer,melodyAt=0
 let musicOn=true,effectsOn=true

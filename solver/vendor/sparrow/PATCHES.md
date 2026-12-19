@@ -34,6 +34,3 @@
    verification observe the current growth-attempt deadline.
 6. Expose `optimizer::explore::practically_contained_items` so the nesting engine
    and Sparrow use the same containment test when swapping pieces.
-7. `util::svg_exporter::live_svg`, called after every separator iteration, writes the
-   current layout to the SVG path in `NEST_LIVE_SVG` at most every 100 ms, for
-   the live view of `frontend/server.py`. Unset, it returns at once.

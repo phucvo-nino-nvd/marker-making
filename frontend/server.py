@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 
 from checker import check, set_area
 
+CPUS = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
 PORT = int(os.environ.get("PORT", 8000))
 NEST = next((p for p in (ROOT / "solver/bin/nest", ROOT / "solver/target/release/nest") if p.exists()), None)
 WORK = Path(tempfile.mkdtemp(prefix="nest-ui-"))
@@ -50,13 +51,10 @@ def rescore(j):
 
 
 def launch(j):
-    live = j["dir"] / "live.svg"
     output(j).unlink(missing_ok=True)
-    live.unlink(missing_ok=True)
     (j["dir"] / "input.json").write_text(json.dumps(j["inp"]))
-    env = {**os.environ, "NEST_LIVE_SVG": str(live)} if j["live"] else dict(os.environ)
     cmd = [NEST, j["dir"] / "input.json", output(j), "--time-limit", str(j["time"]), "--threads", str(j["threads"])]
-    j["proc"] = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    j["proc"] = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     j.update(state="running", start=time.monotonic(), end=None, score={}, mtime=None)
 
 
@@ -79,21 +77,26 @@ def schedule():
                         rescore(j)
                     except (ValueError, KeyError, ArithmeticError, TypeError, OSError):
                         j.update(state="failed", score={})
-            running = sum(j["state"] == "running" for j in jobs.values())
+            active = [j for j in jobs.values() if j["state"] == "running"]
+            running = len(active)
+            available = CPUS - sum(j["threads"] for j in active)
             for j in jobs.values():
                 if running >= settings["parallel"]:
                     break
                 if j["state"] == "queued":
+                    if j["threads"] > available:
+                        break
                     try:
                         launch(j)
                     except OSError:
                         j.update(state="failed", score={})
                         continue
                     running += 1
+                    available -= j["threads"]
         time.sleep(TICK)
 
 
-def enqueue(files, seconds, threads, live):
+def enqueue(files, seconds, threads):
     if not isinstance(files, dict) or not files or not 1 <= seconds <= 600 or not 1 <= threads <= 64:
         raise ValueError("Select files and use 1–600 seconds and 1–64 threads.")
     bounds = {}
@@ -112,7 +115,7 @@ def enqueue(files, seconds, threads, live):
         d = WORK / hashlib.sha1(name.encode()).hexdigest()[:16]
         d.mkdir(exist_ok=True)
         upper = bounds[name]
-        jobs[name] = dict(inp=inp, dir=d, time=seconds, threads=threads, live=live, upper=upper, state="queued", start=None, end=None, score={}, mtime=None)
+        jobs[name] = dict(inp=inp, dir=d, time=seconds, threads=threads, upper=upper, state="queued", start=None, end=None, score={}, mtime=None)
 
 
 def summary(j):
@@ -120,7 +123,7 @@ def summary(j):
         rescore(j)
     elapsed = None if j["start"] is None else (j["end"] or time.monotonic()) - j["start"]
     s = j["score"]
-    return {"state": j["state"], "elapsed": elapsed, "time": j["time"], "live": j["live"], "upper": j["upper"],
+    return {"state": j["state"], "elapsed": elapsed, "time": j["time"], "upper": j["upper"],
             "n": s.get("n"), "valid": s.get("valid"), "utilization": s.get("utilization"), "WA": s.get("WA")}
 
 
@@ -170,13 +173,11 @@ class Handler(BaseHTTPRequestHandler):
             self.file(ROOT / "data/train/set_000531.json", "application/json")
         elif url.path in ASSETS:
             self.file(HERE / url.path[1:], ASSETS[url.path])
-        elif url.path == "/live.svg":
-            self.job_file(q, "live.svg", "image/svg+xml")
         elif url.path == "/output.json":
             self.job_file(q, "output.json", "application/json")
         elif url.path == "/status":
             with lock:
-                body = {"cpus": os.cpu_count(), "jobs": {name: summary(j) for name, j in jobs.items()}}
+                body = {"cpus": CPUS, "jobs": {name: summary(j) for name, j in jobs.items()}}
             self.reply(200, json.dumps(body).encode())
         else:
             self.reply(404)
@@ -206,7 +207,10 @@ class Handler(BaseHTTPRequestHandler):
                 parallel = int(q["parallel"][0])
                 if not 1 <= parallel <= 64:
                     raise ValueError("Use 1–64 parallel runs.")
-                enqueue(files, float(q["time"][0]), int(q["threads"][0]), q["live"][0] == "1")
+                threads = int(q["threads"][0])
+                if min(len(files), parallel) * threads > CPUS:
+                    raise ValueError(f"Reduce threads or workers to fit {CPUS} available CPUs.")
+                enqueue(files, float(q["time"][0]), threads)
                 settings["parallel"] = parallel
         except Exception as exc:
             return self.reply(400, json.dumps({"error": f"{type(exc).__name__}: {exc}"}).encode())

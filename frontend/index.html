@@ -54,7 +54,7 @@
   <ol class="route">
     <li><b>Start puzzle</b> · Place three pieces and compare your layout with ours.</li>
     <li><b>Watch demo</b> · Place the first 15 pieces, then follow each outfit or choose Auto-play.</li>
-    <li><b>Run solver</b> · Try a sample or your own file. Save the result.</li>
+    <li><b>Run solver</b> · Try a sample, files or a folder. Save the results.</li>
   </ol>
   <div class="advance"><button id="begin" class="go">Start puzzle</button></div>
 </section>
@@ -84,15 +84,32 @@
 </section>
 <section id="live" hidden>
   <h2 tabindex="-1">Run the solver</h2>
-  <p class="lead">Give our algorithm up to five seconds to fit as many complete outfits as possible on one sheet.</p>
+  <p class="lead">Try case 531 or choose your own patterns. One file shows its final layout. A batch shows progress and saves a ZIP.</p>
   <form id="search">
-    <label>Pattern<select id="source"><option value="sample">Case 531 · 15 pieces per outfit</option><option value="custom">My own JSON file</option></select></label>
-    <label id="fileBox" hidden>Pattern file<input type="file" id="upload" accept=".json,application/json"></label>
-    <label>Seed<input id="seed" type="number" min="1" max="999999" step="1" required value="1"></label>
-    <button class="go" id="run">Run solver</button>
+    <div class="sources">
+      <button type="button" id="sample" aria-pressed="true">Case 531</button>
+      <button type="button" id="filesBtn">Open files</button>
+      <button type="button" id="folderBtn">Open folder</button>
+      <input type="file" id="upload" hidden multiple accept=".json,application/json">
+      <input type="file" id="folder" hidden webkitdirectory multiple>
+    </div>
+    <p id="privacy">Only selected JSON files are sent to Vercel when you run. Keep confidential patterns offline.</p>
+    <div id="selection" hidden>
+      <div class="chooseRow"><label><input type="checkbox" id="allFiles"> Select all</label><span id="chosen"></span></div>
+      <div id="caseList"></div>
+    </div>
+    <div class="settings">
+      <label>Seconds per file<input id="seconds" type="number" min="1" max="5" value="5" required></label>
+      <label>Threads per worker<select id="threads"><option>1</option><option>2</option></select></label>
+      <label>Parallel workers<select id="workers"><option>1</option><option>2</option></select></label>
+      <label>Seed<input id="seed" type="number" min="1" max="999999" step="1" required value="1"></label>
+      <button class="go" id="run">Run solver</button>
+      <button type="button" id="stop" hidden>Stop queue</button>
+    </div>
+    <p id="capacity"></p>
   </form>
-  <p class="lead" id="privacy">Change the seed to try a different starting layout.</p>
-  <div id="result" role="status"></div><div id="liveCrew" hidden aria-hidden="true"></div>
+  <div id="batch" hidden><div id="batchSummary"></div><progress id="batchBar" aria-label="Files processed" value="0" max="1"></progress></div>
+  <div id="result" role="status"></div>
   <canvas id="fresh" hidden></canvas>
   <div class="advance"><a class="go" id="download" hidden download="layout.json">Save layout JSON</a><button id="liveDemo">Watch the recorded demo</button><button id="liveEnd" hidden>Receive your letter</button></div>
 </section>
@@ -129,7 +146,7 @@
   <p id="recap"></p>
   <p>Every scrap you saved means a little more cloth for the next gift. The elves have already put the last offcut aside for a tiny scarf.</p>
   <p>To the organizers and judges of the IU IT Hackathon, thank you for making this workshop possible and for spending a little of your Christmas with us.</p>
-  <p class="sign">With warm wishes,<br><em>Santa &amp; the atelier team</em></p>
+  <p class="sign">With warm wishes,<br><em>Santa &amp; Resonance team</em></p>
   </article>
   <div class="advance" id="farewell" hidden><button id="return" class="go">Back to the village</button><button id="again">Play again</button></div>
 </section>
