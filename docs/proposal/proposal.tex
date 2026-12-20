@@ -1,7 +1,7 @@
 % !TeX program = xelatex
 \documentclass[12pt,a4paper]{article}
 \usepackage[left=25mm,right=18mm,top=17mm,bottom=20mm,footskip=13mm]{geometry}
-\usepackage{fontspec,amsmath,graphicx,booktabs,tabularx,xcolor}
+\usepackage{fontspec,amsmath,graphicx,booktabs,tabularx,xcolor,colortbl,amssymb}
 \definecolor{linkblue}{HTML}{0056A6}
 \usepackage[unicode,colorlinks,linkcolor=linkblue,urlcolor=linkblue]{hyperref}
 \setmainfont{texgyretermes}[
@@ -198,68 +198,89 @@ Chẳng hạn, trong tệp \texttt{set\_000000.json}, mỗi bộ cần bốn m�
 \begingroup\linespread{1.03}\selectfont
 \setlength{\parskip}{4pt}
 \muc{\MakeLinkTarget*{muc-b3}B3. Kết quả nghiên cứu sơ khởi}
-Nhóm chạy hai lượt trên 1.000 tệp huấn luyện của Ban Tổ chức. Mỗi tệp mô tả một tấm vải \mbox{\(6\,000\times1\,500\)~mm} và một bộ gồm 9 đến 40 mảnh thuộc 6 đến 16 loại. Nhóm dùng hai luồng cho mỗi tệp, giới hạn tìm kiếm ở 110 giây và đặt giá trị khởi tạo cho bộ sinh số ngẫu nhiên là 223.
+Nhóm thử sáu phiên bản trên 1.000 tệp huấn luyện. Mỗi tệp mô tả một tấm vải \(6\,000\times1\,500\)~mm và một bộ gồm 9 đến 40 mảnh thuộc 6 đến 16 loại. Mỗi phiên bản chạy hai lượt, dùng hai luồng cho mỗi tệp, giới hạn tìm kiếm 110 giây và đặt giá trị khởi tạo cho bộ sinh số ngẫu nhiên là 223. Tỷ lệ sử dụng vải bằng tổng diện tích các bộ hoàn chỉnh chia cho tổng diện tích vải (9.000~m² mỗi lượt).
 
-{\small\setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\textbf{Đánh giá từng kỹ thuật (\textit{ablation study}).} Bản đầu dùng Sparrow~\trich{2} qua thư viện Spyrrow 0.10.0. Bản Rust còn thay đổi cách tìm chỗ cho bộ tiếp theo. Để đánh giá bốn kỹ thuật, nhóm tắt cả bốn trong bản Rust rồi lần lượt bật từng kỹ thuật theo thứ tự trong bảng.
+
+% runs/incremental-215692d-20261219/{summary.csv,intervals.py}
+\begingroup
+\small
+\definecolor{tot}{HTML}{117043}
+\definecolor{kem}{HTML}{AE3027}
+\definecolor{tim}{HTML}{743998}
+\definecolor{daydu}{HTML}{D6F5DA}
+\newcommand{\tang}[1]{\textcolor{tot}{\textsuperscript{\(\scriptstyle\blacktriangle\)}\,+#1}}
+\newcommand{\giam}[1]{\textcolor{kem}{\textsuperscript{\(\scriptstyle\blacktriangledown\)}\,\(-\)#1}}
+\newcommand{\khoang}[2]{\textcolor{tim}{\itshape [#1\,; #2]}}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{Xrrrrc}
 \toprule
-Lượt chạy & Tệp hợp lệ & Tổng số bộ & Tổng WA (m²) & Tỷ lệ sử dụng vải \\
+\textbf{Cấu hình thử nghiệm} & \textbf{Số bộ} & \textbf{Vải thừa (m²)} & \textbf{Tỷ lệ sử dụng} & \textbf{Thay đổi} & \textbf{KTC 95\%} \\
 \midrule
-Lần 1 & 1.000/1.000 & 19.785 & 1.323,181 & 85,298\% \\
-Lần 2 & 1.000/1.000 & 19.777 & 1.326,534 & 85,261\% \\
+Sparrow qua Spyrrow & 17.354 & 2.246,66 & 75,037\% & --- & --- \\
+\cmidrule(lr){1-6}
+Bản Rust đối chứng & 19.009 & 1.612,57 & 82,083\% & --- & --- \\
++ Xếp theo hàng & 19.561 & 1.406,01 & 84,378\% & \tang{2,295} & \khoang{2,143}{2,448} \\
++ Tìm vị trí bằng lưới bit & 19.776 & 1.327,25 & 85,253\% & \tang{0,875} & \khoang{0,764}{0,989} \\
++ Nén bằng quy hoạch tuyến tính & 19.769,5 & 1.329,69 & 85,226\% & \giam{0,027} & \khoang{\(-\)0,081}{0,028} \\
+\rowcolor{daydu}
+\textbf{+ Hiệu chỉnh đường biên gốc} & \textbf{19.781} & \textbf{1.324,86} & \textbf{85,279\%} & \tang{0,054} & \khoang{0,011}{0,098} \\
 \bottomrule
-\end{tabular*}\par}
-Tỷ lệ sử dụng vải bằng tổng diện tích các bộ hoàn chỉnh chia cho tổng diện tích vải (9.000~m² mỗi lượt). Trung bình hai lượt, tỷ lệ này đạt \textbf{85,279\%}. Khi xét riêng từng mẫu, 941 trong số 1.000 mẫu có tỷ lệ trung bình từ 80\% đến dưới 90\%.
+\end{tabularx}\par
+{\itshape Các số liệu là trung bình hai lượt. Hai cột cuối ghi mức thay đổi tỷ lệ sử dụng vải so với dòng trên và khoảng tin cậy (KTC) 95\% của mức thay đổi đó, tính bằng điểm phần trăm.\par}
 
-\definecolor{lam}{HTML}{4C72B0}
-\definecolor{cam}{HTML}{DD8452}
-\definecolor{luc}{HTML}{55A868}
-% 20261216-194145 và 20261216-195428, ghép theo tên tệp, chia khoảng theo 100 - (WA1 + WA2)/180000.
-{\centering
-\begin{tikzpicture}[x=6.9mm,y=.15mm,font=\footnotesize]
-\draw[black!60,thin] (0,0) node[left,text=black]{0} -- (22,0);
-\foreach \n in {50,100,150}{
-  \draw[black!15] (0,\n) node[left,text=black]{\n} -- (22,\n);
+\definecolor{plotblue}{HTML}{1874BE}
+\definecolor{plotred}{HTML}{C54532}
+\definecolor{plotgreen}{HTML}{138454}
+\begin{tikzpicture}[x=1mm,y=1mm,font=\footnotesize]
+\foreach \offset/\titletext in {0/{(a) Tỷ lệ sử dụng vải qua từng bước (\%)},85/{(b) Tỷ lệ sử dụng vải theo số mảnh mỗi bộ (\%)}}{
+  \begin{scope}[shift={(\offset,0)}]
+  \node[font=\footnotesize\bfseries] at (41,42) {\titletext};
+  \fill[black!2] (7,0) rectangle (81,32);
+  \foreach \i in {0,...,5}{
+    \draw[black!19,thin,densely dotted] (7,6*\i) node[left,text=black]{\the\numexpr81+\i\relax} -- (81,6*\i);
+  }
+  \draw[black!70] (7,32)--(7,0)--(81,0);
+  \end{scope}
 }
-\node[anchor=west,inner sep=0] at (0,213) {Số mẫu};
-\foreach \n [count=\i from 0] in {0,1,0,0,0,5,5,11,11,17,26,45,60,84,113,168,164,149,100,32,9}{
-  \ifnum\n>0
-    \fill[\ifnum\i<20 lam\else luc\fi] (\i+.025,0) rectangle (\i+.975,\n);
-    \node[above,font=\scriptsize,inner sep=1.6pt] at (\i+.5,\n) {\n};
-  \fi
+\begin{scope}[shift={(0,-486)},y=6mm]
+  \draw[plotblue,line width=.9pt] (13,82.0826)--(29,84.3776)--(45,85.2528)--(61,85.2257)--(77,85.2794);
+  \foreach \x/\m/\lo/\hi in {13/82.0826/81.9271/82.2386,29/84.3776/84.2067/84.5442,45/85.2528/85.0829/85.4242,61/85.2257/85.0559/85.3972,77/85.2794/85.1119/85.4479}{
+    \draw[plotblue,semithick] (\x,\lo)--(\x,\hi) (\x-1,\lo)--(\x+1,\lo) (\x-1,\hi)--(\x+1,\hi);
+    \filldraw[draw=ink,fill=plotblue] (\x,\m) +(-.5mm,-.5mm) rectangle +(.5mm,.5mm);
+  }
+\end{scope}
+\foreach \x/\labeltext in {13/Đối chứng,29/+ Hàng,45/+ Lưới,61/+ Nén,77/+ Biên}{
+  \node[font=\scriptsize] at (\x,-3) {\labeltext};
 }
-\foreach \i in {0,2,...,22}{
-  \draw[black!60] (\i,0) -- ++(0,-7) node[below,text=black,inner sep=1pt]{\the\numexpr70+\i\relax};
+\draw[plotblue,semithick] (16,35)--(16,38) (15,35)--(17,35) (15,38)--(17,38);
+\node[right] at (18,36.5) {KTC 95\% của tỷ lệ sử dụng vải};
+\begin{scope}[shift={(85,0)}]
+\foreach \x/\lab in {15/9--16,34/17--24,53/25--32,72/33--40}{
+  \node at (\x,-3) {\lab};
 }
-\node at (11,-51) {Tỷ lệ sử dụng vải (\%)};
-\draw[cam,very thick,dashed,preaction={draw=white,line width=2pt}] (15.279,0) -- (15.279,168) (15.279,193) -- (15.279,213)
-  node[left,text=black]{Trung bình 85,279\%};
-\draw[luc!75!black,thick] (20,0) -- (20,213) node[left,text=black]{Mục tiêu 90\%};
-\end{tikzpicture}\par}
-{\small\itshape Hình 2. Tỷ lệ sử dụng vải của 1.000 mẫu, tính trung bình hai lượt. Mỗi cột rộng 1 điểm phần trăm.\par}
+\foreach \col/\style/\pos/\lab/\points in {
+  plotred/dashed/7/{Đối chứng}/{(15,82.245) (34,82.533) (53,81.899) (72,81.422)},
+  plotgreen/densely dotted/34/{Theo hàng}/{(15,84.853) (34,85.045) (53,83.896) (72,83.663)},
+  plotblue/solid/61/{Đầy đủ}/{(15,85.763) (34,85.933) (53,84.880) (72,84.400)}}{
+    \draw[\col,\style,line width=.9pt] (\pos,36.5)--(\pos+6,36.5) node[right,text=black]{\lab};
+    \begin{scope}[shift={(0,-486)},y=6mm]
+    \draw[\col,\style,line width=.9pt] plot[mark=*,mark size=1.4pt,mark options={solid}] coordinates {\points};
+    \end{scope}
+}
+\end{scope}
+\end{tikzpicture}\par
+{\itshape Hình 2. (a) Kết quả trên 1.000 mẫu. (b) Từ trái sang phải, bốn nhóm có 145, 331, 364 và 160 mẫu.\par}
+\endgroup
 
-Có 966 tệp cho cùng số bộ ở cả hai lượt. Nhóm dùng một chương trình Python riêng để kiểm tra số lượng, hình dạng và vị trí các mảnh trên cả 2.000 sơ đồ. Tất cả đều hợp lệ. Thời gian xử lý lâu nhất cho một tệp là 108,787 giây ở lượt đầu và 108,736 giây ở lượt sau.
+Xếp theo hàng giúp tăng tỷ lệ sử dụng vải nhiều nhất (2,295 điểm phần trăm). Với bước nén, khoảng tin cậy chứa 0 nên chưa đủ cơ sở để kết luận bước này giúp tiết kiệm vải. Bản đầy đủ tiết kiệm trung bình \textbf{287,71~m²} vải mỗi lượt so với bản đối chứng và đạt tỷ lệ cao nhất ở cả bốn nhóm trong Hình 2b.
 
-Mẫu 000000 đạt 24 bộ khi xếp lần lượt, 29 bộ khi xếp theo hàng và 32 bộ sau khi nén và hiệu chỉnh.
+Bản đầy đủ xếp được 19.785 bộ ở lượt đầu (85,298\%) và 19.777 bộ ở lượt sau (85,261\%). Cả 12.000 sơ đồ của sáu phiên bản đều qua bước kiểm tra độc lập và đáp ứng giới hạn 120 giây mỗi tệp.
 
-{\small\setlength{\tabcolsep}{2pt}
-\newcommand{\thanhBo}[2]{\textcolor{#1}{\rule[-.4pt]{\dimexpr1.65mm*#2\relax}{7pt}}\enspace#2}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llr@{}}
-\toprule
-Cách xếp trên mẫu 000000 & Số bộ & Tỷ lệ sử dụng vải \\
-\midrule
-Đặt lần lượt từng bộ từ góc dưới bên trái & \thanhBo{lam}{24} & 66,91\% \\
-Xếp lại theo hàng & \thanhBo{cam}{29} & 80,85\% \\
-Thêm bộ, nén và hiệu chỉnh vị trí & \thanhBo{luc}{32} & 89,22\% \\
-\bottomrule
-\end{tabular*}\par}
-\vspace{3mm}
+\vspace{2mm}
 \includegraphics[width=\linewidth]{fabric-layout.pdf}\par
-{\small\itshape Hình 3. Sơ đồ cắt 32 bộ trên mẫu 000000 ở lượt đầu. Màu cam đánh dấu 12 mảnh của một bộ trong tổng số 384 mảnh. Phần trắng là diện tích vải thừa.\par}
-
-Hiệu chỉnh theo đường biên gốc giúp xếp thêm một bộ trên 59 tệp mỗi lượt. Có 39 tệp đạt kết quả này ở cả hai lượt, tức 118 lần xếp thêm một bộ trên 79 tệp khác nhau. Với mẫu 000027 ở lượt đầu, số bộ tăng từ 13 lên 14 và hai mảnh gần nhất vẫn cách nhau 1,0036~mm.
-
-Chương trình đã lưu cả 118 sơ đồ mới. Thời gian từ khi xác nhận sơ đồ hợp lệ đến khi ghi xong tệp dài nhất là 0,08 giây. Cụ thể, ở lượt thứ hai với mẫu 000926, chương trình xác nhận xếp đủ 35 bộ sau 45,65 giây và ghi xong tệp sau 45,73 giây.
+{\small\itshape Hình 3. Mẫu 000000 có 32 bộ. Màu cam đánh dấu 12 mảnh của một bộ. Phần trắng là vải thừa.\par}
 \endgroup
 \newpage
 
@@ -297,7 +318,7 @@ Nhóm chia mặt vải thành các ô vuông~\trich{6} cạnh 3~mm, dùng bit 1 
 
 \endgroup
 \newpage
-\begingroup\linespread{1.09}\selectfont\setlength{\parskip}{5pt}
+\begingroup\linespread{1.06}\selectfont\setlength{\parskip}{4pt}
 Khi chưa xếp vừa \(n+1\) bộ, chương trình tạm kéo dài tấm vải trong mô phỏng rồi thu ngắn dần. Ở mỗi bước, thư viện jagua-rs~\trich{7} phát hiện các mảnh chồng lên nhau. Thuật toán tìm kiếm cục bộ của Sparrow~\trich{2} sẽ thử dịch chuyển các mảnh đó. Nếu đã hết chồng lấn mà sơ đồ vẫn quá dài, chương trình có thể giải liên tiếp các bài toán quy hoạch tuyến tính~\trich{3} để dịch nhiều mảnh cùng lúc.
 
 Khi chỉ còn vài chỗ vướng, nhóm tham khảo cách chọn vùng của GeoNest~\trich{8} để thu hẹp phạm vi tìm kiếm. Nhóm chọn các mảnh gần nhau dựa vào hình dạng và vị trí, thử dịch hoặc xoay nhẹ~\trich{4} rồi đo lại khe cắt trên đường biên gốc.
@@ -336,13 +357,14 @@ Khi chỉ còn vài chỗ vướng, nhóm tham khảo cách chọn vùng của G
 
 \textbf{Phương pháp.} Nhóm dùng một chương trình Python độc lập để đối chiếu từng sơ đồ với mẫu rập gốc. Mỗi bộ phải có đúng số mảnh từng loại. Các mảnh được chạm mép vải nhưng phải nằm trọn trên vải và cách nhau ít nhất 1~mm. Với đa giác, nhóm kiểm tra thứ tự các đỉnh và xác nhận mảnh chỉ được dịch chuyển hoặc xoay. Với hình tròn, nhóm dùng tọa độ tâm và bán kính gốc để xác định đường biên. Dung sai khi kiểm tra tọa độ, mép vải và khe cắt là \(10^{-6}\)~mm.
 
-Nhóm sẽ lần lượt tắt từng kỹ thuật và so sánh với phiên bản đầy đủ trên cùng 1.000 tệp, giữ nguyên các thông số ở \hyperlink{muc-b3}{mục B3}. Ví dụ, nhóm sẽ so sánh số bộ hoàn chỉnh trên từng tấm vải khi có và khi không có bước xếp theo hàng. Từ đó, nhóm sẽ đếm số tệp mà bước này giúp xếp thêm bộ, làm giảm số bộ hoặc không làm thay đổi kết quả.
+Ở \hyperlink{muc-b3}{mục B3}, nhóm lấy trung bình hai lượt trên từng tệp. Để đo biến thiên giữa các tệp, nhóm lấy mẫu lại 20.000 lần (\textit{bootstrap}). Mỗi lần, nhóm rút ngẫu nhiên 1.000 tệp có hoàn lại, dùng cùng danh sách cho mọi phiên bản rồi tính tỷ lệ sử dụng vải và chênh lệch giữa hai bước liên tiếp. Với mỗi đại lượng, nhóm lấy phân vị 2,5\% và 97,5\% làm hai đầu khoảng tin cậy 95\%.
 
 Diện tích một bộ rập thay đổi theo mẫu nên số bộ tăng thêm chưa cho biết lượng vải tiết kiệm được. Khi đánh giá nội bộ, nhóm ưu tiên phiên bản có tổng diện tích vải thừa nhỏ hơn trên 1.000 tấm. Nếu chênh lệch dưới \(0{,}01\)~mm², nhóm chọn phiên bản có tổng thời gian chạy ngắn hơn.
 \muc{B6. Sản phẩm của đề tài}
-Chương trình giác sơ đồ viết bằng Rust, chạy ngoại tuyến. Đầu vào là tệp JSON mô tả tấm vải và bộ rập. Tệp JSON đầu ra ghi mã bộ, mã mảnh và tọa độ các đỉnh của đa giác hoặc tâm của hình tròn.\par
+Trên trang web \textbf{\href{https://santas-pixel-atelier-iu.vercel.app/}{Santa’s Pixel Atelier}}, người dùng có thể xem từng bước xếp rập trên mẫu 531 hoặc tải lên tệp JSON mô tả tấm vải và bộ rập để thử với mẫu riêng. Máy chủ chạy chương trình giác sơ đồ viết bằng Rust. Người dùng có thể xem sơ đồ cắt và tải kết quả về dưới dạng tệp JSON.
+
 \endgroup
-\vspace{6mm}\par
+\vspace{4mm}\par
 \hfill\begin{minipage}{0.52\linewidth}
   \centering
   \textit{Ngày 19 tháng 12 năm 2026}\\
