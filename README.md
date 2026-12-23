@@ -140,4 +140,4 @@ cargo test --locked --release --manifest-path solver/Cargo.toml
 
 ## Licenses and credits
 
-The solver's Cargo manifest declares the MIT license. Its base was imported from [iu-hackathon-2026](https://github.com/vonhatbao2205/iu-hackathon-2026). The vendored libraries keep their own licenses: [Sparrow](solver/vendor/sparrow/LICENSE) (MIT) and [jagua-rs](solver/vendor/jagua-rs/LICENSE) (MPL-2.0).
+The solver's Cargo manifest declares the MIT license. The vendored libraries keep their own licenses: [Sparrow](solver/vendor/sparrow/LICENSE) (MIT) and [jagua-rs](solver/vendor/jagua-rs/LICENSE) (MPL-2.0).
