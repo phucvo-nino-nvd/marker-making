@@ -65,28 +65,61 @@ impl Profile {
     /// Minimum rise for a periodic row placed at dx relative to this one.
     fn best_step(&self, next: &Self, pitch: usize) -> (usize, f32) {
         let w = self.hi.len();
-        let mut best = (0, f32::INFINITY);
-        let mut repeated = self.hi[..pitch].to_vec();
+        debug_assert_eq!(w, next.lo.len());
+        let mut repeated = Vec::with_capacity(pitch + w);
+        repeated.extend_from_slice(&self.hi[..pitch]);
         for (j, &h) in self.hi[pitch..].iter().enumerate() {
             repeated[j % pitch] = repeated[j % pitch].max(h);
+        }
+
+        // The highest slab in one period and the lowest slab above
+        // give two lower bounds on the maximum at any relative shift.
+        let mut top = 0;
+        let mut bottom = 0;
+        for j in 1..pitch {
+            if repeated[j] > repeated[top] { top = j; }
+            if next.lo[j] < next.lo[bottom] { bottom = j; }
         }
         for j in 0..w {
             repeated.push(repeated[j]);
         }
+
+        let mut best = (0, f32::INFINITY);
         for dx in 0..pitch {
-            let mut y = f32::NEG_INFINITY;
-            for (&a, &b) in repeated[dx..dx+w].iter().zip(&next.lo) {
-                y = y.max(a - b);
-                if y >= best.1 {
-                    break;
-                }
+            let j = if top >= dx { top - dx } else { top + pitch - dx };
+            if repeated[top] - next.lo[j] >= best.1
+                || repeated[dx + bottom] - next.lo[bottom] >= best.1
+            {
+                continue;
             }
+            let y = rise(&repeated[dx..dx + w], &next.lo);
             if y < best.1 {
                 best = (dx, y);
             }
         }
         best
     }
+}
+
+/// Maximum separation required by a pair of aligned profiles. Independent
+/// lanes let the compiler vectorize the scan without relaxed floating point.
+#[inline]
+fn rise(hi: &[f32], lo: &[f32]) -> f32 {
+    debug_assert_eq!(hi.len(), lo.len());
+    let (high, rem) = hi.as_chunks::<8>();
+    let (low, tail) = lo.as_chunks::<8>();
+    let mut peaks = [f32::NEG_INFINITY; 8];
+    for (a, b) in high.iter().zip(low) {
+        for k in 0..8 {
+            let d = a[k] - b[k];
+            if d > peaks[k] { peaks[k] = d; }
+        }
+    }
+    let mut y = peaks.into_iter().reduce(f32::max).unwrap();
+    for (&a, &b) in rem.iter().zip(tail) {
+        y = y.max(a - b);
+    }
+    y
 }
 
 /// One period may also contain two opposite pieces *in the same row*.
@@ -368,8 +401,7 @@ fn pattern(
                 return Some((profile, span));
             }
             let across = Profile::new(theta, poly.vertices(), 1600)?;
-            let span = across.hi.iter().zip(&across.lo)
-                .map(|(h, l)| h - l).reduce(f32::max)?;
+            let span = rise(&across.hi, &across.lo);
             Some((Profile::new(theta, &v, max_width)?, (span / CELL).ceil() as usize))
         };
         let Some((a, pa)) = make(angle) else { continue };
@@ -480,9 +512,7 @@ impl Stack {
                 let mut y = floor;
                 if !empty {
                     for col in front[offset..].windows(span).step_by(pitch).take(copies) {
-                        for (&h,&lo) in col.iter().zip(&mask.lo) {
-                            y = y.max(h-lo);
-                        }
+                        y = y.max(rise(col, &mask.lo));
                     }
                 }
                 // Consider the empty left margin of ALL rows in the group.
@@ -521,9 +551,7 @@ impl Stack {
             if count < 2 || count * pitch * 3 < width * 2 { break; }
             let mut y = 0.0_f32;
             for col in front[x..].windows(span).step_by(pitch).take(count) {
-                for (&h, &lo) in col.iter().zip(&mask.lo) {
-                    y = y.max(h-lo);
-                }
+                y = y.max(rise(col, &mask.lo));
             }
             if y + mask.height > height { break; }
             for j in 0..count {
@@ -624,6 +652,21 @@ impl Catalog {
         self.options.len()
     }
 
+    pub fn concentrated(&self, rank: usize, total: usize, area: f32) -> bool {
+        let Some((_,rows)) = self.options.get(rank.saturating_sub(1)) else { return false; };
+        let mut fixed = 0;
+        let mut used = 0.;
+        for r in rows {
+            let pattern = &self.geometry.kinds[r.kind];
+            fixed += r.count * (1 + usize::from(pattern.mate.is_some()));
+            used += pattern.area * r.count as f32;
+        }
+        let loose = total.saturating_sub(fixed);
+        let free = (area - used).max(0.);
+        // At least two times the typical linear dimension, by area.
+        loose > fixed && used > free && used * loose as f32 > 4. * free * fixed as f32
+    }
+
     pub fn record(&self, rank: usize, tried: &mut Tried) {
         tried.0.push(self.options[rank - 1].1.clone());
     }
@@ -717,9 +760,7 @@ impl Catalog {
                 if count == 0 { break; }
                 let mut y = 0.0_f32;
                 for col in stack.front[x..].windows(w).step_by(p.pitch).take(count) {
-                    for (&h, &lo) in col.iter().zip(&mask.lo) {
-                        y = y.max(h - lo);
-                    }
+                    y = y.max(rise(col, &mask.lo));
                 }
                 if y + mask.height > *height { break; }
                 for j in 0..count {
@@ -1266,5 +1307,29 @@ mod tests {
         let a = Profile { angle: 0., origin: [0.;2], lo: vec![0.,0.,0.], hi: vec![4.,3.,2.], height: 4. };
         let b = Profile { angle: 0., origin: [0.;2], lo: vec![1.,0.,2.], hi: vec![5.,5.,5.], height: 5. };
         assert_eq!(a.best_step(&b, 3), (1, 2.));
+    }
+
+    #[test]
+    fn periodic_rise_agrees_with_every_translation() {
+        let profile = |v: Vec<f32>| Profile {
+            angle: 0., origin: [0.; 2], lo: v.clone(), hi: v, height: 0.,
+        };
+        for w in 1..=57 {
+            let a = profile((0..w).map(|j| ((j * j + w) % 17) as f32).collect());
+            let b = profile((0..w).map(|j| ((j * 23 + 7) % 29) as f32).collect());
+            for pitch in 1..=w {
+                let mut envelope = vec![f32::NEG_INFINITY; pitch];
+                for (i, &h) in a.hi.iter().enumerate() {
+                    envelope[i % pitch] = envelope[i % pitch].max(h);
+                }
+                let mut expected = (0, f32::INFINITY);
+                for dx in 0..pitch {
+                    let y = (0..w).map(|j| envelope[(j + dx) % pitch] - b.lo[j])
+                        .fold(f32::NEG_INFINITY, f32::max);
+                    if y < expected.1 { expected = (dx, y); }
+                }
+                assert_eq!(a.best_step(&b, pitch), expected, "w={w}, pitch={pitch}");
+            }
+        }
     }
 }

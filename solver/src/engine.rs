@@ -13,8 +13,13 @@
 //!      to the sheet length with sparrow's separator (guided local search on an overlap proxy), shrinking in
 //!      adaptive steps. Reaching the sheet length proves n + 1 sets fit; repeat until the time runs out.
 
+mod anytime;
+mod approach;
+pub(crate) use approach::Approach;
+pub(crate) use anytime::continue_search;
 mod seam;
 mod fixed;
+mod slices;
 mod soft;
 
 use crate::problem::{circumscribed_polygon, Problem, Shape};
@@ -55,15 +60,13 @@ pub enum AppendChoice {
     Width,
 }
 
-/// A nonterminal row may still need a padded layout to grow another set.
+/// A complete reconstruction may finish through the original-outline writer.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Cut {
     Strip,
     Row,
-    LastRow(usize),
+    Complete(usize),
 }
-
-const MAX_NEXT_ROW_DENSITY: f64 = 0.91;
 
 #[derive(Debug, Clone, Copy)]
 pub struct EngineConfig {
@@ -196,6 +199,7 @@ pub struct Engine<'out> {
     fill_masks: Vec<crate::raster::Templates>,
     // Closest feasible oversized strip for an independent final repair.
     blocked: Option<SPSolution>,
+    pub(crate) close: Option<Approach>,
     pub(crate) fine: crate::contact::Outline<'out>,
     rng: Xoshiro256PlusPlus,
     /// portfolio mode: best layout found by any search (None = single search)
@@ -291,6 +295,7 @@ impl Engine<'_> {
             n_cap,
             set_fraction: problem.set_area() / (problem.length * problem.width),
             blocked: None,
+            close: None,
             fine: crate::contact::Outline::new(problem,(sep - cfg.margin) as f64),
             fill_masks: (0..problem.types.len()).map(|_| Default::default()).collect(),
             rng: Xoshiro256PlusPlus::seed_from_u64(cfg.seed),
@@ -333,8 +338,25 @@ impl Engine<'_> {
         Some(prob.place_item(SPPlacement { item_idx, d_transf: dt }))
     }
 
+    /// Seek a single multi-set checkpoint before constructing lower counts one at a time.
+    /// The standard row catalog does not advance the main placement stream.
+    pub fn first_rows(&self, deadline: Instant) -> Result<Option<Found>> {
+        let n = self.n_cap * 3 / 4;
+        let now = Instant::now();
+        if !self.cfg.rot_rect || n < 2 || now >= deadline { return Ok(None); }
+        let until = now + deadline.saturating_duration_since(now).mul_f64(0.05)
+            .min(std::time::Duration::from_secs_f64(self.cfg.fast_secs));
+        let Some(mut prob) = self.row_candidate(n, 0, crate::rows::Sampling::Standard,
+            0.06, &OnceLock::new(), until, self.target_width)?
+        else { return Ok(None); };
+        if prob.strip_width() > self.target_width { return Ok(None); }
+        prob.change_strip_width(self.target_width)?;
+        info!("[FIRST] initial layout with {n} sets");
+        Ok(Some(Found { n, sol: prob.save() }))
+    }
+
     /// Stage 1: add complete sets greedily at the sheet length until one does not fit.
-    pub fn greedy_fill(&mut self, deadline: Instant) -> Result<Found> {
+    pub fn greedy_fill(&mut self, deadline: Instant, mut report: impl FnMut(&Found)) -> Result<Found> {
         let mut prob = SPProblem::new(self.instance.clone())?;
         prob.change_strip_width(self.target_width)?;
         let mut n = 0;
@@ -353,6 +375,7 @@ impl Engine<'_> {
                 }
             }
             n += 1;
+            report(&Found { n, sol: prob.save() });
         }
         info!("[GREEDY] {n} sets placed by left-bottom fill");
         Ok(Found { n, sol: prob.save() })
@@ -438,6 +461,15 @@ impl Engine<'_> {
         Ok(Some(prob))
     }
 
+    /// Refill uses the priority values only as a stable sort key, so
+    /// two permutations of the remaining kinds with identical pressure
+    /// generate the same raster search from the same initial RNG state.
+    fn fill_key(kinds: &[usize], priority: &[f32], weight: f64) -> (u64, Vec<usize>) {
+        let mut order = kinds.to_vec();
+        order.sort_by(|&a, &b| priority[b].total_cmp(&priority[a]));
+        (weight.to_bits(), order)
+    }
+
     fn refill_rows(
         &self, n: usize, prob: &mut SPProblem, plan: (usize, crate::rows::Sampling),
         cache: &OnceLock<Option<crate::rows::Catalog>>, until: Instant,
@@ -450,6 +482,32 @@ impl Engine<'_> {
         let short = before <= self.target_width * 1.03;
         let mut original = None;
         let mut attempts = 0;
+        let mut seen = std::collections::BTreeSet::new();
+        if Instant::now() >= until || before <= self.target_width * 1.012 {
+            return Ok(None);
+        }
+        // Every permutation starts at the same fixed rows. Paint those
+        // rows once, then give each worker an independent board, layout,
+        // mask cursor and RNG state.
+        let mut fixed = SPProblem::new(self.instance.clone())?;
+        fixed.change_strip_width(1.22 * self.target_width)?;
+        let mut left = self.row_counts(n);
+        let Some(cat) = cache.get_or_init(|| crate::rows::catalog(
+            &fixed, &left, self.target_width, plan.1, until, false,
+        )) else { return Ok(None); };
+        if crate::rows::build(&mut fixed, &mut left, cat, plan.0.saturating_sub(1)).is_none() {
+            return Ok(None);
+        }
+        let Some(occupancy) = crate::raster::Grid::new(&fixed) else { return Ok(None); };
+        let mut kinds = Vec::new();
+        let mut order = Vec::new();
+        for &id in &self.set_items {
+            if left[id] > 0 {
+                kinds.push(id);
+                order.extend(std::iter::repeat_n(id, std::mem::take(&mut left[id])));
+            }
+        }
+        let mut repeated = 0;
         for i in 0..36 {
             if Instant::now() >= until || prob.strip_width() <= self.target_width * 1.012 {
                 break;
@@ -472,18 +530,36 @@ impl Engine<'_> {
             let a = perturb(i * 2);
             let b = perturb(i * 2 + 1);
             let bound = prob.strip_width();
-            let build = |v: &(Vec<f32>, f64)| {
-                self.row_variant(n, plan, v.1, cache, until, bound, Some(&v.0), None, 0.)
+            // Bound only decreases in this loop. An earlier pruned fill
+            // cannot start winning against a shorter incumbent. Still
+            // draw both perturbations to preserve later trials.
+            let fresh = [&a,&b].map(|v| seen.insert(Self::fill_key(&kinds, &v.0, v.1)));
+            repeated += usize::from(!fresh[0]) + usize::from(!fresh[1]);
+            let build = |v: &(Vec<f32>, f64)| -> Result<Option<SPProblem>> {
+                if Instant::now() >= until { return Ok(None); }
+                let mut q = fixed.clone();
+                let mut items = order.clone();
+                items.sort_by(|&a,&b| v.0[b].total_cmp(&v.0[a]));
+                if self.fill_prepared(&mut q, &items, until, v.1, bound, 0., occupancy.clone()).is_none() {
+                    return Ok(None);
+                }
+                q.fit_strip()?;
+                info!("[ROW] {n} sets at {:.1}, rank {}", q.strip_width(), plan.0);
+                Ok(Some(q))
             };
-            let (first, second) = if self.cfg.threads >= 2 {
+            let (first, second) = if self.cfg.threads >= 2 && fresh == [true,true] {
                 std::thread::scope(|scope| {
                     let worker = std::thread::Builder::new().spawn_scoped(scope, || build(&b));
                     let first = build(&a);
-                    let second = worker.ok().map(|w| w.join().expect("gap search failed"));
-                    (first, second)
+                    let second = match worker {
+                        Ok(w) => w.join().expect("gap search failed"),
+                        Err(_) => build(&b),
+                    };
+                    (first, Some(second))
                 })
             } else {
-                (build(&a), Some(build(&b)))
+                let first = if fresh[0] { build(&a) } else { Ok(None) };
+                (first, fresh[1].then(|| build(&b)))
             };
             for ((priority, pressure), candidate) in [(a, Some(first)), (b, second)] {
                 attempts += 1;
@@ -506,6 +582,7 @@ impl Engine<'_> {
             info!("[ROW] retain original after {:.1}mm gain", before - prob.strip_width());
             *prob = previous;
         }
+        if repeated > 0 { info!("[ROW] skipped {repeated} equivalent permutations"); }
         info!("[ROW] refill {attempts} attempts {before:.1} -> {:.1}", prob.strip_width());
         Ok((prob.strip_width() < before).then_some((best, weight)))
     }
@@ -587,9 +664,9 @@ impl Engine<'_> {
 
     /// Evaluate two adjacent ranks within the existing thread budget.
     /// Use rank order for selection even when the second fill finishes first.
-    fn pair_fills(
-        &self, rank: usize, build: impl Fn(usize) -> Result<Option<SPProblem>> + Sync,
-    ) -> Result<[Option<SPProblem>; 2]> {
+    fn pair_fills<T: Send>(
+        &self, rank: usize, build: impl Fn(usize) -> Result<Option<T>> + Sync,
+    ) -> Result<[Option<T>; 2]> {
         if self.cfg.threads < 2 { return Ok([build(rank)?, build(rank + 1)?]); }
         std::thread::scope(|scope| {
             let worker = std::thread::Builder::new().spawn_scoped(scope, || build(rank + 1));
@@ -671,8 +748,9 @@ impl Engine<'_> {
         use crate::rows::Sampling;
         let now=Instant::now();
         let left=end.saturating_duration_since(now).as_secs_f64();
-        if left < 2.0*self.cfg.sep_cap_min+self.cfg.fast_secs ||
-            n as f64*self.set_fraction > 0.925 { return Ok(None); }
+        if n > self.n_cap || left < 2.0*self.cfg.sep_cap_min+self.cfg.fast_secs {
+            return Ok(None);
+        }
         let counts=self.row_counts(n);
         let compact: f32 = counts.iter().enumerate().map(|(i,&copies)| {
             let p=self.instance.item(i).shape_cd();
@@ -731,7 +809,7 @@ impl Engine<'_> {
         // the shortest verified strip with the remaining time.
         self.blocked=None;
         let initial = sep.prob.save();
-        if let Some(sol) = self.compress_with_rebuild(&mut sep, end, None, Cut::LastRow(n), false) {
+        if let Some(sol) = self.compress_with_rebuild(&mut sep, end, None, Cut::Complete(n), false) {
             return Ok(Some(Found{n,sol}));
         }
         if Instant::now() >= end || self.fine.saved(n) {return Ok(None)}
@@ -950,6 +1028,78 @@ impl Engine<'_> {
             if preferred.1 == Sampling::Finite && finite.is_some() {
                 chosen = OnceLock::from(finite);
             }
+            // Keep the best panel order. Refill its pockets with continuous
+            // x coordinates at two different vertical discretizations.
+            let now = Instant::now();
+            let room = sample_until.saturating_duration_since(now);
+            if prob.strip_width() > self.target_width
+                && room.as_secs_f64() > 0.45 * self.cfg.fast_secs
+                && let Some(Some(catalog)) = chosen.get()
+            {
+                let end = now + room.mul_f64(0.36).min(std::time::Duration::from_secs(2));
+                let old = prob.strip_width();
+                let fill = |i: usize| self.sliced_fill(n, catalog, preferred.0, [2., 1.][i], old, end);
+                let results = self.pair_fills(0, fill)?;
+                if let Some(next) = results.into_iter().flatten()
+                    .min_by(|a,b| a.strip_width().total_cmp(&b.strip_width()))
+                    && (next.strip_width() <= self.target_width
+                        || next.strip_width() + self.target_width * 0.5 * self.cfg.step_min < old)
+                {
+                    info!("[SLICE] {n} sets at {old:.2} -> {:.2}", next.strip_width());
+                    if old <= self.target_width * 1.04 { alternate = Some(prob.save()); }
+                    prob = next;
+                    if prob.strip_width() <= self.target_width {
+                        prob.change_strip_width(self.target_width)?;
+                        return Ok(Some(Found { n, sol: prob.save() }));
+                    }
+                }
+            }
+            // A good preliminary fill can hide an entire family of
+            // different stacks. Keep the GPU result while the CPU finishes
+            // the shape changes justified by the first layout.
+            #[cfg(iu_cuda)]
+            let mut pending_fill = None;
+            // A device proposal competes against a complete CPU fill.
+            // Give back the lease before the two separator workers resume.
+            #[cfg(iu_cuda)]
+            {
+                let now = Instant::now();
+                let room = sample_until.saturating_duration_since(now);
+                // On long contractions the number of nominal wall
+                // moves can cost the whole window. Protect one CPU
+                // separation attempt per move before bidding for CUDA.
+                // This can only change which construction we compress.
+                let strides = (prob.strip_width() / self.target_width - 1.) / self.cfg.step_init;
+                let reserve = f64::from(strides.ceil()) * self.cfg.sep_cap_min;
+                if prob.strip_width() > self.target_width && room.as_secs_f64() >= 3.0
+                    && deadline.saturating_duration_since(now).as_secs_f64() >= reserve + 3.
+                    && let Some(Some(cat)) = chosen.get()
+                {
+                    let end = now + room.mul_f64(0.48).min(std::time::Duration::from_secs(3));
+                    let before = prob.strip_width();
+                    if let Some(candidate) = self.batch_fill(n, cat, preferred.0, before, end)?
+                        && (candidate.strip_width() <= self.target_width
+                            || candidate.strip_width() + 0.5 * self.cfg.step_min * self.target_width < before)
+                    {
+                        let mut candidate = candidate;
+                        if candidate.strip_width() <= self.target_width {
+                            candidate.change_strip_width(self.target_width)?;
+                            return Ok(Some(Found { n, sol: candidate.save() }));
+                        }
+                        // With a long contraction ahead, compare the
+                        // complete CPU and device routes. A marginally
+                        // shorter fill can be more rigid than the other.
+                        if before > self.target_width * (1. + 2. * self.cfg.step_init)
+                            && candidate.strip_width() > self.target_width * (1. + self.cfg.step_init)
+                        {
+                            pending_fill = Some(candidate);
+                        } else {
+                            if before <= self.target_width * 1.04 { alternate = Some(prob.save()); }
+                            prob = candidate;
+                        }
+                    }
+                }
+            }
             // When an angular sweep already found a close skeleton,
             // try to settle a provisional fill before reordering the gaps.
             let now=Instant::now();
@@ -982,8 +1132,18 @@ impl Engine<'_> {
             // Four separator windows per nominal shift leave room
             // for a second fill order and still cover the contraction.
             let allowance = (4.0 * self.cfg.sep_cap_min * f64::from(strides)).max(5.0 * self.cfg.sep_cap_min);
+            // When the stack does most of the work, spending a short
+            // interval to spread the small pieces can avoid a stiff
+            // column that blocks subsequent pressure transfer.
+            let spread = strides > 2. && left.as_secs_f64() > self.cfg.sep_cap_min
+                && chosen.get().and_then(Option::as_ref).is_some_and(|cat| {
+                    let area = self.set_items.iter().map(|&id|
+                        self.instance.items[id].0.shape_cd().area()).sum::<f32>() * n as f32;
+                    cat.concentrated(preferred.0, self.set_items.len() * n, area)
+                });
             let medium = prob.strip_width() > self.target_width * 1.021
-                && left.as_secs_f64() > allowance;
+                && (left.as_secs_f64() > allowance || spread);
+            if spread { info!("[ROW] spreading fillers on a concentrated stack"); }
             if medium || (prob.strip_width() > self.target_width * 1.03
                 && left.as_secs_f64() > 3.0 * self.cfg.sep_cap_min)
             {
@@ -1271,6 +1431,19 @@ impl Engine<'_> {
                     }
                 }
             }
+            #[cfg(iu_cuda)]
+            if let Some(other) = pending_fill {
+                info!("[ROW] compare refined {:.2} with device {:.2}", prob.strip_width(), other.strip_width());
+                // Stay with the refined CPU layout on a difference
+                // below one fine separation step. Any actual fit was
+                // already returned at the time of discovery.
+                if other.strip_width() + self.cfg.step_min * self.target_width < prob.strip_width() {
+                    alternate = Some(prob.save());
+                    prob = other;
+                } else if alternate.as_ref().is_none_or(|old| other.strip_width() < old.strip_width()) {
+                    alternate = Some(other.save());
+                }
+            }
             info!("[ROW] best complete width {:.1}", prob.strip_width());
         }
         if prob.strip_width() <= self.target_width {
@@ -1302,7 +1475,7 @@ impl Engine<'_> {
                 info!("[ROW] intermediate width {halfway:.1}");
             }
         }
-        let row = if diversify && self.last_row(n) { Cut::LastRow(n) } else { Cut::Row };
+        let row = if diversify { Cut::Complete(n) } else { Cut::Row };
         let cut = if diversify { row } else { Cut::Strip };
         let primary = self.compress_with_rebuild(&mut sep, deadline, None, cut, alternate.is_some());
         if primary.is_some() || Instant::now() >= deadline || self.shared_n() >= n {
@@ -1436,6 +1609,8 @@ impl Engine<'_> {
             let (wx, wy) = (bb.x_max - bb.x_min, bb.y_max - bb.y_min);
             let (lo, hi) = (split - bb.x_min, split + delta - wx - bb.x_min);
             let tx = if hi > lo { self.rng.random_range(lo..hi) } else { split + 0.5 * (delta - wx) - bb.x_min };
+            // This orientation may be wider than the opened strip.
+            if w0 + delta - bb.x_max < -bb.x_min { return Ok(None); }
             let tx = tx.clamp(-bb.x_min, w0 + delta - bb.x_max);
             let ty = if self.height > wy { self.rng.random_range(-bb.y_min..self.height - bb.y_max) } else { -bb.y_min };
             prob.place_item(SPPlacement { item_idx, d_transf: DTransformation::new(rot, (tx, ty)) });
@@ -1507,13 +1682,17 @@ impl Engine<'_> {
     fn raster_fill(
         &self, prob: &mut SPProblem, order: &[usize], deadline: Instant, weight: f64, bound: f32, contour: f64,
     ) -> Option<(f64, usize)> {
-        use crate::raster::Grid;
+        let grid = crate::raster::Grid::with_envelopes(prob, contour > 1.)?;
+        self.fill_prepared(prob, order, deadline, weight, bound, contour, grid)
+    }
+
+    fn fill_prepared(
+        &self, prob: &mut SPProblem, order: &[usize], deadline: Instant,
+        weight: f64, bound: f32, contour: f64, mut grid: crate::raster::Grid,
+    ) -> Option<(f64, usize)> {
         use sparrow::eval::sample_eval::SampleEvaluator;
         use sparrow::sample::coord_descent::{refine_coord_desc, CDConfig};
         use std::collections::HashMap;
-
-        // Use the envelope fit only in the strongest contour pass.
-        let mut grid = Grid::with_envelopes(prob, contour > 1.0)?;
         let mut masks = HashMap::new();
         let mut rng = self.rng.clone();
         let mut hits = 0;
@@ -1584,10 +1763,6 @@ impl Engine<'_> {
         let raster_ms = raster_start.elapsed().as_secs_f64() * 1000.0;
         info!("[RASTER] base_width={base_width:.3} raster_width={raster_width:.3} base_ms={base_ms:.3} raster_ms={raster_ms:.3} search_ms={search_ms:.3} hits={hits} pieces={}", order.len());
         Ok(Some(if raster_width < base_width { prob } else { baseline }))
-    }
-
-    fn last_row(&self, n: usize) -> bool {
-        n >= self.n_cap || (n + 1) as f64 * self.set_fraction > MAX_NEXT_ROW_DENSITY
     }
 
     pub fn grow(&mut self, start: Found, deadline: Instant, mut report: impl FnMut(&Found)) -> Result<Found> {
@@ -1713,10 +1888,9 @@ impl Engine<'_> {
             // changing all of the row pitches together. Before spending
             // several cuts on one set, test the strongest fine-angle
             // stack for two. A failed preview consumes no random draws.
-            let forecast = (n_try + 1) as f64 * self.set_fraction;
             if rebuild && gap > 2.0 * self.cfg.step_init
                 && f64::from(gap) < self.set_fraction
-                && (0.85..=0.90).contains(&forecast)
+                && n_try < self.n_cap
                 && deadline.saturating_duration_since(Instant::now()).as_secs_f64()
                     > self.cfg.sep_cap_min
             {
@@ -1731,13 +1905,6 @@ impl Engine<'_> {
                     info!("[ROW] direct double jump reached {} sets", best.n);
                     report(&best);
                     last_gain = Instant::now();
-                    // Follow the same continuation rule as a complete
-                    // reconstruction that succeeded before the first cut.
-                    let next = (best.n + 1) as f64 * self.set_fraction;
-                    let left = finish.saturating_duration_since(last_gain).as_secs_f64();
-                    if next > 0.91 || left < 6.0 * self.cfg.sep_cap_min + 2.0 * self.cfg.fast_secs {
-                        return Ok(best);
-                    }
                     continue;
                 }
             }
@@ -1789,11 +1956,10 @@ impl Engine<'_> {
                 info!("[ROW] rebuild instead of long append, gap {gap:.3}, crowded={crowded}");
                 break;
             }
-            // If the next two complete sets would already fill most
-            // of the sheet, cheaply test a more compact single set first.
+            // Test a more compact reconstruction before a long contraction.
             // Preserve the append and its RNG on every failed preview.
             if rebuild && gap > 3.0*self.cfg.step_init
-                && f64::from(gap) < self.set_fraction && forecast > 0.91
+                && f64::from(gap) < self.set_fraction
                 && room > 4.0*self.cfg.sep_cap_min
             {
                 let now = Instant::now();
@@ -1886,7 +2052,7 @@ impl Engine<'_> {
             let started = Instant::now();
             self.blocked = None;
             let next = self.rows_fill(best.n + 1, finish, true, best.n)?;
-            if next.is_none() && self.last_row(last_rebuild) && self.fine.saved(last_rebuild) {
+            if next.is_none() && self.fine.saved(last_rebuild) {
                 break;
             }
             let next = if next.is_none() && Instant::now() < finish
@@ -1896,7 +2062,9 @@ impl Engine<'_> {
                 let mut prob = SPProblem::new(self.instance.clone())?;
                 prob.restore(&last);
                 let sep = Separator::new(prob, self.rng.clone(), self.sep_config());
-                crate::contact::unlock(&sep, self.target_width, finish, &mut self.fine)
+                let repair_end = finish.min(Instant::now()
+                    + std::time::Duration::from_secs_f64(12. * self.cfg.sep_cap_min));
+                crate::contact::unlock_with_finish(&sep, self.target_width, repair_end, finish, &mut self.fine)
                     .map(|sol| Found { n: best.n + 1, sol })
             } else { next };
             let Some(found) = next else { break };
@@ -1910,50 +2078,25 @@ impl Engine<'_> {
             let now = Instant::now();
             let elapsed = now.saturating_duration_since(started).as_secs_f64();
             let minimum = 6.0 * self.cfg.sep_cap_min + 2.0 * self.cfg.fast_secs;
-            let density = (best.n + 1) as f64 * self.set_fraction;
             let left = finish.saturating_duration_since(now).as_secs_f64();
-            if self.last_row(best.n) || left < minimum.max(1.2 * elapsed) {
-                break;
-            }
-            if density > 0.89 {
-                // Require spare time for row fitting and an optimistic
-                // sequence of shifts. Very dense goals are worth pursuing
-                // when even the first complete layout is fairly short.
-                let preview = finish.min(now + std::time::Duration::from_secs_f64(
-                    self.cfg.sep_cap_min,
-                ));
-                let Some(test) = self.row_candidate(best.n + 1, 0, crate::rows::Sampling::Standard,
-                    0.06, &OnceLock::new(), preview, f32::INFINITY)?
-                else { break };
-                let mut gap = (test.strip_width() / self.target_width - 1.0).max(0.0);
-                // A reconstruction that needed no contraction can
-                // finish well ahead of the next-set forecast. Check a
-                // tighter pitch before ruling out that denser stack.
-                if gap > 7.5 * self.cfg.step_init && elapsed < self.cfg.sep_cap_min
-                    && left > 2.0 * minimum && Instant::now() < preview
-                    && let Some(tight) = self.row_candidate(best.n + 1, 1,
-                        crate::rows::Sampling::Tight, 0.06, &OnceLock::new(), preview,
-                        test.strip_width())?
-                {
-                    // A long ordinary preview still calls for a large
-                    // time allowance if the tighter version also needs
-                    // multiple large cuts. Prefer to reopen the search
-                    // when its contraction is already within reach.
-                    let need = (tight.strip_width() / self.target_width - 1.0).max(0.0);
-                    if need <= 3.0 * self.cfg.step_init {
-                        gap = gap.min(need);
-                    }
-                    info!("[ROW] tight preview at {:.1}", tight.strip_width());
+            if left < minimum.max(1.2 * elapsed) { break; }
+            // After a successful stack, compare diagonal arrangements
+            // before another long contraction of parallel rows. Failure
+            // leaves the ordinary reconstruction and stream available.
+            if best.n < self.n_cap {
+                let prior = self.rng.clone();
+                let span = (left * 0.4).min(15. * self.cfg.sep_cap_min);
+                let until = finish.min(now + std::time::Duration::from_secs_f64(span));
+                if let Some(advanced) = self.diagonal_jump(best.n + 1, until)? {
+                    best = advanced;
+                    report(&best);
+                } else if self.fine.saved(best.n + 1) {
+                    break;
+                } else {
+                    self.rng = prior;
                 }
-                let cuts = f64::from(gap / self.cfg.step_init);
-                // Very dense layouts regularly descend to fine cuts.
-                // Reserve one full capped fine-cut window per nominal
-                // shift before starting a new independent row search.
-                let allowance = minimum + cuts * (3.0 * self.cfg.sep_cap_min);
-                info!("[ROW] dense preview at {:.1}, allowance {allowance:.2}s", test.strip_width());
-                if cuts > 7.5 || (gap > 0.0 && left < allowance.max(2.0 * elapsed)) { break; }
             }
-            info!("[ROW] continuing after early success at next density {density:.4}");
+            info!("[ROW] continuing reconstruction for {} sets", best.n + 1);
         }
         if rebuild && best.n > 0 && best.n < self.n_cap && last_rebuild<=best.n
             && let Some(advanced)=self.diagonal_jump(best.n+1,finish)?
@@ -2038,10 +2181,10 @@ impl Engine<'_> {
         {
             return true;
         }
-        // No further growth will use this strip. Once the exact output is
-        // on disk, LP and a second contact repair can only tie that count.
-        if let Cut::LastRow(n) = cut && self.fine.saved(n) {
-            info!("[ROW] final target of {n} sets already written");
+        // The writer can seed a fresh search for an additional set.
+        // Repeating this repair would only duplicate a saved count.
+        if let Cut::Complete(n) = cut && self.fine.saved(n) {
+            info!("[ROW] current target of {n} sets already written");
             return false;
         }
         if (sep.prob.strip_width() as f64) > self.target_width as f64 * (1.0 + lp.near) {
@@ -2106,6 +2249,8 @@ impl Engine<'_> {
         let mut previous_repair = false;
         let mut repair_run = 0;
         let mut approach: Option<SPSolution> = None;
+        #[cfg(iu_cuda)]
+        let mut gpu_until = 5.0 * self.cfg.step_min * self.target_width;
         let mut retraced = false;
         let mut adopted_at_width = 0usize;
         let mut from_adoption = false;
@@ -2130,6 +2275,10 @@ impl Engine<'_> {
             }
             if Instant::now() >= deadline {
                 return None;
+            }
+            if row_cut && self.shared.is_none() {
+                Approach::remember(&mut self.close,n_here,&last_feasible,self.target_width,
+                    self.target_width*(self.set_fraction as f32).min(2.*self.cfg.step_init));
             }
             if w_feas < stall_w * (1.0 - 0.0005) {
                 (stall_w, stall_t) = (w_feas, Instant::now());
@@ -2181,6 +2330,19 @@ impl Engine<'_> {
                 pool.clear();
                 adopted_at_width = 0;
                 from_adoption = false;
+            }
+            // Switch methods after repeated failures at the same width.
+            if row_cut && !fresh && !has_alternate && pool.len() >= 6
+                && deadline.saturating_duration_since(Instant::now()).as_secs_f64()
+                    > 4. * self.cfg.sep_cap_min
+            {
+                if w_feas < self.target_width * (1. + 1.5 * self.cfg.step_init)
+                    && self.blocked.as_ref().is_none_or(|old| old.strip_width() > w_feas)
+                {
+                    self.blocked = Some(last_feasible);
+                }
+                info!("[ROW] switching after repeated failures at {w_next:.1}");
+                return None;
             }
             // close to the target: fewer but more thorough separation iterations
             if !intense && self.cfg.intense_frac > 0.0 && w_feas <= self.target_width * (1.0 + self.cfg.intense_frac) {
@@ -2565,7 +2727,9 @@ impl Engine<'_> {
                 let end = deadline.min(Instant::now()
                     + std::time::Duration::from_secs_f64(self.cfg.sep_cap_min));
                 info!("[ROW] recovering long cut with residual {loss:.2} at {w_next:.1}");
-                let recovered = crate::contact::unlock(sep,self.target_width,end, &mut self.fine);
+                let recovered = crate::contact::unlock_with_finish(
+                    sep, self.target_width, end, deadline, &mut self.fine,
+                );
                 sep.prob.restore(&live);
                 if recovered.is_some() { return recovered; }
                 relaxed = true;
@@ -2635,7 +2799,9 @@ impl Engine<'_> {
                         relaxed = true;
                         let end = deadline.min(Instant::now()
                             + std::time::Duration::from_secs_f64(2.0*self.cfg.sep_cap_min));
-                        if let Some(sol) = crate::contact::unlock(sep,self.target_width,end, &mut self.fine) {
+                        if let Some(sol) = crate::contact::unlock_with_finish(
+                            sep, self.target_width, end, deadline, &mut self.fine,
+                        ) {
                             return Some(sol);
                         }
                     }
@@ -2674,7 +2840,22 @@ impl Engine<'_> {
                 step = if dt < fast {
                     (step * 1.3).min(self.cfg.step_max)
                 } else if dt > self.cfg.slow_secs {
-                    (step * 0.6).max(self.cfg.step_min)
+                    // A successful cut can be followed immediately by a
+                    // substantial compaction. Count that extra progress
+                    // before treating the separator as slow. Keep the
+                    // wall-clock caps on this and subsequent attempts.
+                    let bonus = width - last_feasible.strip_width();
+                    let advance = (w_feas - width).max(self.cfg.step_min * w_feas);
+                    let rate = (bonus / advance).min(0.5);
+                    if row_cut && bonus >= self.cfg.step_min * w_feas
+                        && dt <= self.cfg.slow_secs * (1. + f64::from(rate))
+                        && step > self.cfg.step_min
+                    {
+                        info!("[RATE] advanced {advance:.1} + {bonus:.1} mm, held step {step:.5}");
+                        step
+                    } else {
+                        (step * 0.6).max(self.cfg.step_min)
+                    }
                 } else {
                     step
                 };
@@ -2682,6 +2863,23 @@ impl Engine<'_> {
             }
             info!("[CMPR] infeasible at width {:.1} (step {:.3}%, {dt:.2}s, loss {loss:.3})", sep.prob.strip_width(), step * 100.0);
             consecutive += 1;
+            // A jammed row near the target is a useful seed for an
+            // independent population of continuous, full-sheet poses.
+            // A busy device never blocks the ordinary CPU search.
+            #[cfg(iu_cuda)]
+            if row_cut && w_feas - self.target_width <= gpu_until
+                && (step <= 0.6 * self.cfg.step_min || consecutive > 1
+                    || w_feas - self.target_width < 2.5 * self.cfg.step_min * self.target_width)
+                && deadline.saturating_duration_since(Instant::now()).as_secs_f64() > 4.
+                && crate::BEST_N.load(std::sync::atomic::Ordering::SeqCst) > 0
+                && let Some(saved) = self.fine.gpu_compress(
+                    &last_feasible, n_here, w_feas - self.target_width, deadline, self.cfg.seed,
+                )
+            {
+                // Only reconsider this chain after a substantial CPU advance.
+                gpu_until = 0.48 * (w_feas - self.target_width);
+                if saved { return None; }
+            }
             // Count a shortened enlarged-stride trial as one nominal
             // failed separation when detecting a stall at this width.
             if window.is_some() && step > self.cfg.step_init && dt >= cap {
@@ -3312,7 +3510,12 @@ mod tests {
             PieceType { id: "circle".into(), quantity: 1, area: std::f64::consts::PI * 400.0_f64.powi(2), shape: Shape::Circle(400.) },
         ] };
         let mut engine = Engine::new(&sheet, EngineConfig::default()).unwrap();
-        let found = engine.greedy_fill(Instant::now() + Duration::from_secs(5)).unwrap();
+        let mut written = Vec::new();
+        let found = engine.greedy_fill(Instant::now() + Duration::from_secs(5), |f| {
+            assert_eq!(f.sol.layout_snapshot().placed_items().len(), f.n * sheet.pieces_per_set());
+            written.push(f.n);
+        }).unwrap();
+        assert_eq!(written, (1..=found.n).collect_vec());
         assert!(found.n > 0);
         let placed = crate::output::placed_from_solution(&sheet, engine.shift, &found.sol);
         assert_eq!(placed.len(), found.n * sheet.pieces_per_set());
@@ -3361,6 +3564,32 @@ mod tests {
         let sep = Separator::new(prob, Xoshiro256PlusPlus::seed_from_u64(1), engine.sep_config());
         assert_eq!(sep.ct.get_total_loss(), 0.0);
         (engine, sep)
+    }
+
+    #[test]
+    fn reusing_a_strip_checks_counts_dimensions_and_latest_state() {
+        let (engine,mut sep)=two_squares(EngineConfig {threads:1,..Default::default()});
+        let t=engine.target_width;
+        let mut slot=None;
+        let end=Instant::now()+std::time::Duration::from_secs(2);
+        Approach::remember(&mut slot,2,&sep.prob.save(),t,20.);
+        assert!(slot.is_none());
+        sep.prob.change_strip_width(t+8.).unwrap();
+        Approach::remember(&mut slot,2,&sep.prob.save(),t,5.);
+        assert!(slot.is_none());
+        Approach::remember(&mut slot,2,&sep.prob.save(),t,10.);
+        let saved=slot.as_ref().unwrap();
+        for turn in [false,true] {
+            assert_eq!(saved.rebuild(&engine,turn,end).unwrap().layout().placed_items().len(),2);
+        }
+        assert!(saved.rebuild(&engine,false,Instant::now()).is_none());
+        sep.prob.change_strip_width(t+4.).unwrap();
+        Approach::remember(&mut slot,1,&sep.prob.save(),t,20.);
+        assert_eq!(slot.as_ref().unwrap().width,t+8.);
+        Approach::remember(&mut slot,2,&sep.prob.save(),t,20.);
+        assert_eq!(slot.as_ref().unwrap().width,t+4.);
+        slot.as_mut().unwrap().n=1;
+        assert!(slot.unwrap().rebuild(&engine,false,end).is_none());
     }
 
     #[test]
@@ -3473,4 +3702,14 @@ mod tests {
             assert_eq!(worker.prob.strip_width(), engine.target_width);
         }
     }
+}
+
+#[test]
+fn refill_depends_only_on_kind_order_and_exact_pressure() {
+    let ids = [2,0,3];
+    let original = Engine::fill_key(&ids, &[4.,2.,4.,-1.], 0.025);
+    assert_eq!(original.1, ids);
+    assert_eq!(original, Engine::fill_key(&ids, &[1.,200.,2.,0.], 0.025));
+    assert_ne!(original, Engine::fill_key(&ids, &[3.,200.,2.,0.], 0.025));
+    assert_ne!(original, Engine::fill_key(&ids, &[1.,200.,2.,0.], 0.02500001));
 }

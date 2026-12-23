@@ -4,9 +4,11 @@
 
 mod convex;
 mod outline;
+#[cfg(iu_cuda)]
+pub(crate) use outline::gpu::reserve as reserve_gpu;
 pub(crate) use outline::Outline;
 mod unlock;
-pub use unlock::unlock;
+pub use unlock::{unlock, unlock_with_finish};
 
 use jagua_rs::entities::PItemKey;
 use jagua_rs::geometry::DTransformation;

@@ -1,108 +1,143 @@
-# Santa’s Pixel Atelier
+# Resonance
 
-A Christmas workshop for garment marker making. The Resonance team’s Rust solver places complete sets of pieces on a fabric sheet. The objective is to fit more complete sets while preserving the shape of each piece and a minimum gap of 1 mm between pieces.
+A solver for garment marker making, built by the Resonance team for the IU IT Hackathon 2026. It fits as many complete sets of pattern pieces as possible onto one sheet of fabric, so less cloth goes to waste.
 
-[Open Santa’s Pixel Atelier](https://santas-pixel-atelier-iu.vercel.app/)
+The solver is written in Rust and runs on an ordinary CPU, with optional CUDA acceleration. The repository also includes an independent Python checker, a benchmark runner and a web interface.
 
-## Try the atelier
+## The problem
 
-Open **How to play** for the cutting rules and suggested order. Choose **Start puzzle** to place two stockings and a scarf. Tap a pattern, rotate it as needed, then tap the cloth. Undo a move or reset the board at any time. **Compare layouts** shows a real solution computed by the solver on the same 420 × 320 mm scrap. It passed the Python checker. The grid is a simplified placement tool.
+Each input describes one garment set: a list of polygonal pieces and how many of each are needed. The fabric is 6000 × 1500 mm. A valid layout must follow these rules:
 
-**Watch demo** opens on empty fabric. Click **Place first piece** or press the right arrow. Use the left arrow to go back. **Auto-play** lets the six elves deliver the pieces. Once the elves finish the first outfit at step 15, playback switches to 2× and zooms out to the whole sheet on the next step. On the last step, **Get letter** brings up a sealed envelope. Click it to read the note from Santa & Resonance team.
+- Only complete sets count.
+- Pieces may be rotated freely but never flipped.
+- Pieces stay inside the fabric, at least 1 mm apart.
 
-The 46-step demonstration is a teaching reconstruction. The first 15 pieces use the coordinates of outfit 1 in the 24-outfit record, shown largest first. Later steps add one outfit at a time from the next available saved layout. Changes between records can reposition earlier pieces. Only 24, 25, 30, 31 and 32 are saved checkpoints with original timestamps and checker results. The other steps use estimated area and have no separate checker claims. The demo runs separately from the solver. No provisional frames are exported during a search.
+The goal is to maximize the number of complete sets, which minimizes the wasted area (WA).
 
-The music box plays a synthesized arrangement of Jingle Bells after the first interaction. The music and effects controls work separately, remember your preferences locally and suspend audio when the tab is hidden. **Run solver** starts a new search on the web or opens the local full solver when served by Python.
+## Results
 
-### Review links
+Measured on the 1,000 training cases in `data/train/`, with a 290-second solver budget and 2 CPU threads per case, sharing one NVIDIA A100. Every layout passed the checker.
 
-Open [How to play](https://santas-pixel-atelier-iu.vercel.app/how-to-play), [the puzzle](https://santas-pixel-atelier-iu.vercel.app/puzzle), [the example solution](https://santas-pixel-atelier-iu.vercel.app/compare), [the step-by-step demo](https://santas-pixel-atelier-iu.vercel.app/demo), [the timeline](https://santas-pixel-atelier-iu.vercel.app/timeline), [validation](https://santas-pixel-atelier-iu.vercel.app/checks), [the live solver](https://santas-pixel-atelier-iu.vercel.app/solver) or [Santa’s envelope](https://santas-pixel-atelier-iu.vercel.app/letter). Share the demo URL to preserve a step, for example [the first completed outfit](https://santas-pixel-atelier-iu.vercel.app/demo?step=15). The URL never includes private file contents, live results or manual placements.
+| Metric | Result |
+| --- | ---: |
+| Mean fabric utilization | **85.70%** |
+| Best case (`set_000313`) | 92.42% |
+| Complete sets | 19,884 |
+| Total wasted area (WA) | 1,287,244,001 mm² |
+| Valid layouts | 1,000/1,000 |
+| Time per case, median | 288.6 s |
+| Time per case, 95th percentile | 288.9 s |
+| Time per case, maximum | 290.0 s |
 
-### Run on Vercel
+Browse the [per-case results](docs/results/results.csv) or the [run summary](docs/results/summary.json). For the visual report (in Vietnamese), open `docs/results/report.html` in a browser. To reproduce this run, follow the [GPU benchmark guide](docs/gpu-benchmark.md). Results vary with the seed, time budget and machine load.
 
-Try **Case 531**, **Open files** or **Open folder**. Check the patterns you want to run. Set a seed and a time limit of 1–5 seconds per file. The server advertises the available thread count, capped at two per worker. Each request runs the team's compiled Linux binary on one pattern.
+## Quick start
 
-- **One file** shows the final layout and offers **Save layout JSON**.
-- **Multiple files** use one or two parallel workers. The progress bar counts completed attempts, including failures. Keep the tab open. **Stop queue** lets active requests finish and skips the rest. **Download ZIP** includes successful outputs only. A batch accepts up to 1,000 selected JSON files.
+You need Linux, Python 3.12 or newer, a C compiler and a recent stable [Rust toolchain](https://rustup.rs/). No GPU is required.
 
-Check new results independently before use. The historical replay checks only cover the saved layouts.
-
-The API accepts 6000 × 1500 mm inputs up to 64 KB with at most 20 polygon types, 40 total pieces per set, 100 vertices per piece and 1,100 possible placements by area. Use simple nondegenerate polygons with string IDs. File contents go to the hosting provider. The handler creates and removes a separate temporary directory per request. Keep confidential data offline.
-
-The hosted API and deployment scripts are maintained on the [atelier branch](https://github.com/phucvo-nino-nvd/marker-making/tree/design/atelier-english#deploy-your-own-copy). The local interface below uses the Python server.
-
-## Build and run
-
-Use Linux x86-64 or Ubuntu under WSL 2. Start in the project root. Python 3.12, Rust 1.99.1 and the musl target were used to verify this build. The first build needs internet access for dependencies.
-
-Install the system packages on Ubuntu if needed.
-
-```sh
-sudo apt-get update
-sudo apt-get install -y build-essential python3-venv musl-tools cmake curl binutils
-```
-
-Install [rustup](https://rustup.rs/) if it is missing. Then prepare the virtual environment and the binary.
-
-```sh
+```bash
+# Install the Python packages and build the solver
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-rustup toolchain install 1.99.1 --profile minimal
-rustup target add --toolchain 1.99.1 x86_64-unknown-linux-musl
-sh build.sh
+source .venv/bin/activate
+pip install -r requirements.txt
+cargo build --locked --release --manifest-path solver/Cargo.toml
+
+# Solve one case for up to 10 seconds, then check the layout
+mkdir -p runs
+./solver/target/release/nest data/train/set_000068.json runs/solution.json \
+  --time-limit 10 --threads 2 --seed 223
+python checker.py data/train/set_000068.json runs/solution.json
 ```
 
-Start the server with the team’s command.
+The checker prints `"valid": true` along with the number of sets (`n`), the wasted area in mm² (`WA`) and the utilization as a ratio from 0 to 1.
 
-```sh
-.venv/bin/python frontend/server.py
+## Usage
+
+### Command line
+
+```text
+nest <instance.json> <solution.json> [options]
 ```
 
-Open [the village](http://127.0.0.1:8000/). Keep the terminal open while solving. Press Ctrl+C to stop the service. To use a different port, run `PORT=8080 .venv/bin/python frontend/server.py` and open [port 8080](http://127.0.0.1:8080/).
+| Option | Default | Description |
+| --- | --- | --- |
+| `--time-limit SEC` | `110` | Time budget in seconds |
+| `--threads N` | Available CPUs, up to 8 | Number of worker threads |
+| `--seed N` | `1` | Random seed |
+| `--log FILE` | | Write the log to a file |
+| `-v` | | Verbose logging |
 
-The server listens on loopback. It has one shared job queue and no user accounts. Keep it local. Use trusted input files. Save outputs before restarting the server or reusing a filename.
+The best valid layout found so far is always kept on disk. The solver may finish before the time limit.
 
-### First local run
+### Web interface
 
-1. Choose **Run solver → Load case 531**. Alternatively, use **Open files** or **Open folder** and select one or more instance JSON files with distinct names.
-2. For a quick check, set **Time limit** to 5 seconds, **Threads per worker** to 1 and **Parallel workers** to 1. Choose **Run**. The default time limit is 110 seconds. The interface uses the CPU count reported by the local server to suggest worker settings and check the requested thread count.
-3. Select one file to see its **Best valid layout** or several files for the batch progress and totals. **Stop** interrupts active jobs and cancels queued jobs.
-4. Choose **Download submission** to save one JSON file or a ZIP of valid results from a batch. The download does not submit anything to the event.
+```bash
+python frontend/server.py
+```
 
-The local workspace uses the repository’s Python checker. Its status is separate from the two historical checks shown in the replay. The area-based maximum ignores packing geometry and spacing.
+Open <http://localhost:8000> in a browser, add one or more input files and choose **Run**. **Download submission** saves the finished layouts. Set `PORT` to use another port. The server has no user accounts and is meant for local use only.
 
-## Explore the replay
+### Benchmark
 
-Case 531, seed 5101, comes from the team’s Kaggle benchmark of Phúc’s solver at `c25549c3`. The replay contains five saved layouts with **24, 25, 30, 31 and 32 complete sets**. The last one contains 480 pieces. The solver saved it at 41.91 s and exited at 41.93 s. Playback speeds up after the first outfit. Different seeds, budgets and machines may produce different results.
+```bash
+python bench.py 20 2 --time-limit 110 --seed 223
+```
 
-- Select a piece to highlight its whole set. Use **By piece** or **By outfit** to switch colors. Zoom and drag to inspect a layout.
-- Use **Timeline** to inspect intermediate results. **Checks** from the cutting table follows the selected step.
-- Times and areas come from the original run. The sketch uses rounded display coordinates. The Python checker and the event demo worker evaluated the original outputs. This is not a ruling from the competition judges.
-- Use the arrow keys and Enter in the village. Use Escape to return from a view. The scenery respects reduced motion and has a pause button. The snowman marks improvements during playback.
+This runs 20 cases with 2 CPU cores each and saves the layouts, logs and `results.csv` under `runs/`. To build with CUDA and reproduce the A100 result, follow the [GPU benchmark guide](docs/gpu-benchmark.md).
 
-## Verify locally
+## File format
 
-From the project root, after building, run the Python checks and the Rust tests.
+**Input:** fabric size and pieces, in millimetres.
 
-```sh
-PYTHONPATH=. .venv/bin/python test/test_checker.py
-PYTHONPATH=. .venv/bin/python test/test_solver.py
+```json
+{
+  "L": 6000,
+  "W": 1500,
+  "pieces": [
+    { "id": "piece0", "quantity": 2, "vertices": [[0, 0], [300, 0], [300, 200], [0, 200]] }
+  ]
+}
+```
+
+**Output:** one entry per placed piece, with its final coordinates on the fabric.
+
+```json
+{
+  "placements": [
+    { "set_id": 0, "piece_id": "piece0", "vertices": [[10, 10], [310, 10], [310, 210], [10, 210]] }
+  ]
+}
+```
+
+## How it works
+
+1. **Build** a first layout by placing whole sets greedily or in rows and columns of matching pieces.
+2. **Grow** it by adding another set, which makes the layout longer than the fabric.
+3. **Compress** it back to the fabric length by resolving overlaps and closing gaps between pieces.
+4. **Validate** the layout on the original geometry in double precision, save it if it improves on the best one, and repeat.
+
+The search builds on [Sparrow](https://arxiv.org/abs/2509.13329) and the jagua-rs collision engine. In CUDA builds, the GPU evaluates additional placements and compressions. If it is busy or unavailable, the search continues on the CPU.
+
+## Project structure
+
+```text
+solver/        Rust solver, CUDA kernels and vendored libraries
+frontend/      Web interface and local server
+checker.py     Independent layout checker
+bench.py       Benchmark runner
+data/          1,000 training cases and their description
+test/          Python tests
+docs/          Proposal, results and GPU benchmark guide
+```
+
+## Tests
+
+```bash
+PYTHONPATH=. python test/test_checker.py
+PYTHONPATH=. python test/test_solver.py
 cargo test --locked --release --manifest-path solver/Cargo.toml
 ```
 
-To validate a downloaded solution, replace the last path with your file.
+## Licenses and credits
 
-```sh
-.venv/bin/python checker.py data/train/set_000531.json /path/to/solution.json
-```
-
-## Hosting and project layout
-
-The web integration starts from [marker-making at 53a3b260](https://github.com/phucvo-nino-nvd/marker-making/tree/53a3b260b0142582be4d227b67f4ed4323f2fce3). The Rust source matches that revision, including the removal of live SVG export.
-
-- `frontend/index.html`, `village.css`, `village.js`, `village.png`, `snowman.svg`, `workshop.css`, `workshop.js`, `replay.js` and `pixel-license.txt` provide the visuals, game and replay. Pixelify Sans, Fraunces and Nunito are embedded in the stylesheets. Their SIL Open Font Licenses are included in `pixel-license.txt`. Opening the HTML directly allows offline play and replay.
-- `frontend/server.py` serves the same files locally, enables the live solver link and manages jobs. `frontend/solver.html` is the live interface. A static host cannot launch the Linux executable.
-- `solver/bin/nest` is the executable produced on Linux. `solver/` contains Rust sources, dependency manifests, notices and the patched geometry libraries.
-- `data/train/` contains the training instances. The local server serves case 531 at `/sample.json`.
-
-The village illustration was generated with OpenAI image generation. The English interface, motion effects, snowman and integration were developed with AI assistance. Preserve the upstream license files and patch notes when distributing the solver. Consult the competition rules for source and AI disclosures.
+The solver's Cargo manifest declares the MIT license. Its base was imported from [iu-hackathon-2026](https://github.com/vonhatbao2205/iu-hackathon-2026). The vendored libraries keep their own licenses: [Sparrow](solver/vendor/sparrow/LICENSE) (MIT) and [jagua-rs](solver/vendor/jagua-rs/LICENSE) (MPL-2.0).

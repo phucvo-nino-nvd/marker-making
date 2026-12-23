@@ -69,12 +69,12 @@ pub(super) fn partition(p: &[Point]) -> Vec<Vec<usize>> {
 pub(super) struct Part {
     ids: Vec<usize>,
     bounds: [f64; 4],
-    normals: Vec<Point>,
+    edges: Vec<(Point, Point)>,
 }
 
 impl Part {
     pub(super) fn new(ids: &[usize], p: &[Point]) -> Self {
-        let mut out = Self { ids: ids.to_vec(), bounds: [0.; 4], normals: vec![[0.; 2]; ids.len()] };
+        let mut out = Self { ids: ids.to_vec(), bounds: [0.; 4], edges: vec![([0.; 2], [0.; 2]); ids.len()] };
         out.refresh(p);
         out
     }
@@ -82,11 +82,14 @@ impl Part {
     pub(super) fn refresh(&mut self, p: &[Point]) {
         let mut a = p[*self.ids.last().unwrap()];
         let mut bb = [a[0], a[1], a[0], a[1]];
-        for (&k, normal) in self.ids.iter().zip(&mut self.normals) {
+        // Cache each world-space endpoint next to its normal. The
+        // separating-axis loop revisits these vertices for every nearby
+        // fragment, in exactly the original partition order.
+        for (&k, edge) in self.ids.iter().zip(&mut self.edges) {
             let b = p[k];
             let (dx, dy) = (b[0]-a[0], b[1]-a[1]);
             let inv = 1.0 / (dx*dx + dy*dy).sqrt().max(1e-12);
-            *normal = [dy*inv, -dx*inv];
+            *edge = (b, [dy*inv, -dx*inv]);
             bb[0] = bb[0].min(b[0]);
             bb[1] = bb[1].min(b[1]);
             bb[2] = bb[2].max(b[0]);
@@ -110,12 +113,11 @@ struct Axis {
 }
 
 /// Check the face normals of A. Stop as soon as one axis separates by the search range.
-fn faces(a: &Part, pa: &[Point], b: &Part, pb: &[Point], reverse: bool, range: f64, best: &mut Axis) -> bool {
-    for (&k, &n) in a.ids.iter().zip(&a.normals) {
-        let anchor = pa[k];
+fn faces(a: &Part, b: &Part, reverse: bool, range: f64, best: &mut Axis) -> bool {
+    for &(anchor, n) in &a.edges {
         let mut gap = f64::INFINITY;
-        for &j in &b.ids {
-            gap = gap.min(dist(pb[j], anchor, n));
+        for &(point, _) in &b.edges {
+            gap = gap.min(dist(point, anchor, n));
             if gap <= best.gap {
                 break;
             }
@@ -139,15 +141,14 @@ pub(super) fn add(bodies: &[Body], i: usize, j: usize, range: f64, rows: &mut Ve
                 continue;
             }
             let mut axis = Axis { gap: f64::NEG_INFINITY, anchor: [0.;2], normal: [0.;2], reverse: false };
-            if !faces(u, &a.pts, v, &b.pts, false, range, &mut axis)
-                || !faces(v, &b.pts, u, &a.pts, true, range, &mut axis)
+            if !faces(u, v, false, range, &mut axis)
+                || !faces(v, u, true, range, &mut axis)
             {
                 continue;
             }
             let (first, other, vertices) = if axis.reverse { (i, j, u) } else { (j, i, v) };
             let n = axis.normal;
-            for &k in &vertices.ids {
-                let p = bodies[first].pts[k];
+            for &(p, _) in &vertices.edges {
                 let gap = dist(p, axis.anchor, n);
                 if gap < range && gap <= axis.gap + 2.0 {
                     rows.push(Contact::new(
@@ -186,8 +187,8 @@ mod tests {
         let a = Part::new(&[0,1,2,3], &h);
         let b = Part::new(&[0,1,2,3], &v);
         let mut axis = Axis { gap: f64::NEG_INFINITY, anchor: [0.;2], normal: [0.;2], reverse: false };
-        assert!(faces(&a,&h,&b,&v,false, 1., &mut axis));
-        assert!(faces(&b,&v,&a,&h,true, 1., &mut axis));
+        assert!(faces(&a,&b,false, 1., &mut axis));
+        assert!(faces(&b,&a,true, 1., &mut axis));
         assert_eq!(axis.gap, -3.0);
     }
 }

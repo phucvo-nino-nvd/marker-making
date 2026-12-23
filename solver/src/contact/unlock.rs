@@ -154,7 +154,95 @@ fn exchange(
     None
 }
 
+/// A stalled displacement sometimes has several plausible destinations.
+/// Rank the induced blocker sets before committing any motion. All other
+/// copies remain fixed, including the proposed target during repacking.
+fn release_bay(
+    prob: &SPProblem, bodies: &mut [Body], force: &[f64], cache: &[Templates],
+    epoch: usize, deadline: Instant,
+) -> Option<usize> {
+    let item = |i: usize| prob.instance().item(bodies[i].item);
+    let area = |i| item(i).shape_cd().area();
+    let mut order: Vec<_> = (0..bodies.len()).filter(|&i| force[i] > 0.).collect();
+    let load = |i: usize| force[i] / f64::from(area(i)).sqrt().max(1.);
+    order.sort_by(|&a,&b| load(b).total_cmp(&load(a)));
+    let shapes: Vec<_> = bodies.iter().enumerate().map(|(i,b)|
+        item(i).shape_cd().transform_clone(&pose(b).compose())
+    ).collect();
+    let mut used = Vec::new();
+    for idx in order {
+        let kind = bodies[idx].item;
+        if used.contains(&kind) { continue; }
+        if used.len() >= 4 || Instant::now()>=deadline { return None; }
+        used.push(kind);
+        let threshold = area(idx) * 0.81;
+        let mut fixed = Grid::new(prob)?;
+        let mut soft = Grid::new(prob)?;
+        for (i,shape) in shapes.iter().enumerate() {
+            if area(i) < threshold { soft.add(shape); } else { fixed.add(shape); }
+        }
+        fixed.erode();
+        let masks = cache[kind].for_grid(item(idx), &fixed);
+        let mut proposals = Vec::new();
+        for dt in fixed.openings(&soft, &masks, epoch, deadline) {
+            if Instant::now()>=deadline { return None; }
+            let trial = item(idx).shape_cd().transform_clone(&dt.compose());
+            let mut covered = Grid::new(prob)?;
+            covered.add(&trial);
+            let b = trial.bbox();
+            let mut blockers = Vec::new();
+            let mut price = 0.;
+            for (i,shape) in shapes.iter().enumerate() {
+                if area(i) >= threshold { continue; }
+                let a = shape.bbox();
+                if a.x_min < b.x_max && a.x_max > b.x_min
+                    && a.y_min < b.y_max && a.y_max > b.y_min && covered.intersects(shape)
+                {
+                    blockers.push(i);
+                    price += area(i) + 0.06 * area(idx);
+                }
+            }
+            if blockers.len() <= 12 {
+                proposals.push((price,blockers,dt,trial));
+            }
+        }
+        proposals.sort_by(|a,b|a.0.total_cmp(&b.0));
+        for (_,mut blockers,dt,trial) in proposals.into_iter().take(4) {
+            if Instant::now()>=deadline { return None; }
+            let mut grid = Grid::new(prob)?;
+            for (j,shape) in shapes.iter().enumerate() {
+                if j!=idx && !blockers.contains(&j) { grid.add(shape); }
+            }
+            grid.erode();
+            grid.add(&trial);
+            blockers.sort_by(|&a,&b| area(b).total_cmp(&area(a)));
+            let mut moves = vec![(idx,dt,trial)];
+            for &j in &blockers {
+                let mut variants = cache[bodies[j].item].for_grid(item(j), &grid);
+                let Some(dt) = grid.best(&mut variants,deadline) else { break; };
+                let shape = item(j).shape_cd().transform_clone(&dt.compose());
+                grid.add(&shape);
+                moves.push((j,dt,shape));
+            }
+            if moves.len()!=1+blockers.len() { continue; }
+            for (j,dt,shape) in moves { bodies[j].move_to(&shape,dt); }
+            log::info!("[POCKET] changed type {kind}, released {} blockers",blockers.len());
+            return Some(blockers.len()+1);
+        }
+    }
+    None
+}
+
 pub fn unlock(sep: &Separator, target: f32, deadline: Instant, fine: &mut Outline) -> Option<SPSolution> {
+    unlock_with_finish(sep, target, deadline, deadline, fine)
+}
+
+/// Allow a nearly feasible cut its own brief outline pass even if
+/// the moving-wall search reached its local cap. Both are bounded by
+/// the parent search deadline.
+pub fn unlock_with_finish(
+    sep: &Separator, target: f32, deadline: Instant, finish: Instant, fine: &mut Outline,
+) -> Option<SPSolution> {
     let t = Instant::now();
     let mut prob = SPProblem::new(sep.prob.instance().clone()).ok()?;
     prob.change_strip_width(target).ok()?;
@@ -264,7 +352,15 @@ pub fn unlock(sep: &Separator, target: f32, deadline: Instant, fine: &mut Outlin
                     || interval >= 5 && peak > 0.30 && best > 0.82*reference)
                 {
                     exchanges += 1;
-                    if let Some(changed) = exchange(&prob,&mut bodies,&force,&cache,epoch,deadline) {
+                    // Repeating the leftmost opening can evict the
+                    // same set. Compare induced release sets across
+                    // the strip before exhausting the last exchange.
+                    let reroute = if exchanges == 3 {
+                        release_bay(&prob, &mut bodies, &force, &cache, epoch, deadline)
+                    } else { None };
+                    if let Some(changed) = reroute.or_else(||
+                        exchange(&prob,&mut bodies,&force,&cache,epoch,deadline))
+                    {
                         count = changed;
                         stall = 0;
                         interval = 0;
@@ -315,7 +411,20 @@ pub fn unlock(sep: &Separator, target: f32, deadline: Instant, fine: &mut Outlin
         steps += 1;
     }
     if answer.is_none() && bounds[2] <= goal + 1e-5 && !checkpoint.is_empty() && peak < 0.65 {
-        fine.retry(&prob,&bodies,&checkpoint,peak,deadline);
+        let until = finish.min(deadline + std::time::Duration::from_millis(480));
+        fine.retry(&prob,&bodies,&checkpoint,peak,until);
+    }
+    #[cfg(iu_cuda)]
+    if answer.is_none() && fine.best_piece_count() < n && !checkpoint.is_empty()
+        && peak <= 2.5 && bounds[2] - goal <= 20.
+        && deadline.saturating_duration_since(Instant::now()).as_secs_f64() > 4.
+        && crate::BEST_N.load(std::sync::atomic::Ordering::SeqCst) > 0
+    {
+        use rand::RngExt;
+        let excess = (bounds[2] - goal).max(0.) as f32;
+        // Preserve the CPU stream if the device is busy or the attempt fails.
+        let seed = sep.rng.clone().random();
+        fine.gpu_repair(&prob, &bodies, &checkpoint, excess, deadline, seed);
     }
     log::info!("[UNLOCK] {:.1} -> {target:.1} ok={} moved={moved} steps={steps} E={best:.3} peak={peak:.4} {:.3}s",
         sep.prob.strip_width(), answer.is_some(), t.elapsed().as_secs_f64());

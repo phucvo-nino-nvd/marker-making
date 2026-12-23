@@ -2,7 +2,12 @@
 //! the simplified, inflated search model may still have enough space.
 //! Keep such candidates separate from the search model and only emit
 //! verified complete sets through the usual f64 writer.
-use super::{Body, Contact, Motion, Point, project_contacts};
+#[cfg(iu_cuda)]
+pub(super) mod gpu;
+
+mod transport;
+
+use super::{Body, Contact, Motion, Point};
 use crate::engine::sheet_transform;
 use crate::geom::{Placed, PlacedGeom, jitter, validate};
 use crate::problem::{GAP,Problem};
@@ -73,7 +78,10 @@ impl Outline<'_> {
         if problem.types.iter().zip(count).any(|(piece, m)| m != piece.quantity * n) {
             return;
         }
-        let ok = polish(problem, &mut pieces, deadline);
+        // For a larger error on the inflated model, check convergence
+        // on the original geometry first. There might be only one
+        // loaded corner in an otherwise loose layout.
+        let ok = project_outlines(problem, &mut pieces, deadline, peak >= 0.65);
         if ok {
             self.best_n = n;
             self.pending = Some(pieces);
@@ -100,7 +108,7 @@ impl Pivot {
     }
 
     fn apply(self, problem:&Problem, p:&mut Placed, [dx,dy,d]:Motion) {
-        let scale = (0.40/(dx.abs().max(dy.abs())+d.abs()).max(1e-10)).min(1.);
+        let scale = scale([dx,dy,d]);
         let angle = scale*d*self.inv;
         let (s,c)=angle.sin_cos();
         let [x,y]=self.center;
@@ -108,6 +116,10 @@ impl Pivot {
         let t=[x+scale*dx+c*u-s*v,y+scale*dy+s*u+c*v];
         *p=Placed::new(problem,p.type_idx,p.theta+angle,t);
     }
+}
+
+fn scale([dx,dy,d]: Motion) -> f64 {
+    (0.40/(dx.abs().max(dy.abs())+d.abs()).max(1e-10)).min(1.)
 }
 
 fn vertices(g:&PlacedGeom) -> (&[Point], f64) {
@@ -157,12 +169,19 @@ fn pair(
     }
 }
 
+#[cfg(any(test,iu_cuda))]
 fn polish(problem:&Problem,pieces:&mut [Placed],deadline:Instant)->bool {
+    project_outlines(problem,pieces,deadline,false)
+}
+
+fn project_outlines(problem:&Problem,pieces:&mut [Placed],deadline:Instant,probe:bool)->bool {
+    let mut baseline = 0.;
     let n=pieces.len();
     let mut rows=Vec::new();
     let mut order:Vec<_>=(0..n).collect();
     let mut motions=vec![[0.;3];n+1];
-    for iter in 0..32 {
+    let mut transport = transport::Transport::new(n);
+    for iter in 0..72 {
         if Instant::now()>=deadline {break;}
         let pivots:Vec<_>=pieces.iter().map(Pivot::at).collect();
         order.sort_unstable_by(|&i,&j| pieces[i].bbox[0].total_cmp(&pieces[j].bbox[0]));
@@ -205,8 +224,15 @@ fn polish(problem:&Problem,pieces:&mut [Placed],deadline:Instant)->bool {
             }
         }
         if largest<1e-8 || largest>1.5 || Instant::now()>=deadline {break;}
+        // A local trial on a copy must halve the squared residual
+        // before occupying a longer slice of the compression window.
+        if probe && (iter == 0 || iter == 6) {
+            let energy = rows.iter().map(|r|r.rhs.max(0.).powi(2)).sum::<f64>();
+            if iter == 0 { baseline = energy; }
+            else if energy >= baseline * 0.5 { break; }
+        }
         motions.fill([0.;3]);
-        project_contacts(&mut rows,&mut motions,0.0005,80);
+        if !transport.next(&mut rows,&mut motions,deadline) {break;}
         for ((p,&v),pivot) in pieces.iter_mut().zip(&motions).zip(pivots) {
             if !v.into_iter().all(f64::is_finite) {return false;}
             pivot.apply(problem,p,v);
@@ -303,5 +329,8 @@ mod tests {
         assert!(!validate(&p,&initial).ok.iter().all(|&v|v));
         assert!(polish(&p,&mut pieces,deadline));
         assert!(validate(&p,&jitter(&p,&pieces)).ok.iter().all(|&v|v));
+        let mut probe = initial.clone();
+        assert!(project_outlines(&p,&mut probe,deadline,true));
+        assert!(validate(&p,&jitter(&p,&probe)).ok.iter().all(|&v|v));
     }
 }

@@ -23,17 +23,6 @@ NEST = next((p for p in (ROOT / "solver/bin/nest", ROOT / "solver/target/release
 WORK = Path(tempfile.mkdtemp(prefix="nest-ui-"))
 TICK = 0.3
 
-ASSETS = {
-    "/pixel-license.txt": "text/plain",
-    "/village.png": "image/png",
-    "/snowman.svg": "image/svg+xml",
-    "/workshop.css": "text/css",
-    "/village.css": "text/css",
-    "/workshop.js": "text/javascript",
-    "/village.js": "text/javascript",
-    "/replay.js": "text/javascript",
-}
-
 lock = threading.Lock()
 jobs = {}
 settings = {"parallel": 1}
@@ -141,15 +130,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         q = parse_qs(url.query)
-        if url.path in {"/", "/index.html", "/how-to-play", "/puzzle", "/compare", "/demo", "/timeline", "/checks", "/solver", "/letter"}:
-            page = (HERE / "index.html").read_bytes().replace(b'<html lang="en">', b'<html lang="en" data-server>', 1)
-            self.reply(200, page, "text/html; charset=utf-8")
-        elif url.path == "/solve":
-            self.file(HERE / "solver.html", "text/html; charset=utf-8")
-        elif url.path == "/sample.json":
-            self.file(ROOT / "data/train/set_000531.json", "application/json")
-        elif url.path in ASSETS:
-            self.file(HERE / url.path[1:], ASSETS[url.path])
+        if url.path == "/":
+            self.file(HERE / "index.html", "text/html; charset=utf-8")
         elif url.path == "/output.json":
             self.job_file(q, "output.json", "application/json")
         elif url.path == "/status":

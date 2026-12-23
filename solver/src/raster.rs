@@ -1,5 +1,7 @@
 //! Zero-overlap translations of a conservatively rasterized item against a strip.
 //! Each bit of a search word represents a different horizontal translation.
+mod pockets;
+
 use jagua_rs::entities::Item;
 use jagua_rs::geometry::DTransformation;
 use jagua_rs::geometry::geo_enums::RotationRange;
@@ -244,7 +246,7 @@ impl Mask {
 /// Envelope overlap and length increment, adapted from the
 /// hybrid position strategy of Fang et al. (2024). Bounding
 /// boxes rank clear candidates only, never decide feasibility.
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Envelopes {
     right: f64,
     boxes: Vec<[f64;4]>,
@@ -268,6 +270,7 @@ impl Envelopes {
     }
 }
 
+#[derive(Clone)]
 pub struct Grid {
     envelopes: Option<Envelopes>,
     width: usize,

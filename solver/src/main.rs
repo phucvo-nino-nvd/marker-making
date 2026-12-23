@@ -290,7 +290,8 @@ struct Writer<'a> {
     args: &'a Args,
     start: Instant,
     /// serialises writes from portfolio threads (same output and temp file)
-    lock: Mutex<()>,
+    // A later method can start from the last complete checkpoint.
+    lock: Mutex<Option<Arc<[Placed]>>>,
 }
 
 impl Writer<'_> {
@@ -312,7 +313,7 @@ impl Writer<'_> {
         if ex.dropped > 0 {
             log::warn!("[MAIN] exact validation dropped {} set(s) (min clearance {:.6})", ex.dropped, ex.min_clearance);
         }
-        let _guard = self.lock.lock().unwrap();
+        let mut warm = self.lock.lock().unwrap();
         if ex.n <= BEST_N.load(Ordering::SeqCst) {
             return false;
         }
@@ -321,6 +322,9 @@ impl Writer<'_> {
             return false;
         }
         BEST_N.store(ex.n, Ordering::SeqCst);
+        // A reduced export does not necessarily correspond to the
+        // original slice. Rebuild from scratch in that case.
+        *warm = (ex.dropped == 0).then(|| Arc::from(placed));
         log::info!("[MAIN] wrote n={} (min clearance {:.4} mm)", ex.n, ex.min_clearance);
         ex.dropped == 0
     }
@@ -411,7 +415,7 @@ fn run_engine(
     warm: Option<(Vec<Placed>, usize)>,
     shared: Option<Shared>,
     on_found: impl Fn(&[Placed], usize) -> bool + Sync,
-) -> Result<()> {
+) -> Result<Option<engine::Approach>> {
     let mut engine = Engine::new(problem, cfg)?;
     engine.shared = shared;
     // Both paths must use the same sheet mapping and atomic writer.
@@ -420,8 +424,12 @@ fn run_engine(
     let emit = |f: &Found| {
         on_found(&output::placed_from_solution(problem, shift, &f.sol), f.n);
     };
-    let greedy = engine.greedy_fill(deadline)?;
-    emit(&greedy);
+    // The first stack and incremental fill are independent. The
+    // writer keeps the larger count when the two routes differ.
+    if let Some(first) = engine.first_rows(deadline)? {
+        emit(&first);
+    }
+    let greedy = engine.greedy_fill(deadline, emit)?;
     let mut start = if greedy.n > 0 { engine.greedy_global(greedy, deadline, emit)? } else { greedy };
     if let Some((placed, n)) = warm {
         if n > start.n {
@@ -438,7 +446,7 @@ fn run_engine(
     let result = engine.grow(start, deadline, emit);
     engine.fine.flush();
     result?;
-    Ok(())
+    Ok(engine.close)
 }
 
 /// Sub-sheet of length L_b such that `k` of them, 1 mm (+ margin) apart, fill the sheet; and the tiling function.
@@ -485,7 +493,7 @@ fn main() -> Result<()> {
     let deadline = start + Duration::from_secs_f64((args.time_limit - 1.5).max(0.1));
 
     let problem = Problem::load(&args.input)?;
-    let writer = Writer { problem: &problem, args: &args, start, lock: Mutex::new(()) };
+    let writer = Writer { problem: &problem, args: &args, start, lock: Mutex::new(None) };
     output::write_atomic(&args.output, &output::empty_solution(&writer.meta(0, "empty")))?;
     if let Some(t) = problem.types.iter().find(|t| !t.fits_sheet(problem.length, problem.width)) {
         log::info!("[MAIN] piece {} fits the sheet in no rotation: the only valid answer is n = 0", t.id);
@@ -516,7 +524,8 @@ fn main() -> Result<()> {
         None => cfg,
     };
     if args.native > 0 {
-        return run_native(&problem, cfg, args.native, start, deadline, &writer);
+        run_native(&problem, cfg, args.native, start, deadline, &writer)?;
+        return engine::continue_search(&writer, cfg, deadline, None);
     }
     let blocks = if args.blocks > 0 { args.blocks } else { choose_blocks(&problem) };
     log::info!(
@@ -544,6 +553,7 @@ fn main() -> Result<()> {
         }
     }
 
+    let mut close = None;
     if blocks <= 1 && args.tile > 1 {
         // Tile-then-refine: a dense block of 1/k of the sheet converges much faster than the whole sheet.
         let k = args.tile;
@@ -598,7 +608,7 @@ fn main() -> Result<()> {
             }
         });
     } else if blocks <= 1 {
-        run_engine(&problem, cfg, deadline, None, None, |placed, n| {
+        close = run_engine(&problem, cfg, deadline, None, None, |placed, n| {
             writer.offer(placed, n, "direct")
         })?;
     } else {
@@ -608,6 +618,9 @@ fn main() -> Result<()> {
             writer.offer(&tile(&problem, placed, blocks, pitch), n * blocks, "blocks")
         })?;
     }
+    // All first-pass workers have joined, including any tile or
+    // portfolio workers. Reuse the same two-thread allocation sequentially.
+    engine::continue_search(&writer, cfg, deadline, close)?;
     println!("RESULT n={} time={:.3}", BEST_N.load(Ordering::SeqCst), start.elapsed().as_secs_f64());
     Ok(())
 }

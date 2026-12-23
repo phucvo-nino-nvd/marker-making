@@ -1,0 +1,36 @@
+{
+  "run_id": "20261222-201151",
+  "commit": "7a55fff714988fb0afad5b9d04779296296b664e",
+  "source_csv": "original.csv",
+  "source_sha256": "f38c8533ae7f14030ee4ff588e1261714b9e0bcd84d222c8689f85e0b866fe24",
+  "solver_time_limit_seconds": 290,
+  "benchmark_timeout_seconds": 300,
+  "seed": 223,
+  "threads_per_file": 2,
+  "files": 1000,
+  "valid_files": 1000,
+  "failures": 0,
+  "complete_sets": 19884,
+  "total_WA_mm2_exact": "1287244001.1409730383",
+  "mean_utilization_percent": 85.69728887621142,
+  "gap_to_target_pp": 4.3027111237885896,
+  "runtime_seconds": {
+    "median": 288.607,
+    "p95": 288.888,
+    "max": 290.02,
+    "sum": 288649.531,
+    "mean": 288.649531,
+    "slowest_file": "set_000033.json"
+  },
+  "best_case": {
+    "file": "set_000313.json",
+    "utilization_percent": 92.41877546848889
+  },
+  "solver_sha256": "0cd22827bef35130a9b2919cf4afbd07340b6b208f415aa7e4493d531adf44cf",
+  "bench_sha256": "35bf3f76bdb1c9bec0063f1fbb024ef0e1d20c5374c522c6905df5562698e4bb",
+  "checker_sha256": "b7ac5aea7cd6f4b47114879606c02091bd7d85e1b12af2c8a3533d9e1bad2d84",
+  "timing_source": "bench.py process wall time, excluding external checker. Percentiles use linear interpolation.",
+  "results_utilization_unit": "Fraction rounded to four decimals. Use WA for unrounded utilization.",
+  "export_csv": "results.csv",
+  "utilization_percent": "100 * (1 - WA / 9000000), rounded to 10 decimal places in results.csv"
+}
