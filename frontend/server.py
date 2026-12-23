@@ -1,7 +1,10 @@
+import base64
 import hashlib
+import hmac
 import io
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -19,9 +22,15 @@ sys.path.insert(0, str(ROOT))
 from checker import check, set_area
 
 PORT = int(os.environ.get("PORT", 8000))
-NEST = next((p for p in (ROOT / "solver/bin/nest", ROOT / "solver/target/release/nest") if p.exists()), None)
+NEST = Path(os.environ["NEST"]) if os.environ.get("NEST") else next((p for p in (ROOT / "solver/bin/nest", ROOT / "solver/target/release/nest") if p.exists()), None)
 WORK = Path(tempfile.mkdtemp(prefix="nest-ui-"))
 TICK = 0.3
+# Set these when other people can reach the server (see host.sh).
+PASSWORD = os.environ.get("PASSWORD", "")
+MAX_PARALLEL = int(os.environ.get("MAX_PARALLEL", 64))
+MAX_THREADS = int(os.environ.get("MAX_THREADS", 64))
+MAX_SECONDS = 600
+MAX_BODY = 64 << 20
 
 lock = threading.Lock()
 jobs = {}
@@ -107,8 +116,24 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
+    def allowed(self):
+        """HTTP Basic auth with any user name. Always true when no password is set."""
+        if not PASSWORD:
+            return True
+        try:
+            scheme, _, value = self.headers.get("Authorization", "").partition(" ")
+            given = base64.b64decode(value).partition(b":")[2] if scheme.lower() == "basic" else b""
+        except ValueError:
+            given = b""
+        if hmac.compare_digest(given, PASSWORD.encode()):
+            return True
+        self.reply(401)
+        return False
+
     def reply(self, code, body=b"", kind="application/json"):
         self.send_response(code)
+        if code == 401:
+            self.send_header("WWW-Authenticate", 'Basic realm="Resonance"')
         self.send_header("Content-Type", kind)
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
@@ -128,6 +153,8 @@ class Handler(BaseHTTPRequestHandler):
         self.file(j["dir"] / leaf, kind)
 
     def do_GET(self):
+        if not self.allowed():
+            return
         url = urlparse(self.path)
         q = parse_qs(url.query)
         if url.path == "/":
@@ -142,6 +169,10 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404)
 
     def do_POST(self):
+        if not self.allowed():
+            return
+        if not 0 <= int(self.headers.get("Content-Length") or 0) <= MAX_BODY:
+            return self.reply(413)
         url = urlparse(self.path)
         q = parse_qs(url.query)
         if url.path == "/outputs.zip":
@@ -161,8 +192,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             files = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             with lock:
-                settings["parallel"] = max(1, int(q["parallel"][0]))
-                enqueue(files, float(q["time"][0]), int(q["threads"][0]))
+                settings["parallel"] = min(MAX_PARALLEL, max(1, int(q["parallel"][0])))
+                enqueue(files, max(1.0, min(MAX_SECONDS, float(q["time"][0]))), min(MAX_THREADS, max(1, int(q["threads"][0]))))
         except Exception as exc:
             return self.reply(400, json.dumps({"error": f"{type(exc).__name__}: {exc}"}).encode())
         self.reply(200)
@@ -171,6 +202,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if NEST is None:
         sys.exit("build the solver first: ./build.sh")
+    signal.signal(signal.SIGTERM, signal.default_int_handler)  # stop running jobs on kill too
     threading.Thread(target=schedule, daemon=True).start()
     print(f"open http://localhost:{PORT}  (solver: {NEST.relative_to(ROOT)})", flush=True)
     try:

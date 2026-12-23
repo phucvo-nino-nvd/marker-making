@@ -33,31 +33,28 @@ Browse the [per-case results](docs/results/results.csv) or the [run summary](doc
 
 ## Quick start
 
-You need Linux, Python 3.12 or newer, a C compiler and a recent stable [Rust toolchain](https://rustup.rs/). No GPU is required.
+On Linux x86-64 with a C/C++ compiler and curl:
 
 ```bash
-# Install the Python packages and build the solver
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cargo build --locked --release --manifest-path solver/Cargo.toml
-
-# Solve one case for up to 10 seconds, then check the layout
-mkdir -p runs
-./solver/target/release/nest data/train/set_000068.json runs/solution.json \
-  --time-limit 10 --threads 2 --seed 223
-python checker.py data/train/set_000068.json runs/solution.json
+./host.sh
 ```
 
-The checker prints `"valid": true` along with the number of sets (`n`), the wasted area in mm² (`WA`) and the utilization as a ratio from 0 to 1.
+This installs the missing tools, builds the solver and starts the web app behind a public HTTPS address. Open the printed address, sign in with any user name and the printed password, add your input files and choose **Run**. Press Ctrl+C to stop everything.
+
+No GPU is required. If the machine has several, choose one with `GPU_ID=0 ./host.sh`, or use `GPU_ID=none` to run on the CPU only. GPU mode needs the CUDA Toolkit and an A100-class GPU. Everyone who signs in shares one job list. More options are listed at the top of [host.sh](host.sh).
 
 ## Usage
 
+The commands below use the solver and Python environment that `host.sh` sets up. Activate the environment first with `source .venv/bin/activate`.
+
 ### Command line
 
-```text
-nest <instance.json> <solution.json> [options]
+```bash
+./solver/target/release/nest data/train/set_000068.json solution.json --time-limit 10
+python checker.py data/train/set_000068.json solution.json
 ```
+
+The checker reports whether the layout is valid, the number of sets (`n`), the wasted area in mm² (`WA`) and the utilization from 0 to 1.
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -68,14 +65,6 @@ nest <instance.json> <solution.json> [options]
 | `-v` | | Verbose logging |
 
 The best valid layout found so far is always kept on disk. The solver may finish before the time limit.
-
-### Web interface
-
-```bash
-python frontend/server.py
-```
-
-Open <http://localhost:8000> in a browser, add one or more input files and choose **Run**. **Download submission** saves the finished layouts. Set `PORT` to use another port. The server has no user accounts and is meant for local use only.
 
 ### Benchmark
 
@@ -125,6 +114,7 @@ solver/        Rust solver, CUDA kernels and vendored libraries
 frontend/      Web interface and local server
 checker.py     Independent layout checker
 bench.py       Benchmark runner
+host.sh        Server setup and public tunnel
 data/          1,000 training cases and their description
 test/          Python tests
 docs/          Proposal, results and GPU benchmark guide
