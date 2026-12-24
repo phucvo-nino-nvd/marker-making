@@ -2,7 +2,8 @@
 
 use crate::engine::sheet_transform;
 use crate::geom::{jitter, validate, Placed, PlacedGeom};
-use crate::problem::Problem;
+use crate::problem::{Problem, Shape};
+use crate::Rotation;
 use anyhow::Result;
 use jagua_rs::probs::spp::entities::SPSolution;
 use std::fmt::Write as _;
@@ -27,10 +28,28 @@ pub fn placed_from_solution(problem: &Problem, shift: f64, sol: &SPSolution) -> 
         .collect()
 }
 
+/// Restore the exact grain direction after floating-point search and polishing.
+/// Keep the bounding box centered and validate again before accepting the pose.
+fn align(problem: &Problem, p: &Placed, rotation: Rotation) -> Placed {
+    if p.theta == 0.0 || matches!(p.geom, PlacedGeom::Circle { .. }) {
+        return p.clone();
+    }
+    let angle = if rotation == Rotation::BySet && p.theta.cos() < 0.0 {
+        std::f64::consts::PI
+    } else {
+        0.0
+    };
+    let b = Placed::new(problem, p.type_idx, angle, [0.0; 2]).bbox;
+    let t = [0, 1].map(|i| (p.bbox[i] + p.bbox[i+2] - b[i] - b[i+2]) / 2.0);
+    Placed::new(problem, p.type_idx, angle, t)
+}
+
 /// Validates placed pieces exactly, assigns them to sets and serialises the official JSON.
-/// Pieces of one type are interchangeable between sets, so any `quantity` copies form a set's share of that type.
-pub fn export(problem: &Problem, placed: &[Placed], n_internal: usize, meta: &str) -> Exported {
-    let placed = &jitter(problem, placed);
+pub fn export(problem: &Problem, placed: &[Placed], n_internal: usize, rotation: Rotation, meta: impl FnOnce(usize) -> String) -> Exported {
+    let placed = &match rotation {
+        Rotation::Free => jitter(problem, placed),
+        _ => placed.iter().map(|p| align(problem, p, rotation)).collect(),
+    };
     let v = validate(problem, placed);
 
     // usable copies per type, ordered left to right so that set 1 is the leftmost
@@ -42,6 +61,24 @@ pub fn export(problem: &Problem, placed: &[Placed], n_internal: usize, meta: &st
     }
     for list in &mut by_type {
         list.sort_by(|&a, &b| (placed[a].bbox[0] + placed[a].bbox[2]).total_cmp(&(placed[b].bbox[0] + placed[b].bbox[2])));
+    }
+    if rotation == Rotation::BySet {
+        // Keep the same number of forward sets for every polygon type.
+        // Remaining half-turn copies then share set IDs. Circles fit either group.
+        let mut forward = n_internal;
+        for (piece, list) in problem.types.iter().zip(&mut by_type) {
+            if matches!(piece.shape, Shape::Polygon(_)) {
+                list.sort_by_key(|&i| placed[i].theta != 0.0);
+                let split = list.partition_point(|&i| placed[i].theta == 0.0);
+                forward = forward.min(split / piece.quantity);
+            }
+        }
+        for (piece, list) in problem.types.iter().zip(&mut by_type) {
+            if matches!(piece.shape, Shape::Polygon(_)) {
+                let split = list.partition_point(|&i| placed[i].theta == 0.0);
+                list.drain(forward * piece.quantity..split);
+            }
+        }
     }
     let n = problem
         .types
@@ -80,6 +117,7 @@ pub fn export(problem: &Problem, placed: &[Placed], n_internal: usize, meta: &st
             }
         }
     }
+    let meta = meta(n);
     write!(out, "\n], \"meta\": {meta}}}\n").unwrap();
     let dropped = n_internal.saturating_sub(n);
     Exported { n, json: out, min_clearance: v.min_clearance, dropped }

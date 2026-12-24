@@ -31,6 +31,14 @@ MAX_PARALLEL = int(os.environ.get("MAX_PARALLEL", 64))
 MAX_THREADS = int(os.environ.get("MAX_THREADS", 64))
 MAX_SECONDS = 600
 MAX_BODY = 64 << 20
+GPU_AVAILABLE = (
+    os.getenv("IU_CUDA") == "1"
+    and os.getenv("IU_CUDA_UUID", "").startswith("GPU-")
+    and os.getenv("CUDA_VISIBLE_DEVICES") == os.getenv("IU_CUDA_UUID")
+    and bool(os.getenv("IU_CUDA_GATES"))
+    and os.access(Path(os.environ["IU_CUDA_GATES"]) / "0", os.R_OK | os.W_OK)
+)
+DEFAULT_DEVICE = "gpu" if GPU_AVAILABLE else "cpu"
 
 lock = threading.Lock()
 jobs = {}
@@ -51,7 +59,13 @@ def launch(j):
     output(j).unlink(missing_ok=True)
     (j["dir"] / "input.json").write_text(json.dumps(j["inp"]))
     cmd = [NEST, j["dir"] / "input.json", output(j), "--time-limit", str(j["time"]), "--threads", str(j["threads"])]
-    j["proc"] = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if j["rotation"] != "free":
+        cmd.extend(["--rotation", j["rotation"]])
+    env = os.environ.copy()
+    if j["device"] == "cpu":
+        env["CUDA_VISIBLE_DEVICES"] = ""
+        env.pop("IU_CUDA_UUID", None)
+    j["proc"] = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     j.update(state="running", start=time.monotonic(), end=None, score={}, mtime=None)
 
 
@@ -81,7 +95,11 @@ def schedule():
         time.sleep(TICK)
 
 
-def enqueue(files, seconds, threads):
+def enqueue(files, seconds, threads, device, rotation):
+    if device not in ("cpu", "gpu") or rotation not in ("free", "fixed", "set"):
+        raise ValueError("Invalid device or rotation")
+    if device == "gpu" and not GPU_AVAILABLE:
+        raise ValueError("GPU acceleration is unavailable on this server")
     for name, inp in files.items():
         assert isinstance(inp, dict) and inp["L"] > 0 and inp["W"] > 0 and inp["pieces"], f"{name}: not an instance"
     for name, inp in files.items():
@@ -90,7 +108,8 @@ def enqueue(files, seconds, threads):
         d = WORK / hashlib.sha1(name.encode()).hexdigest()[:16]
         d.mkdir(exist_ok=True)
         upper = int(inp["L"] * inp["W"] // set_area(inp))
-        jobs[name] = dict(inp=inp, dir=d, time=seconds, threads=threads, upper=upper, state="queued", start=None, end=None, score={}, mtime=None)
+        jobs[name] = dict(inp=inp, dir=d, time=seconds, threads=threads, device=device, rotation=rotation,
+                          upper=upper, state="queued", start=None, end=None, score={}, mtime=None)
 
 
 def summary(j):
@@ -99,6 +118,7 @@ def summary(j):
     elapsed = None if j["start"] is None else (j["end"] or time.monotonic()) - j["start"]
     s = j["score"]
     return {"state": j["state"], "elapsed": elapsed, "time": j["time"], "upper": j["upper"],
+            "device": j["device"], "rotation": j["rotation"],
             "n": s.get("n"), "valid": s.get("valid"), "utilization": s.get("utilization"), "WA": s.get("WA")}
 
 
@@ -163,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
             self.job_file(q, "output.json", "application/json")
         elif url.path == "/status":
             with lock:
-                body = {"cpus": os.cpu_count(), "jobs": {name: summary(j) for name, j in jobs.items()}}
+                body = {"cpus": os.cpu_count(), "gpu": GPU_AVAILABLE, "jobs": {name: summary(j) for name, j in jobs.items()}}
             self.reply(200, json.dumps(body).encode())
         else:
             self.reply(404)
@@ -192,8 +212,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             files = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             with lock:
-                settings["parallel"] = min(MAX_PARALLEL, max(1, int(q["parallel"][0])))
-                enqueue(files, max(1.0, min(MAX_SECONDS, float(q["time"][0]))), min(MAX_THREADS, max(1, int(q["threads"][0]))))
+                parallel = min(MAX_PARALLEL, max(1, int(q["parallel"][0])))
+                enqueue(files, max(1.0, min(MAX_SECONDS, float(q["time"][0]))), min(MAX_THREADS, max(1, int(q["threads"][0]))),
+                        q.get("device", [DEFAULT_DEVICE])[0], q.get("rotation", ["free"])[0])
+                settings["parallel"] = parallel
         except Exception as exc:
             return self.reply(400, json.dumps({"error": f"{type(exc).__name__}: {exc}"}).encode())
         self.reply(200)

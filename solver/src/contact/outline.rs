@@ -2,7 +2,6 @@
 //! the simplified, inflated search model may still have enough space.
 //! Keep such candidates separate from the search model and only emit
 //! verified complete sets through the usual f64 writer.
-#[cfg(iu_cuda)]
 pub(super) mod gpu;
 
 mod transport;
@@ -23,14 +22,15 @@ type Checkpoint<'a> = dyn Fn(&[Placed], usize) -> bool + Sync + 'a;
 pub(crate) struct Outline<'a> {
     problem: Problem,
     shift: f64,
+    threads: usize,
     pub checkpoint: Option<&'a Checkpoint<'a>>,
     best_n: usize,
     pending: Option<Vec<Placed>>,
 }
 
 impl Outline<'_> {
-    pub fn new(problem: &Problem, shift: f64) -> Self {
-        Self { problem: problem.clone(), shift, checkpoint: None, best_n: 0, pending: None }
+    pub fn new(problem: &Problem, shift: f64, threads: usize) -> Self {
+        Self { problem: problem.clone(), shift, threads, checkpoint: None, best_n: 0, pending: None }
     }
 
     pub fn best_n(&self) -> usize {
@@ -169,7 +169,6 @@ fn pair(
     }
 }
 
-#[cfg(any(test,iu_cuda))]
 fn polish(problem:&Problem,pieces:&mut [Placed],deadline:Instant)->bool {
     project_outlines(problem,pieces,deadline,false)
 }
@@ -263,7 +262,7 @@ mod tests {
         let sheet = Problem { length: 120., width: 35., types: vec![square] };
         let calls = Mutex::new(Vec::new());
         let write = |pieces: &[Placed], n| {
-            let out = crate::output::export(&sheet, pieces, n, "{}");
+            let out = crate::output::export(&sheet, pieces, n, crate::Rotation::Free, |_| "{}".into());
             assert_eq!(out.n, n);
             let mut calls = calls.lock().unwrap();
             calls.push(n);
@@ -308,6 +307,37 @@ mod tests {
         assert_eq!(*calls.lock().unwrap(), [1, 2, 2]);
         assert!(fine.saved(2));
         assert!(fine.pending.is_none());
+    }
+
+    #[test]
+    #[cfg(not(iu_cuda))]
+    fn batch_repairs_overlapping_checkpoint_on_one_cpu_thread() {
+        let square = PieceType {
+            id: "square".into(), quantity: 2, area: 400.,
+            shape: Shape::Polygon(vec![[0., 0.], [20., 0.], [20., 20.], [0., 20.]]),
+        };
+        let sheet = Problem { length: 55., width: 30., types: vec![square] };
+        let write = |pieces: &[Placed], n| {
+            assert_eq!(n, 1);
+            assert!(validate(&sheet, pieces).ok.iter().all(|&ok| ok));
+            true
+        };
+        let cfg = EngineConfig { threads: 1, ..EngineConfig::default() };
+        let mut engine = Engine::new(&sheet, cfg).unwrap();
+        let mut prob = SPProblem::new(engine.instance.clone()).unwrap();
+        prob.change_strip_width(engine.target_width).unwrap();
+        for x in [15., 40.] {
+            prob.place_item(SPPlacement { item_idx: 0, d_transf: DTransformation::new(0., (x, 15.)) });
+        }
+        let sep = Separator::new(prob, Xoshiro256PlusPlus::seed_from_u64(1), engine.sep_config());
+        let bodies = strip_bodies(&sep);
+        let mut poses = unlock::save(&bodies);
+        poses[1] = DTransformation::new(0., (34., 15.));
+        let fine = &mut engine.fine;
+        fine.checkpoint = Some(&write);
+        let until = Instant::now() + Duration::from_secs(5);
+        assert_eq!(fine.batch_repair(&sep.prob, &bodies, &poses, 0., until, 1), Some(true));
+        assert!(fine.saved(1));
     }
 
     #[test]

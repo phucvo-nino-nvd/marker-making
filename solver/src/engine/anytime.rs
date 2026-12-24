@@ -62,6 +62,13 @@ pub(crate) fn continue_search(
             info!("[SEARCH] done rounds={round} best={current} upper={upper}");
             return Ok(());
         };
+        // Row and diagonal restarts build their own unrestricted angle catalogs.
+        let method = match (cfg.rotation, method) {
+            (crate::Rotation::Free, _) => method,
+            (_, Method::Rows) => Method::Insert,
+            (_, Method::Diagonal) => Method::Free,
+            _ => method,
+        };
         // The previous workers have joined. Only the most recent
         // successful atomic write may supply a starting layout.
         let warm = writer.lock.lock().unwrap().clone();

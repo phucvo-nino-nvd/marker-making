@@ -94,6 +94,7 @@ pub struct EngineConfig {
     pub rot_step: f32,
     /// allowed rotations: input and minimum-rectangle orientations in 90° steps (overrides rot_step)
     pub rot_rect: bool,
+    pub rotation: crate::Rotation,
     /// grow by inserting the next set into a gap of this fraction of the sheet length (0 = append at the end)
     pub insert_eps: f32,
     /// separator sampling: container samples, focussed samples, coordinate descents (None = sparrow default 50/25/3)
@@ -160,6 +161,7 @@ impl Default for EngineConfig {
             sep_cap_mult: 4.0,
             rot_step: 0.0,
             rot_rect: false,
+            rotation: crate::Rotation::Free,
             insert_eps: 0.0,
             sep_samples: None,
             sep_iters: None,
@@ -296,7 +298,7 @@ impl Engine<'_> {
             set_fraction: problem.set_area() / (problem.length * problem.width),
             blocked: None,
             close: None,
-            fine: crate::contact::Outline::new(problem,(sep - cfg.margin) as f64),
+            fine: crate::contact::Outline::new(problem, (sep - cfg.margin) as f64, cfg.threads),
             fill_masks: (0..problem.types.len()).map(|_| Default::default()).collect(),
             rng: Xoshiro256PlusPlus::seed_from_u64(cfg.seed),
             shared: None,
@@ -329,8 +331,20 @@ impl Engine<'_> {
         let cfg = self.lbf_config();
         let dt = {
             let layout = prob.layout();
-            let evaluator = LBFEvaluator::new(layout, &item);
-            match search_placement(layout, &item, None, evaluator, cfg, &mut self.rng).0 {
+            let result = if self.cfg.rotation == crate::Rotation::BySet {
+                // Alternate whole sets even when the fill orders pieces by size.
+                let used = prob.instance().item_qty(item_idx) - prob.item_demand_qtys()[item_idx];
+                let quantity = self.set_items.iter().filter(|&&i| i == item_idx).count();
+                let angle = if used / quantity % 2 == 0 { 0.0 } else { std::f32::consts::PI };
+                let shape = item.shape_cd().transform_clone(&DTransformation::new(angle, (0., 0.)).compose());
+                let evaluator = fixed::Translation::new(layout, &shape, angle);
+                let cfg = SampleConfig { n_container_samples: 2 * cfg.n_container_samples, ..cfg };
+                search_placement(layout, &item, None, evaluator, cfg, &mut self.rng)
+            } else {
+                let evaluator = LBFEvaluator::new(layout, &item);
+                search_placement(layout, &item, None, evaluator, cfg, &mut self.rng)
+            };
+            match result.0 {
                 Some((dt, SampleEval::Clear { .. })) => dt,
                 _ => return None,
             }
@@ -1055,19 +1069,17 @@ impl Engine<'_> {
                 }
             }
             // A good preliminary fill can hide an entire family of
-            // different stacks. Keep the GPU result while the CPU finishes
+            // different stacks. Keep the batch result while refining
             // the shape changes justified by the first layout.
-            #[cfg(iu_cuda)]
             let mut pending_fill = None;
-            // A device proposal competes against a complete CPU fill.
+            // The batch proposal competes against the ordinary fill.
             // Give back the lease before the two separator workers resume.
-            #[cfg(iu_cuda)]
             {
                 let now = Instant::now();
                 let room = sample_until.saturating_duration_since(now);
                 // On long contractions the number of nominal wall
                 // moves can cost the whole window. Protect one CPU
-                // separation attempt per move before bidding for CUDA.
+                // separation attempt per move before a batch search.
                 // This can only change which construction we compress.
                 let strides = (prob.strip_width() / self.target_width - 1.) / self.cfg.step_init;
                 let reserve = f64::from(strides.ceil()) * self.cfg.sep_cap_min;
@@ -1087,7 +1099,7 @@ impl Engine<'_> {
                             return Ok(Some(Found { n, sol: candidate.save() }));
                         }
                         // With a long contraction ahead, compare the
-                        // complete CPU and device routes. A marginally
+                        // ordinary and batch fills. A marginally
                         // shorter fill can be more rigid than the other.
                         if before > self.target_width * (1. + 2. * self.cfg.step_init)
                             && candidate.strip_width() > self.target_width * (1. + self.cfg.step_init)
@@ -1431,10 +1443,9 @@ impl Engine<'_> {
                     }
                 }
             }
-            #[cfg(iu_cuda)]
             if let Some(other) = pending_fill {
-                info!("[ROW] compare refined {:.2} with device {:.2}", prob.strip_width(), other.strip_width());
-                // Stay with the refined CPU layout on a difference
+                info!("[ROW] compare refined {:.2} with batch {:.2}", prob.strip_width(), other.strip_width());
+                // Stay with the refined layout on a difference
                 // below one fine separation step. Any actual fit was
                 // already returned at the time of discovery.
                 if other.strip_width() + self.cfg.step_min * self.target_width < prob.strip_width() {
@@ -2249,8 +2260,7 @@ impl Engine<'_> {
         let mut previous_repair = false;
         let mut repair_run = 0;
         let mut approach: Option<SPSolution> = None;
-        #[cfg(iu_cuda)]
-        let mut gpu_until = 5.0 * self.cfg.step_min * self.target_width;
+        let mut batch_until = 5.0 * self.cfg.step_min * self.target_width;
         let mut retraced = false;
         let mut adopted_at_width = 0usize;
         let mut from_adoption = false;
@@ -2866,18 +2876,17 @@ impl Engine<'_> {
             // A jammed row near the target is a useful seed for an
             // independent population of continuous, full-sheet poses.
             // A busy device never blocks the ordinary CPU search.
-            #[cfg(iu_cuda)]
-            if row_cut && w_feas - self.target_width <= gpu_until
+            if row_cut && w_feas - self.target_width <= batch_until
                 && (step <= 0.6 * self.cfg.step_min || consecutive > 1
                     || w_feas - self.target_width < 2.5 * self.cfg.step_min * self.target_width)
                 && deadline.saturating_duration_since(Instant::now()).as_secs_f64() > 4.
                 && crate::BEST_N.load(std::sync::atomic::Ordering::SeqCst) > 0
-                && let Some(saved) = self.fine.gpu_compress(
+                && let Some(saved) = self.fine.batch_compress(
                     &last_feasible, n_here, w_feas - self.target_width, deadline, self.cfg.seed,
                 )
             {
                 // Only reconsider this chain after a substantial CPU advance.
-                gpu_until = 0.48 * (w_feas - self.target_width);
+                batch_until = 0.48 * (w_feas - self.target_width);
                 if saved { return None; }
             }
             // Count a shortened enlarged-stride trial as one nominal
@@ -3386,6 +3395,9 @@ fn rotation_for(t: &crate::problem::PieceType, problem: &Problem, cfg: &EngineCo
         None
     };
     let Some(angles) = discrete else { return ExtRotation::Continuous {} };
+    if cfg.rotation != crate::Rotation::Free {
+        return ExtRotation::Discrete { angles };
+    }
     let ok = keep(angles);
     if !ok.is_empty() {
         return ExtRotation::Discrete { angles: ok };
@@ -3519,7 +3531,7 @@ mod tests {
         assert!(found.n > 0);
         let placed = crate::output::placed_from_solution(&sheet, engine.shift, &found.sol);
         assert_eq!(placed.len(), found.n * sheet.pieces_per_set());
-        let exported = crate::output::export(&sheet, &placed, found.n, "{}");
+        let exported = crate::output::export(&sheet, &placed, found.n, crate::Rotation::Free, |_| "{}".into());
         assert!(exported.n > 0);
         let json: serde_json::Value = serde_json::from_str(&exported.json).unwrap();
         let slivers: Vec<_> = json["placements"].as_array().unwrap().iter()

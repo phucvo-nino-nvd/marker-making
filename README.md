@@ -43,6 +43,8 @@ This installs the missing tools, builds the solver and starts the web app behind
 
 No GPU is required. If the machine has several, choose one with `GPU_ID=0 ./host.sh`, or use `GPU_ID=none` to run on the CPU only. GPU mode needs the CUDA Toolkit and an A100-class GPU. Everyone who signs in shares one job list. More options are listed at the top of [host.sh](host.sh).
 
+Choose **Device** and **Rotation** before each run. CPU works on every host. GPU acceleration is available when the host passes its CUDA checks. **Z** lets pieces rotate independently, **B** keeps the input orientation, and **S** lets each complete set face either 0° or 180°.
+
 ## Usage
 
 The commands below use the solver and Python environment that `host.sh` sets up. Activate the environment first with `source .venv/bin/activate`.
@@ -61,6 +63,7 @@ The checker reports whether the layout is valid, the number of sets (`n`), the w
 | `--time-limit SEC` | `110` | Time budget in seconds |
 | `--threads N` | Available CPUs, up to 8 | Number of worker threads |
 | `--seed N` | `1` | Random seed |
+| `--rotation MODE` | `free` | `free` (Z), `fixed` (B) or `set` (S) |
 | `--log FILE` | | Write the log to a file |
 | `-v` | | Verbose logging |
 
@@ -105,7 +108,7 @@ This runs 20 cases with 2 CPU cores each and saves the layouts, logs and `result
 3. **Compress** it back to the fabric length by resolving overlaps and closing gaps between pieces.
 4. **Validate** the layout on the original geometry in double precision, save it if it improves on the best one, and repeat.
 
-The search builds on [Sparrow](https://arxiv.org/abs/2509.13329) and the jagua-rs collision engine. In CUDA builds, the GPU evaluates additional placements and compressions. If it is busy or unavailable, the search continues on the CPU.
+The search builds on [Sparrow](https://arxiv.org/abs/2509.13329) and the jagua-rs collision engine. Both modes try batches of placements, compress layouts and repair overlaps on the original outlines when the search has enough time. CPU mode splits these trials across the selected threads. GPU mode runs the batches on CUDA when the device is free. Both modes check the resulting layouts on the CPU before saving them.
 
 ## Project structure
 

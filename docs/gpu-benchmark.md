@@ -94,6 +94,8 @@ Verify that there are **1,000 `SUCCESS` rows** and no `TIMEOUT`, `CRASH` or `INV
 
 ## Running on CPU only
 
+The current CPU build also evaluates batched placements, compression and repair. Look for `[SLOT-CPU]` and `[CPU]` in verbose logs. These trials run only when a suitable layout and enough time remain. The A100 results above were measured on commit `7a55fff` and do not measure this CPU implementation.
+
 After step 1, run the block below and go straight to step 4. You can also run step 5 to benchmark the CPU version under the same time limit. Both modes use the same path, `solver/target/release/nest`. To switch back to the GPU, repeat steps 2 and 3.
 
 ```bash

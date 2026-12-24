@@ -26,7 +26,7 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
-  button, input { font: inherit; color: var(--ink); }
+  button, input, select { font: inherit; color: var(--ink); }
   button, .button {
     min-height: 36px; padding: 0 12px; border: 1px solid var(--control); border-radius: 6px; background: var(--panel);
     cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
@@ -43,6 +43,8 @@
   .brand { font-weight: 700; font-size: 16px; letter-spacing: -.01em; margin-right: 8px; }
   .button input { display: none; }
   .field { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; color: var(--muted); }
+  .field select { width: 198px; min-height: 34px; padding: 0 6px; background: var(--panel); border: 1px solid var(--control); border-radius: 6px; }
+  .field select:disabled { color: var(--muted); }
   .top-bar .field { color: var(--bar-muted); }
   .spacer { flex: 1; }
   .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
@@ -110,6 +112,19 @@
 </header>
 <div class="layout">
   <aside>
+    <label class="field">Device
+      <select id="device" disabled>
+        <option value="cpu">CPU</option>
+        <option value="gpu" id="gpu" disabled>GPU unavailable</option>
+      </select>
+    </label>
+    <label class="field">Rotation
+      <select id="rotation">
+        <option value="free">Z · Free rotation</option>
+        <option value="fixed">B · Fixed (0°)</option>
+        <option value="set">S · Per set (0° or 180°)</option>
+      </select>
+    </label>
     <div class="row">
       <label class="button"><input id="folder" type="file" webkitdirectory multiple>Open folder</label>
       <label class="button"><input id="pick" type="file" accept=".json,application/json" multiple>Open files</label>
@@ -128,7 +143,7 @@
       <div class="metric"><span class="label">Checker</span><span class="metric-value" id="valid">–</span></div>
     </section>
     <main class="single">
-      <section class="card"><div class="card-head"><span class="label">Best valid layout</span></div><div class="view" id="best">No valid layout yet</div></section>
+      <section class="card"><div class="card-head"><span class="label">Best valid layout</span><span class="field" id="runConfig"></span></div><div class="view" id="best">No valid layout yet</div></section>
     </main>
     <div class="batch-panel batch">
       <div class="batch-card">
@@ -182,7 +197,7 @@ $("selectAll").onchange = e => { checked = new Set(e.target.checked ? files.keys
 $("run").onclick = async () => {
   const names = [...files.keys()].filter(n => checked.has(n));
   const body = Object.fromEntries(names.map(n => [n, files.get(n)]));
-  const q = `time=${$("time").value}&threads=${$("threads").value}&parallel=${$("parallel").value}`;
+  const q = new URLSearchParams(["time", "threads", "parallel", "device", "rotation"].map(id => [id, $(id).value]));
   const r = await fetch(`/run?${q}`, { method: "POST", body: JSON.stringify(body) });
   if (!r.ok) return alert((await r.json()).error);
   shownKey = null;
@@ -251,6 +266,7 @@ function render() {
   $("batchWA").innerHTML = scored.length ? `${(sum(scored, j => j.WA) / 1e6).toFixed(3)}<small>m²</small>` : "–";
 
   const j = jobs[selected];
+  $("runConfig").textContent = j ? `${j.device.toUpperCase()} · ${$("rotation").querySelector(`option[value="${j.rotation}"]`).textContent}` : "";
   $("download").disabled = selected ? !j || !j.valid : !mine.some(m => m.valid);
   $("state").textContent = j ? STATES[j.state] : "Not run";
   $("elapsed").innerHTML = j && j.elapsed != null ? `${j.elapsed.toFixed(0)}<small>/ ${j.time} s</small>` : "–";
@@ -269,7 +285,17 @@ async function poll() {
 }
 
 async function refresh() {
-  jobs = (await (await fetch("/status")).json()).jobs;
+  const status = await (await fetch("/status")).json();
+  if ($("device").disabled) {
+    $("parallel").value = Math.max(1, Math.floor(status.cpus / 4));
+    if (status.gpu) {
+      $("gpu").disabled = false;
+      $("gpu").textContent = "GPU accelerated";
+      $("device").value = "gpu";
+    }
+    $("device").disabled = false;
+  }
+  jobs = status.jobs;
   render();
   const j = jobs[selected];
   if (j && j.n && selected + ":" + j.n !== shownKey) {
@@ -280,7 +306,6 @@ async function refresh() {
   }
 }
 
-fetch("/status").then(r => r.json()).then(s => { $("parallel").value = Math.max(1, Math.floor(s.cpus / 4)); });
 setInterval(poll, 1000);
 poll();
 </script>

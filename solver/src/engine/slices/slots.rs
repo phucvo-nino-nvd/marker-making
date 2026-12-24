@@ -1,5 +1,6 @@
 use super::{Board, DTransformation, Instant, Mask, SPPlacement, SPProblem, templates};
-use crate::contact::reserve_gpu;
+use crate::contact::{Device, reserve};
+mod cpu;
 use rand::rngs::Xoshiro256PlusPlus;
 use rand::{RngExt, SeedableRng};
 #[repr(C)]
@@ -38,9 +39,12 @@ struct Stats {
     setup_ms: f32,
     elapsed_ms: f32,
 }
+#[cfg(iu_cuda)]
 #[repr(align(16))]
 struct Module<const N: usize>([u8; N]);
+#[cfg(iu_cuda)]
 const IMAGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/slots.fatbin"));
+#[cfg(iu_cuda)]
 static BINARY: Module<{ IMAGE.len() }> =
     Module(*include_bytes!(concat!(env!("OUT_DIR"), "/slots.fatbin")));
 const _: () = {
@@ -51,6 +55,7 @@ const _: () = {
             && size_of::<Pick>() == 8
     );
 };
+#[cfg(iu_cuda)]
 unsafe extern "C" {
     fn iu_slots(
         image: *const u8,
@@ -264,7 +269,7 @@ impl Slots {
             cell,
         })
     }
-    fn run(&self, until: Instant, (lease, uuid): (std::fs::File, [u8; 16])) -> Option<Vec<[u16; 4]>> {
+    fn run(&self, until: Instant, device: Device) -> Option<Vec<[u16; 4]>> {
         let rows = usize::try_from(self.params.rows).ok()?;
         let cap = usize::try_from(self.params.capacity).ok()?;
         let boards = if self.params.solid == 0 { 1 } else { 2 };
@@ -274,6 +279,14 @@ impl Slots {
         {
             return None;
         }
+        match device {
+            Device::Cpu(threads) => self.run_cpu(until, threads),
+            #[cfg(iu_cuda)]
+            Device::Cuda(lease, uuid) => self.run_cuda(until, lease, uuid),
+        }
+    }
+    #[cfg(iu_cuda)]
+    fn run_cuda(&self, until: Instant, lease: std::fs::File, uuid: [u8; 16]) -> Option<Vec<[u16; 4]>> {
         let mut res = vec![[0u16; 4]; self.order.len()];
         let mut stats = Stats::default();
         let budget =
@@ -350,10 +363,10 @@ impl Slots {
         Some(result)
     }
 }
-// An early wave competes for a single device. Compare the actual
+// Reserve early batches for promising fills. Compare the actual
 // overhang of this complete layout to the strip length occupied by one
 // full set by area alone. This is only a scheduling heuristic. Longer
-// layouts continue on the CPU and can bid again after reconstruction.
+// layouts continue on the CPU and can try again after reconstruction.
 fn first_wave(age: std::time::Duration, overhang: f64, increment: f64) -> Option<bool> {
     (age.as_secs() < 30).then_some(overhang <= increment)
 }
@@ -390,7 +403,7 @@ impl crate::engine::Engine<'_> {
             log::info!("[SCHEDULE] CPU repair on the longer strip, length={bound:.2}");
             return Ok(None);
         }
-        let Some(lease) = reserve_gpu() else {
+        let Some(lease) = reserve(self.cfg.threads) else {
             return Ok(None);
         };
         let mut base = SPProblem::new(self.instance.clone())?;
@@ -476,6 +489,12 @@ mod tests {
         assert_eq!(first_wave(Duration::from_secs(64), 200., 100.), None);
     }
 
+    fn test_device() -> Device {
+        let device = reserve(2).unwrap();
+        #[cfg(iu_cuda)]
+        assert!(matches!(device, Device::Cuda(..)));
+        device
+    }
     fn synthetic() -> (SlotBatch, Vec<Pick>) {
         (
             SlotBatch {
@@ -531,7 +550,7 @@ mod tests {
         }
     }
     #[test]
-    #[ignore = "requires the selected GPU with a single lease"]
+    #[cfg_attr(iu_cuda, ignore = "requires the selected GPU with a single lease")]
     fn device_places_a_second_form_inside_a_clipped_cavity() {
         let mut f = fixture();
         f.params.variants = 2;
@@ -547,7 +566,7 @@ mod tests {
             chunk[1].first = 1;
             chunk[1].kind = 1;
         }
-        let run = |p: &Slots| p.run(Instant::now() + std::time::Duration::from_secs(6), reserve_gpu().unwrap());
+        let run = |p: &Slots| p.run(Instant::now() + std::time::Duration::from_secs(6), test_device());
         let out = run(&f).unwrap();
         for q in out.chunks_exact(2) {
             assert_eq!(q[0], [0, 0, 1, 0]);
@@ -561,7 +580,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires the selected GPU with a single lease"]
+    #[cfg_attr(iu_cuda, ignore = "requires the selected GPU with a single lease")]
     fn device_rechecks_both_sides_when_an_opening_straddles_an_obstacle() {
         let mut f = fixture();
         f.params.spans = 6;
@@ -583,7 +602,7 @@ mod tests {
         // must move again to x>=150. Both fit across disjoint intervals.
         for cap in [8, 3] {
             f.params.capacity = cap;
-            let out = f.run(Instant::now() + std::time::Duration::from_secs(6), reserve_gpu().unwrap()).unwrap();
+            let out = f.run(Instant::now() + std::time::Duration::from_secs(6), test_device()).unwrap();
             assert_eq!(out, [[150, 0, 1, 0]; 2]);
         }
     }
@@ -597,7 +616,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires the selected GPU with a single lease"]
+    #[cfg_attr(iu_cuda, ignore = "requires the selected GPU with a single lease")]
     fn device_lanes_read_separate_initial_intervals() {
         let mut set = fixture();
         set.params.solid = 1;
@@ -605,7 +624,7 @@ mod tests {
         plain[..4].fill([8, 800]);
         set.initial.extend(plain);
         set.len.extend_from_within(..);
-        let rows = set.run(Instant::now() + std::time::Duration::from_secs(6), reserve_gpu().unwrap()).unwrap();
+        let rows = set.run(Instant::now() + std::time::Duration::from_secs(6), test_device()).unwrap();
         assert_eq!(rows[0], [8, 0, 1, 0]);
         assert_eq!(rows[2], [0, 0, 1, 0]);
     }
@@ -628,10 +647,10 @@ mod tests {
         assert_eq!(problem.valid_choice(&[0, 0, 1, 0], pick), None);
     }
     #[test]
-    #[ignore = "requires the selected GPU with a single lease"]
+    #[cfg_attr(iu_cuda, ignore = "requires the selected GPU with a single lease")]
     fn device_result_passes_a_two_level_slot_test() {
         let set = fixture();
-        let lease = reserve_gpu().unwrap();
+        let lease = test_device();
         let rows = set
             .run(Instant::now() + std::time::Duration::from_secs(6), lease)
             .unwrap();
@@ -639,13 +658,13 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires the selected GPU with a single lease"]
+    #[cfg_attr(iu_cuda, ignore = "requires the selected GPU with a single lease")]
     fn device_mixed_rows_use_clipped_fragment_cost_before_breaking_ties() {
         let mut set = fixture();
         set.params.objects = 1;
         set.params.layouts = 4;
         set.initial[2..4].copy_from_slice(&[[8, 408]; 2]);
-        let lease = reserve_gpu().unwrap();
+        let lease = test_device();
         let rows = set
             .run(Instant::now() + std::time::Duration::from_secs(6), lease)
             .unwrap();
@@ -665,7 +684,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires the selected GPU with a single lease"]
+    #[cfg_attr(iu_cuda, ignore = "requires the selected GPU with a single lease")]
     fn device_fragment_cost_prefers_an_isolated_narrow_pocket() {
         let mut set = fixture();
         set.params.rows = 5;
@@ -675,7 +694,7 @@ mod tests {
         set.initial[2] = [0, 0];
         set.initial[3..5].fill([8, 408]);
         set.len = vec![1, 1, 0, 1, 1];
-        let lease = reserve_gpu().unwrap();
+        let lease = test_device();
         let rows = set
             .run(Instant::now() + std::time::Duration::from_secs(6), lease)
             .unwrap();
@@ -684,7 +703,7 @@ mod tests {
     // Fourteen copies fill seven columns. Force a second kernel launch
     // and ensure the fifteenth copy cannot reuse an invalidated cursor.
     #[test]
-    #[ignore = "requires the selected GPU with a single lease"]
+    #[cfg_attr(iu_cuda, ignore = "requires the selected GPU with a single lease")]
     fn device_cache_survives_a_batch_boundary_and_detects_a_full_strip() {
         let mut set = fixture();
         set.params.objects = 15;
@@ -692,7 +711,7 @@ mod tests {
         set.params.width = 2800;
         set.initial[..4].fill([0, 2800]);
         set.order.resize(60, set.order[0]);
-        let lease = reserve_gpu().unwrap();
+        let lease = test_device();
         let output = set
             .run(Instant::now() + std::time::Duration::from_secs(6), lease)
             .unwrap();

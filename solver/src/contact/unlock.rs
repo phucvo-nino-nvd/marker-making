@@ -414,7 +414,6 @@ pub fn unlock_with_finish(
         let until = finish.min(deadline + std::time::Duration::from_millis(480));
         fine.retry(&prob,&bodies,&checkpoint,peak,until);
     }
-    #[cfg(iu_cuda)]
     if answer.is_none() && fine.best_piece_count() < n && !checkpoint.is_empty()
         && peak <= 2.5 && bounds[2] - goal <= 20.
         && deadline.saturating_duration_since(Instant::now()).as_secs_f64() > 4.
@@ -424,7 +423,7 @@ pub fn unlock_with_finish(
         let excess = (bounds[2] - goal).max(0.) as f32;
         // Preserve the CPU stream if the device is busy or the attempt fails.
         let seed = sep.rng.clone().random();
-        fine.gpu_repair(&prob, &bodies, &checkpoint, excess, deadline, seed);
+        fine.batch_repair(&prob, &bodies, &checkpoint, excess, deadline, seed);
     }
     log::info!("[UNLOCK] {:.1} -> {target:.1} ok={} moved={moved} steps={steps} E={best:.3} peak={peak:.4} {:.3}s",
         sep.prob.strip_width(), answer.is_some(), t.elapsed().as_secs_f64());

@@ -42,7 +42,7 @@ pub fn applicable(problem: &Problem, blocks: usize) -> bool {
         if diameter_upper < sheet[0].min(sheet[1]) - 2.0 * EDGE {
             return false;
         }
-        poses(problem, idx)
+        poses(problem, idx, false)
             .iter()
             .any(|p| (0..2).any(|j| touches_axis(p.size, sheet, j)))
     })
@@ -107,9 +107,14 @@ struct BoxPose {
     size: [f64; 2],
 }
 
-fn poses(problem: &Problem, idx: usize) -> [BoxPose; 2] {
-    let base = problem.types[idx].min_rect_rotation_deg().to_radians();
-    [base, base + std::f64::consts::FRAC_PI_2].map(|angle| {
+fn poses(problem: &Problem, idx: usize, directional: bool) -> [BoxPose; 2] {
+    let angles = if directional {
+        [0.0; 2]
+    } else {
+        let base = problem.types[idx].min_rect_rotation_deg().to_radians();
+        [base, base + std::f64::consts::FRAC_PI_2]
+    };
+    angles.map(|angle| {
         let [x0, y0, x1, y1] = Placed::new(problem, idx, angle, [0.0, 0.0]).bbox;
         BoxPose {
             angle,
@@ -188,7 +193,7 @@ fn plan(groups: &[Group], sets: usize, dims: [f64; 2], along: usize) -> Option<V
     Some(counts)
 }
 
-pub fn construct(problem: &Problem, deadline: Instant) -> Option<(Vec<Placed>, usize)> {
+pub fn construct(problem: &Problem, deadline: Instant, directional: bool) -> Option<(Vec<Placed>, usize)> {
     let sheet = [problem.length, problem.width];
     if problem.types.is_empty() {
         return None;
@@ -204,7 +209,7 @@ pub fn construct(problem: &Problem, deadline: Instant) -> Option<(Vec<Placed>, u
             Shape::Circle(_) => 1,
         };
         vertices_per_set = vertices_per_set.checked_add(piece.quantity.checked_mul(vertices)?)?;
-        let poses = poses(problem, idx);
+        let poses = poses(problem, idx, directional);
         groups.push(Group {
             quantity: piece.quantity,
             poses,
@@ -325,9 +330,9 @@ mod tests {
             width: 50.,
             types: vec![rect],
         };
-        let (layout, n) = construct(&p, Instant::now() + Duration::from_secs(1)).unwrap();
+        let (layout, n) = construct(&p, Instant::now() + Duration::from_secs(1), false).unwrap();
         assert_eq!(rectangle_set_bound(&p), Some(n as u128));
-        assert_eq!(crate::output::export(&p, &layout, n, "{}").n, 1);
+        assert_eq!(crate::output::export(&p, &layout, n, crate::Rotation::Free, |_| "{}".into()).n, 1);
     }
 
     #[test]
@@ -395,7 +400,7 @@ mod tests {
                 },
             ],
         };
-        let (layout, n) = construct(&data, Instant::now() + Duration::from_secs(2)).unwrap();
+        let (layout, n) = construct(&data, Instant::now() + Duration::from_secs(2), false).unwrap();
         assert!(n > 0);
         assert_eq!(layout.iter().filter(|p| p.type_idx == 0).count(), 3 * n);
         assert_eq!(layout.iter().filter(|p| p.type_idx == 1).count(), 2 * n);

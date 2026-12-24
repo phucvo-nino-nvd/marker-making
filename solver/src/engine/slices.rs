@@ -427,5 +427,4 @@ mod tests {
     }
 }
 
-#[cfg(iu_cuda)]
 mod slots;

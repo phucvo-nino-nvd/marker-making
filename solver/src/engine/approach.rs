@@ -66,10 +66,9 @@ impl Engine<'_> {
         let p = attempt.rebuild(self, turned, end).or_else(|| attempt.rebuild(self, !turned, end))?;
         let gap = p.strip_width() - self.target_width;
         log::info!("[RESUME] n={n} over={gap:.2}");
-        #[cfg(iu_cuda)]
         if gap <= self.cfg.step_init * self.target_width
             && crate::BEST_N.load(std::sync::atomic::Ordering::SeqCst) > 0
-            && self.fine.gpu_compress(&p.save(), n, gap, end, self.cfg.seed) == Some(true)
+            && self.fine.batch_compress(&p.save(), n, gap, end, self.cfg.seed) == Some(true)
         {
             return None;
         }

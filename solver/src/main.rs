@@ -35,6 +35,13 @@ const BLOCK_ITEMS: usize = 700;
 /// Best number of sets written to disk so far (read by the watchdog).
 static BEST_N: AtomicUsize = AtomicUsize::new(0);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Rotation {
+    Free,
+    Fixed,
+    BySet,
+}
+
 struct Args {
     /// experiment: run sparrow's own optimiser on exactly this many sets and report the strip length
     native: usize,
@@ -65,6 +72,7 @@ struct Args {
     cont_after: f64,
     /// input + minimum-rectangle orientations in 90° steps
     rot_rect: bool,
+    rotation: Rotation,
     /// grow by insertion into a gap of this fraction of L (0 = append)
     insert_eps: f32,
     /// independent searches sharing the threads and their best layout (1 = single search)
@@ -105,6 +113,7 @@ fn parse_args() -> Result<Args> {
         rot_step: 90.0,
         cont_after: 0.0,
         rot_rect: true,
+        rotation: Rotation::Free,
         insert_eps: 0.0,
         portfolio: 1,
         native: 0,
@@ -213,6 +222,12 @@ fn parse_args() -> Result<Args> {
             "--portfolio" => a.portfolio = it.next().context("--portfolio needs a value")?.parse()?,
             "--insert" => a.insert_eps = it.next().context("--insert needs a value")?.parse()?,
             "--rot-rect" => a.rot_rect = true,
+            "--rotation" => a.rotation = match it.next().as_deref() {
+                Some("free") => Rotation::Free,
+                Some("fixed") => Rotation::Fixed,
+                Some("set") => Rotation::BySet,
+                _ => bail!("--rotation expects free, fixed or set"),
+            },
             "--no-rot-rect" => a.rot_rect = false,
             "--rot-step" => {
                 // an explicit step replaces the default input + minimum-rectangle angle set
@@ -235,6 +250,11 @@ fn parse_args() -> Result<Args> {
     }
     a.input = pos[0].clone().into();
     a.output = pos[1].clone().into();
+    if a.rotation != Rotation::Free {
+        a.rot_rect = false;
+        a.rot_step = if a.rotation == Rotation::Fixed { 360.0 } else { 180.0 };
+        a.cont_after = 0.0;
+    }
     a.threads = a.threads.max(1);
     a.portfolio = a.portfolio.min(a.threads);
     if v25_profile && a.fusion == FusionMode::Off {
@@ -309,7 +329,7 @@ impl Writer<'_> {
         if n_internal <= BEST_N.load(Ordering::SeqCst) {
             return false;
         }
-        let ex = output::export(self.problem, placed, n_internal, &self.meta(n_internal, mode));
+        let ex = output::export(self.problem, placed, n_internal, self.args.rotation, |n| self.meta(n, mode));
         if ex.dropped > 0 {
             log::warn!("[MAIN] exact validation dropped {} set(s) (min clearance {:.6})", ex.dropped, ex.min_clearance);
         }
@@ -495,8 +515,17 @@ fn main() -> Result<()> {
     let problem = Problem::load(&args.input)?;
     let writer = Writer { problem: &problem, args: &args, start, lock: Mutex::new(None) };
     output::write_atomic(&args.output, &output::empty_solution(&writer.meta(0, "empty")))?;
-    if let Some(t) = problem.types.iter().find(|t| !t.fits_sheet(problem.length, problem.width)) {
-        log::info!("[MAIN] piece {} fits the sheet in no rotation: the only valid answer is n = 0", t.id);
+    let directional = args.rotation != Rotation::Free;
+    if let Some((_, t)) = problem.types.iter().enumerate().find(|&(i, t)| {
+        if directional {
+            // A half turn preserves both extents. Exact edge contact is legal.
+            let [x0, y0, x1, y1] = Placed::new(&problem, i, 0.0, [0.0; 2]).bbox;
+            x1 - x0 > problem.length + 1e-9 || y1 - y0 > problem.width + 1e-9
+        } else {
+            !t.fits_sheet(problem.length, problem.width)
+        }
+    }) {
+        log::info!("[MAIN] piece {} cannot fit at any allowed angle: the only valid answer is n = 0", t.id);
         println!("RESULT n=0 time={:.3}", start.elapsed().as_secs_f64());
         return Ok(());
     }
@@ -506,6 +535,7 @@ fn main() -> Result<()> {
     }
     let cfg = EngineConfig { threads: args.threads, seed: args.seed, rot_step: args.rot_step, rot_rect: args.rot_rect, insert_eps: args.insert_eps, sep_samples: args.sep_samples, sep_iters: args.sep_iters, splits: args.splits, split_free: args.split_free, ..EngineConfig::default() };
     let cfg = EngineConfig {
+        rotation: args.rotation,
         sep: args.sep.unwrap_or(cfg.sep).max(1.002),
         intense_frac: args.intense / 100.0,
         explore: args.explore,
@@ -538,11 +568,11 @@ fn main() -> Result<()> {
     );
 
     // This construction covers the whole sheet even when the search below uses tiled blocks.
-    let column_rotations_allowed = args.rot_rect || args.rot_step == 0.0;
+    let column_rotations_allowed = directional || args.rot_rect || args.rot_step == 0.0;
     if args.columns && column_rotations_allowed && args.sep.is_none()
-        && (blocks > 1 || args.portfolio <= 1) && columns::applicable(&problem, blocks)
+        && (blocks > 1 || args.portfolio <= 1) && (directional || columns::applicable(&problem, blocks))
     {
-        if let Some((layout, sets)) = columns::construct(&problem, deadline) {
+        if let Some((layout, sets)) = columns::construct(&problem, deadline, directional) {
             if writer.offer(&layout, sets, "columns")
                 && columns::rectangle_set_bound(&problem) == Some(sets as u128)
             {
@@ -623,4 +653,22 @@ fn main() -> Result<()> {
     engine::continue_search(&writer, cfg, deadline, close)?;
     println!("RESULT n={} time={:.3}", BEST_N.load(Ordering::SeqCst), start.elapsed().as_secs_f64());
     Ok(())
+}
+
+/// One independent group per worker, including the calling thread.
+pub(crate) fn cpu_trials<T: Send>(jobs: &mut [T], threads: usize, run: impl Fn(usize, &mut T) + Sync) {
+    let chunk = jobs.len().div_ceil(threads.max(1)).max(1);
+    std::thread::scope(|scope| {
+        let work = |(j, group): (usize, &mut [T])| {
+            for (i, job) in group.iter_mut().enumerate() {
+                run(j * chunk + i, job);
+            }
+        };
+        let mut groups = jobs.chunks_mut(chunk).enumerate();
+        let first = groups.next();
+        for group in groups {
+            scope.spawn(move || work(group));
+        }
+        if let Some(group) = first { work(group); }
+    });
 }

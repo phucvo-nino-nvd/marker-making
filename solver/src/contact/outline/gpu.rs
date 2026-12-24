@@ -1,9 +1,11 @@
-//! Bounded, nonblocking CUDA proposals. Every proposal comes back in the
+//! Bounded CPU and CUDA proposals. Every proposal comes back in the
 //! input coordinate system and must pass the same original-outline checks.
 use super::{Outline, Placed, Problem, polish};
 use crate::problem::Shape;
 use jagua_rs::probs::spp::entities::SPSolution;
-use std::fs::File;
+#[path = "cpu.rs"]
+mod cpu;
+#[cfg(iu_cuda)]
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -13,6 +15,7 @@ const TRAVEL: f32 = 24.0;
 const GRID_LIMIT: usize = 32_000_000;
 const LANES: i32 = 16;
 const ITERATIONS: i32 = 2048;
+#[cfg(iu_cuda)]
 static DISABLED: AtomicBool = AtomicBool::new(false);
 
 // ABI shared with cuda/model.h. Lengths are checked before the FFI call.
@@ -79,6 +82,7 @@ const _: () = {
     assert!(size_of::<Score>() == 8);
 };
 
+#[cfg(iu_cuda)]
 unsafe extern "C" {
     fn iu_compress(
         module: *const u8,
@@ -95,13 +99,17 @@ unsafe extern "C" {
     ) -> i32;
 }
 
+#[cfg(iu_cuda)]
 #[repr(align(16))]
 struct Module<const N: usize>([u8; N]);
+#[cfg(iu_cuda)]
 const IMAGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/compress.fatbin"));
+#[cfg(iu_cuda)]
 static BINARY: Module<{ IMAGE.len() }> =
     Module(*include_bytes!(concat!(env!("OUT_DIR"), "/compress.fatbin")));
 
 /// Refuse ordinals, lists, UUID prefixes and a missing explicit opt-in.
+#[cfg(any(test, iu_cuda))]
 fn uuid(visible: &str, selected: &str) -> Option<[u8; 16]> {
     if visible != selected {
         return None;
@@ -126,7 +134,23 @@ fn uuid(visible: &str, selected: &str) -> Option<[u8; 16]> {
     Some(value)
 }
 
-pub(crate) fn reserve() -> Option<(File, [u8; 16])> {
+pub(crate) enum Device {
+    Cpu(usize),
+    #[cfg(iu_cuda)]
+    Cuda(std::fs::File, [u8; 16]),
+}
+
+pub(crate) fn reserve(threads: usize) -> Option<Device> {
+    // A busy shared GPU should not change the established GPU search schedule.
+    #[cfg(iu_cuda)]
+    if std::env::var_os("IU_CUDA_UUID").is_some() {
+        return reserve_gpu();
+    }
+    Some(Device::Cpu(threads.max(1)))
+}
+
+#[cfg(iu_cuda)]
+fn reserve_gpu() -> Option<Device> {
     if DISABLED.load(Ordering::Relaxed) {
         return None;
     }
@@ -135,9 +159,9 @@ pub(crate) fn reserve() -> Option<(File, [u8; 16])> {
     // initialization, all allocations, kernel work and private context teardown.
     // No other job waits here or exchanges any instance or solution data.
     let path = std::path::PathBuf::from(std::env::var_os("IU_CUDA_GATES")?).join("0");
-    let gate = File::options().read(true).write(true).open(path).ok()?;
+    let gate = std::fs::File::options().read(true).write(true).open(path).ok()?;
     gate.try_lock().ok()?;
-    Some((gate, id))
+    Some(Device::Cuda(gate, id))
 }
 
 #[derive(Default)]
@@ -300,7 +324,7 @@ impl Batch {
 impl Outline<'_> {
     /// None means that the CPU can try again later. A false result means
     /// this batch was spent and CPU search must continue with its incumbent.
-    pub(crate) fn gpu_compress(
+    pub(crate) fn batch_compress(
         &mut self,
         strip: &SPSolution,
         n: usize,
@@ -308,14 +332,14 @@ impl Outline<'_> {
         deadline: Instant,
         seed: u64,
     ) -> Option<bool> {
-        self.batch(n, excess, deadline, seed, |problem, shift| {
+        self.batch("compress", n, excess, deadline, seed, |problem, shift| {
             crate::output::placed_from_solution(problem, shift, strip)
         })
     }
 
     /// Continue from the best contact configuration reached while changing
     /// neighbours, even if the padded separator never accepted that state.
-    pub(in crate::contact) fn gpu_repair(
+    pub(in crate::contact) fn batch_repair(
         &mut self,
         prob: &super::SPProblem,
         bodies: &[super::Body],
@@ -328,7 +352,7 @@ impl Outline<'_> {
             return None;
         }
         let n = poses.len() / self.problem.pieces_per_set().max(1);
-        self.batch(n, excess, deadline, seed, |problem, shift| {
+        self.batch("repair", n, excess, deadline, seed, |problem, shift| {
             bodies
                 .iter()
                 .zip(poses)
@@ -343,6 +367,7 @@ impl Outline<'_> {
 
     fn batch(
         &mut self,
+        action: &str,
         n: usize,
         excess: f32,
         deadline: Instant,
@@ -353,7 +378,7 @@ impl Outline<'_> {
         if self.best_n >= n || deadline.saturating_duration_since(Instant::now()).as_secs_f64() < 2.5 {
             return None;
         }
-        let (gate, id) = reserve()?;
+        let device = reserve(self.threads)?;
         let input = build(&self.problem, self.shift);
         let batch = Batch::new(&self.problem, &input, n, excess)?;
         let size = input.len();
@@ -382,42 +407,55 @@ impl Outline<'_> {
         if budget < Duration::from_millis(500) {
             return None;
         }
-        // SAFETY: every length in Params comes from its corresponding
-        // slice. The blocking driver call retains no Rust pointer and
-        // destroys its private context before releasing the gate.
-        let rc = unsafe {
-            iu_compress(
-                BINARY.0.as_ptr(),
-                id.as_ptr(),
-                &p,
-                batch.maps.as_ptr(),
-                batch.vertices.as_ptr(),
-                batch.poses.as_ptr(),
-                batch.pairs.as_ptr(),
-                result.as_mut_ptr(),
-                scores.as_mut_ptr(),
-                budget.as_secs_f32() * 1000.,
-                &mut stats,
-            )
-        };
-        drop(gate);
-        if rc != 0 {
-            log::warn!(
-                "[CUDA] CPU fallback rc={rc} line={} steps={} ms={:.2}",
-                stats.line,
-                stats.steps,
-                stats.elapsed_ms
-            );
-            if rc != -4 {
-                DISABLED.store(true, Ordering::Relaxed);
+        let backend = match device {
+            Device::Cpu(threads) => {
+                let start = Instant::now();
+                stats.steps = batch.run_cpu(&p, threads, start + budget, &mut result, &mut scores);
+                if stats.steps == 0 { return None; }
+                stats.elapsed_ms = start.elapsed().as_secs_f32() * 1000.;
+                "CPU"
             }
-            return Some(false);
-        }
+            #[cfg(iu_cuda)]
+            Device::Cuda(gate, id) => {
+                // SAFETY: every length in Params comes from its corresponding
+                // slice. The blocking driver call retains no Rust pointer and
+                // destroys its private context before releasing the gate.
+                let rc = unsafe {
+                    iu_compress(
+                        BINARY.0.as_ptr(),
+                        id.as_ptr(),
+                        &p,
+                        batch.maps.as_ptr(),
+                        batch.vertices.as_ptr(),
+                        batch.poses.as_ptr(),
+                        batch.pairs.as_ptr(),
+                        result.as_mut_ptr(),
+                        scores.as_mut_ptr(),
+                        budget.as_secs_f32() * 1000.,
+                        &mut stats,
+                    )
+                };
+                drop(gate);
+                if rc != 0 {
+                    log::warn!(
+                        "[CUDA] CPU fallback rc={rc} line={} steps={} ms={:.2}",
+                        stats.line,
+                        stats.steps,
+                        stats.elapsed_ms
+                    );
+                    if rc != -4 {
+                        DISABLED.store(true, Ordering::Relaxed);
+                    }
+                    return Some(false);
+                }
+                "CUDA"
+            }
+        };
         let mut order: Vec<usize> = (0..scores.len()).collect();
         order.sort_by(|&i, &j| scores[i].energy.total_cmp(&scores[j].energy));
         let lead = scores[order[0]];
         log::info!(
-            "[CUDA] n={n} over={excess:.3} mm parts={size} pairs={} lanes={} steps={} bytes={} setup_ms={:.2} ms={:.2} loss={:.5} peak={:.5}",
+            "[{backend}] n={n} over={excess:.3} mm parts={size} pairs={} lanes={} steps={} bytes={} setup_ms={:.2} ms={:.2} loss={:.5} peak={:.5} action={action}",
             p.pairs,
             p.lanes,
             stats.steps,
@@ -451,7 +489,7 @@ impl Outline<'_> {
                 self.best_n = n;
                 self.pending = Some(candidate);
                 self.flush();
-                log::info!("[CUDA] verified n={n} lane={i} saved={}", self.saved(n));
+                log::info!("[{backend}] verified n={n} lane={i} saved={}", self.saved(n));
                 return Some(self.saved(n));
             }
         }
@@ -463,6 +501,7 @@ impl Outline<'_> {
 mod tests {
     use super::*;
     use crate::problem::PieceType;
+    use std::sync::atomic::Ordering;
     #[test]
     fn only_one_explicit_full_uuid_is_eligible() {
         let id = "GPU-01234567-89ab-cdef-0123-456789abcdef";
@@ -474,7 +513,7 @@ mod tests {
         assert!(uuid(&format!("{id},{id}"), &format!("{id},{id}")).is_none());
     }
     #[test]
-    #[ignore = "requires the selected CUDA device and an uncontested gate"]
+    #[cfg_attr(iu_cuda, ignore = "requires the selected CUDA device and an uncontested gate")]
     fn device_result_passes_exact_validation_and_publishes_once() {
         use crate::engine::{Engine, EngineConfig};
         use jagua_rs::geometry::DTransformation;
@@ -493,7 +532,7 @@ mod tests {
         };
         let calls = AtomicUsize::new(0);
         let write = |placed: &[Placed], n| {
-            let solution = crate::output::export(&sheet, placed, n, "{}");
+            let solution = crate::output::export(&sheet, placed, n, crate::Rotation::Free, |_| "{}".into());
             assert_eq!(solution.n, 2);
             assert_eq!(solution.dropped, 0);
             assert!(solution.min_clearance >= crate::problem::GAP);
@@ -517,12 +556,14 @@ mod tests {
         let fine = &mut engine.fine;
         fine.checkpoint = Some(&write);
         let until = Instant::now() + Duration::from_secs(10);
-        let (lease, _) = reserve().expect("CUDA acceptance test needs a free lease");
-        assert!(fine.gpu_compress(&layout, 2, 8., until, 19).is_none());
-        drop(lease);
-        assert_eq!(fine.gpu_compress(&layout, 2, 8., until, 19), Some(true));
+        #[cfg(iu_cuda)]
+        {
+            let _lease = reserve_gpu().expect("CUDA acceptance test needs a free lease");
+            assert!(fine.batch_compress(&layout, 2, 8., until, 19).is_none());
+        }
+        assert_eq!(fine.batch_compress(&layout, 2, 8., until, 19), Some(true));
         assert!(fine.saved(2));
-        assert!(fine.gpu_compress(&layout, 2, 8., until, 19).is_none());
+        assert!(fine.batch_compress(&layout, 2, 8., until, 19).is_none());
         assert_eq!(calls.load(Ordering::SeqCst), 1);
     }
 

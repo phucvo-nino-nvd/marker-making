@@ -70,9 +70,12 @@ step "Build solver"
 cargo build --locked --release --manifest-path solver/Cargo.toml --target-dir solver/target
 if [ "$gpu" != none ]; then
   # The solver silently falls back to the CPU, so check the device here.
-  cargo test --locked --release --manifest-path solver/Cargo.toml --target-dir solver/target \
-    -- --ignored --test-threads=1 device_ ||
-    echo "WARNING: GPU checks failed. Jobs may run on the CPU only." >&2
+  if ! cargo test --locked --release --manifest-path solver/Cargo.toml --target-dir solver/target \
+    -- --ignored --test-threads=1 device_; then
+    echo "WARNING: GPU checks failed. Only CPU will be offered." >&2
+    unset IU_CUDA_UUID
+    export CUDA_VISIBLE_DEVICES=""
+  fi
 fi
 
 step "Start"
