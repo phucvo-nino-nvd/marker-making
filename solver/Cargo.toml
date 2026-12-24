@@ -3,7 +3,7 @@ name = "nest"
 version = "0.1.0"
 edition = "2024"
 description = "IU IT Hackathon 2026: maximise complete garment sets on a 6000 x 1500 mm fabric sheet"
-license = "MIT"
+license-file = "../LICENSE"
 publish = false
 
 [features]

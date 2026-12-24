@@ -128,6 +128,8 @@ PYTHONPATH=. python test/test_solver.py
 cargo test --locked --release --manifest-path solver/Cargo.toml
 ```
 
-## Licenses and credits
+## License
 
-The solver's Cargo manifest declares the MIT license. The vendored libraries keep their own licenses: [Sparrow](solver/vendor/sparrow/LICENSE) (MIT) and [jagua-rs](solver/vendor/jagua-rs/LICENSE) (MPL-2.0).
+The team's original code and documentation are covered by the [Resonance Proprietary License](LICENSE). All rights reserved. For commercial use or redistribution, contact the copyright holders for written permission.
+
+Third-party software and datasets retain their own terms. The solver includes [Sparrow](solver/vendor/sparrow/LICENSE) (MIT) and [jagua-rs](solver/vendor/jagua-rs/LICENSE) (MPL-2.0). The [jagua-rs source](solver/vendor/jagua-rs/) includes the team's [modifications](solver/vendor/jagua-rs/PATCHES.md).

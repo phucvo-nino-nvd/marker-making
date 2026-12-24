@@ -1,7 +1,8 @@
 # IU nesting solver
 
 Source imported from [vonhatbao2205/iu-hackathon-2026 at 05518b1](https://github.com/vonhatbao2205/iu-hackathon-2026/tree/05518b1c93c27a2f581177d828eefbf2e8baa92a/solver).
-The `nest` manifest declares MIT. Keep the patched copies of
+The team's original solver code is covered by the [Resonance Proprietary License](../LICENSE).
+Keep the patched copies of
 [Sparrow](vendor/sparrow/LICENSE) (MIT) and [jagua-rs](vendor/jagua-rs/LICENSE)
 (MPL-2.0) with their licenses and patch notes.
 
