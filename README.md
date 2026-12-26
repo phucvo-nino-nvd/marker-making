@@ -21,6 +21,36 @@ Press **Ctrl+C** in the terminal to stop the app and tunnel. Only share access w
 **Optional GPU setup** — The script automatically selects a single detected GPU. If there are several, set `GPU_ID` to the index you want. GPU acceleration applies to fixed sheets and requires the CUDA Toolkit and an NVIDIA GPU with compute capability 8.x. Set `GPU_ID` to `none` to use only the CPU.
 
 
+## Cutting plans
+
+For an order, Resonance chooses size mixes, packs the pieces for each marker and selects layer counts to meet demand exactly. The goal is to minimize total fabric length across all layers.
+
+### Run one order locally
+
+After the setup above, run these commands from the project root. For an offline setup without a tunnel, create a Python virtual environment at `.venv`, install [the dependencies](requirements.txt), run `bash solver/cutting/native/build.sh` and build the Rust helper with `cargo build --locked --release --manifest-path solver/Cargo.toml --bin strip`.
+
+```bash
+mkdir -p runs
+.venv/bin/python -m solver.cutting data/orders/IN51.json runs/IN51.json \
+  --seconds 60 --seed 223 --device cpu --rotation free \
+  --report runs/IN51-report.json
+.venv/bin/python -m solver.cutting.checker data/orders/IN51.json runs/IN51.json
+```
+
+The first JSON file contains the best plan. The report includes up to three alternatives and their scores. Free rotation allows each piece to use 0° or 180°. The [checker](solver/cutting/checker.py) uses a 0.01 mm tolerance.
+
+### Recorded order benchmarks
+
+The team evaluated [11 sample orders](data/orders), including `dev3-105-pcs`, with seed 223. Pooled utilization is total piece area divided by total fabric area across orders.
+
+| Search | Source budget per order | Valid orders | Verified plans | Pooled utilization | Total fabric |
+|---|---:|---:|---:|---:|---:|
+| [B3](docs/results/orders/b3-600.json) | 600 s | 11/11 | 33/33 | 87.627025% | 6,959.378 m |
+| [B2](docs/results/orders/b2-3600.json) | 3,600 s | 11/11 | 33/33 | 87.608204% | 6,961.233 m |
+| [Recombined plans](docs/results/orders/summary.json) | 600 + 3,600 s plus recombination | 11/11 | 33/33 | 88.170844% | 6,916.805 m |
+
+The [order planner](solver/cutting/planner.py) runs B3 alone for budgets up to 600 seconds. Longer runs start with B3, then use the remaining budget for an independent B2 search and recombination. The recorded 88.170844% result used both full source runs and 12.32 seconds of post-processing across all 11 orders. The two source runs had different concurrency levels. Use equal budgets and hardware for a direct speed comparison.
+
 ## Fixed-sheet results
 
 On the 1,000 training cases, Resonance produced **1,000 valid layouts** with **85.70% mean fabric utilization**. Each case had a 290-second budget and two CPU threads, with one NVIDIA A100 shared across cases.
