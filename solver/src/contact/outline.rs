@@ -4,6 +4,7 @@
 //! verified complete sets through the usual f64 writer.
 pub(super) mod gpu;
 
+mod rigid;
 mod transport;
 
 use super::{Body, Contact, Motion, Point};
@@ -135,10 +136,16 @@ fn vertices(g:&PlacedGeom) -> (&[Point], f64) {
 fn pair(
     pieces:&[Placed], pivots:&[Pivot], i:usize, j:usize, rows:&mut Vec<Contact>,
 ) {
+    pair_with_band(pieces, pivots, i, j, rows, BAND);
+}
+
+fn pair_with_band(
+    pieces:&[Placed], pivots:&[Pivot], i:usize, j:usize, rows:&mut Vec<Contact>, band:f64,
+) {
     let (a,ra)=vertices(&pieces[i].geom);
     let (b,rb)=vertices(&pieces[j].geom);
     let pad=GAP+GUARD+ra+rb;
-    let range=pad+BAND;
+    let range=pad+band;
     let [l,d,r,t]=pieces[j].bbox;
     for &p in a {
         if p[0]<l-range || p[0]>r+range || p[1]<d-range || p[1]>t+range {continue;}

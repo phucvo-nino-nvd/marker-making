@@ -75,6 +75,15 @@ impl Engine<'_> {
         if Instant::now() >= end {
             return None;
         }
+        // An original-outline strip cannot be restored into the inflated
+        // separator. Keep it separate and publish only a certified full fit.
+        let now = Instant::now();
+        let remaining = end.saturating_duration_since(now);
+        if self.cfg.rotation == crate::Rotation::Free && remaining.as_secs_f64() > 1.0 && self.fine.checkpoint.is_some() {
+            let stop = now + remaining.mul_f64(0.24).min(std::time::Duration::from_secs(5));
+            self.fine.contract_rigid(&p.save(), n, stop);
+            if self.fine.saved(n) || Instant::now() >= end { return None; }
+        }
         let mut sep = Separator::new(p, self.rng.clone(), self.sep_config());
         // Each active sweep advances the wall at most 16 mm. Leave room
         // for those stages and the last original-outline correction.
