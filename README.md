@@ -27,6 +27,8 @@ On the 1,000 training cases, Resonance produced **1,000 valid layouts** with **8
 
 See the [per-case results](docs/results/results.csv), [run summary](docs/results/summary.json), [visual report in Vietnamese](docs/results/report.html) or [GPU benchmark guide](docs/gpu-benchmark.md).
 
+For the A100 experiments, see the [GPU research notes](gpu_research/README.md) and [team handoff prompt](gpu_research/HANDOFF.md). The experimental kernels are opt-in.
+
 ## Project structure
 
 ```text

@@ -1,4 +1,5 @@
 .venv/
+/.gpu/
 __pycache__/
 runs/
 solver/cutting/native/*.so

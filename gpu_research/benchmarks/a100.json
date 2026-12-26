@@ -1,0 +1,480 @@
+{
+  "base": "e0903e76c64096dc297d9a75606a34c185b51f82",
+  "gpu": "A100-SXM4-80GB",
+  "cpu_threads_per_solver": 2,
+  "seed": 223,
+  "budget_s": 290,
+  "timeout_s": 300,
+  "solver": {
+    "ab_multi": {
+      "A": {
+        "solves": 24,
+        "duration_s": 6928.2405,
+        "n": 477,
+        "waste_mm2": 29886605.115559496,
+        "watchdog": 0,
+        "fallback": 0,
+        "slot_fail": 0,
+        "slots": {
+          "calls": 160,
+          "setup_ms": 158.155,
+          "total_ms": 338.5765,
+          "post_setup_ms": 167.61249999999998,
+          "sum_setup_ms": 29407.57,
+          "sum_ms": 56793.448000000004
+        },
+        "compress": {
+          "calls": 25,
+          "setup_ms": 156.23,
+          "total_ms": 600.36,
+          "post_setup_ms": 423.94999999999993,
+          "sum_setup_ms": 4240.38,
+          "sum_ms": 14447.22
+        },
+        "gpu_call_pct": 1.0282649397058317,
+        "slot_post_setup_pct": 0.39527897451019495
+      },
+      "B": {
+        "solves": 24,
+        "duration_s": 6927.836651,
+        "n": 479,
+        "waste_mm2": 29039829.488306493,
+        "watchdog": 0,
+        "fallback": 0,
+        "slot_fail": 0,
+        "slots": {
+          "calls": 174,
+          "setup_ms": 158.20999999999998,
+          "total_ms": 331.1335,
+          "post_setup_ms": 162.761,
+          "sum_setup_ms": 31609.64,
+          "sum_ms": 60365.922
+        },
+        "compress": {
+          "calls": 18,
+          "setup_ms": 155.45999999999998,
+          "total_ms": 623.335,
+          "post_setup_ms": 452.695,
+          "sum_setup_ms": 3129.84,
+          "sum_ms": 11027.43
+        },
+        "gpu_call_pct": 1.030528801363911,
+        "slot_post_setup_pct": 0.41508314137067837
+      },
+      "pairs": {
+        "pairs": 24,
+        "win": 3,
+        "tie": 20,
+        "loss": 1,
+        "changes": [
+          [
+            "000002",
+            28,
+            29
+          ],
+          [
+            "000003",
+            17,
+            18
+          ],
+          [
+            "000290",
+            20,
+            19
+          ],
+          [
+            "000066",
+            14,
+            15
+          ]
+        ]
+      }
+    },
+    "ab_solo": {
+      "A": {
+        "solves": 3,
+        "duration_s": 866.233273,
+        "n": 67,
+        "waste_mm2": 2968934.980776,
+        "watchdog": 0,
+        "fallback": 0,
+        "slot_fail": 0,
+        "slots": {
+          "calls": 19,
+          "setup_ms": 155.73,
+          "total_ms": 471.292,
+          "post_setup_ms": 271.865,
+          "sum_setup_ms": 3673.5299999999997,
+          "sum_ms": 10239.297
+        },
+        "compress": {
+          "calls": 7,
+          "setup_ms": 161.06,
+          "total_ms": 616.8,
+          "post_setup_ms": 426.24,
+          "sum_setup_ms": 1509.71,
+          "sum_ms": 4388.53
+        },
+        "gpu_call_pct": 1.6886706451877427,
+        "slot_post_setup_pct": 0.7579675365344689
+      },
+      "B": {
+        "solves": 3,
+        "duration_s": 865.8444750000001,
+        "n": 65,
+        "waste_mm2": 3807699.528274999,
+        "watchdog": 0,
+        "fallback": 0,
+        "slot_fail": 0,
+        "slots": {
+          "calls": 11,
+          "setup_ms": 196.1,
+          "total_ms": 445.142,
+          "post_setup_ms": 237.432,
+          "sum_setup_ms": 2783.9,
+          "sum_ms": 5793.039
+        },
+        "compress": {
+          "calls": 17,
+          "setup_ms": 175.58,
+          "total_ms": 626.76,
+          "post_setup_ms": 461.96999999999997,
+          "sum_setup_ms": 3249.63,
+          "sum_ms": 11170.88
+        },
+        "gpu_call_pct": 1.959233960579352,
+        "slot_post_setup_pct": 0.3475380494863121
+      },
+      "pairs": {
+        "pairs": 3,
+        "win": 0,
+        "tie": 1,
+        "loss": 2,
+        "changes": [
+          [
+            "000003",
+            18,
+            17
+          ],
+          [
+            "000290",
+            20,
+            19
+          ]
+        ]
+      }
+    }
+  },
+  "replay": {
+    "screen1": {
+      "speedup": {
+        "slots": 1.0070064120860396,
+        "warp": 0.9814510025502587,
+        "update": 0.9984973371256677,
+        "combined": 0.9781871194559586
+      },
+      "checks": {
+        "slots/full/baseline": {
+          "n": 50,
+          "ok": 50,
+          "exact": 50
+        },
+        "slots/full/slots": {
+          "n": 50,
+          "ok": 50,
+          "exact": 50
+        },
+        "compress/step1/baseline": {
+          "n": 9,
+          "ok": 9,
+          "exact": 6
+        },
+        "compress/step1/warp": {
+          "n": 9,
+          "ok": 9,
+          "exact": 4
+        },
+        "compress/step1/update": {
+          "n": 9,
+          "ok": 9,
+          "exact": 4
+        },
+        "compress/step1/combined": {
+          "n": 9,
+          "ok": 9,
+          "exact": 5
+        },
+        "compress/full/baseline": {
+          "n": 30,
+          "ok": 6,
+          "exact": 6
+        },
+        "compress/full/warp": {
+          "n": 30,
+          "ok": 0,
+          "exact": 0
+        },
+        "compress/full/update": {
+          "n": 30,
+          "ok": 0,
+          "exact": 0
+        },
+        "compress/full/combined": {
+          "n": 30,
+          "ok": 0,
+          "exact": 0
+        }
+      },
+      "profile_ms": {
+        "fill_slots": 1903.52691206,
+        "prepare_slots": 1.04652801159,
+        "collisions": 284.55293211,
+        "field": 1.6404480190000001,
+        "initialize": 0.070655999236,
+        "update": 20.296704101
+      }
+    },
+    "holdout1": {
+      "speedup": {
+        "slots": 0.9995163353034124,
+        "warp": 0.9902123688455442,
+        "update": 1.0021441650709542,
+        "combined": 0.9879943364349087
+      },
+      "checks": {
+        "slots/full/baseline": {
+          "n": 40,
+          "ok": 40,
+          "exact": 40
+        },
+        "slots/full/slots": {
+          "n": 40,
+          "ok": 40,
+          "exact": 40
+        },
+        "compress/step1/baseline": {
+          "n": 6,
+          "ok": 6,
+          "exact": 6
+        },
+        "compress/step1/warp": {
+          "n": 6,
+          "ok": 6,
+          "exact": 6
+        },
+        "compress/step1/update": {
+          "n": 6,
+          "ok": 6,
+          "exact": 5
+        },
+        "compress/step1/combined": {
+          "n": 6,
+          "ok": 6,
+          "exact": 4
+        },
+        "compress/full/baseline": {
+          "n": 20,
+          "ok": 4,
+          "exact": 4
+        },
+        "compress/full/warp": {
+          "n": 20,
+          "ok": 0,
+          "exact": 0
+        },
+        "compress/full/update": {
+          "n": 20,
+          "ok": 0,
+          "exact": 0
+        },
+        "compress/full/combined": {
+          "n": 20,
+          "ok": 0,
+          "exact": 0
+        }
+      },
+      "profile_ms": {
+        "fill_slots": 1344.58879937,
+        "prepare_slots": 0.80179200333,
+        "collisions": 1192.5347138,
+        "field": 0.7598079889,
+        "initialize": 0.047103999178,
+        "update": 106.09356866000002
+      }
+    },
+    "screen2": {
+      "speedup": {
+        "cache": 1.073724838059493,
+        "counts": 0.9803843646267074,
+        "inactive": 1.0379326878022086
+      },
+      "checks": {
+        "slots/full/baseline": {
+          "n": 50,
+          "ok": 50,
+          "exact": 50
+        },
+        "slots/full/cache": {
+          "n": 50,
+          "ok": 50,
+          "exact": 50
+        },
+        "slots/full/counts": {
+          "n": 50,
+          "ok": 50,
+          "exact": 50
+        },
+        "compress/step1/baseline": {
+          "n": 9,
+          "ok": 9,
+          "exact": 7
+        },
+        "compress/step1/inactive": {
+          "n": 9,
+          "ok": 9,
+          "exact": 6
+        },
+        "compress/full/baseline": {
+          "n": 30,
+          "ok": 6,
+          "exact": 6
+        },
+        "compress/full/inactive": {
+          "n": 30,
+          "ok": 0,
+          "exact": 0
+        }
+      },
+      "profile_ms": {
+        "fill_slots": 1879.14445232,
+        "prepare_slots": 1.01888000232,
+        "collisions": 284.64109163,
+        "field": 1.6312320233,
+        "initialize": 0.069631998886,
+        "update": 20.347904117
+      }
+    },
+    "holdout2": {
+      "speedup": {
+        "cache": 1.0665628340721098,
+        "counts": 0.9695452707123402,
+        "inactive": 1.033259676535251
+      },
+      "checks": {
+        "slots/full/baseline": {
+          "n": 40,
+          "ok": 40,
+          "exact": 40
+        },
+        "slots/full/cache": {
+          "n": 40,
+          "ok": 40,
+          "exact": 40
+        },
+        "slots/full/counts": {
+          "n": 40,
+          "ok": 40,
+          "exact": 40
+        },
+        "compress/step1/baseline": {
+          "n": 6,
+          "ok": 6,
+          "exact": 4
+        },
+        "compress/step1/inactive": {
+          "n": 6,
+          "ok": 6,
+          "exact": 4
+        },
+        "compress/full/baseline": {
+          "n": 20,
+          "ok": 4,
+          "exact": 4
+        },
+        "compress/full/inactive": {
+          "n": 20,
+          "ok": 0,
+          "exact": 0
+        }
+      },
+      "profile_ms": {
+        "fill_slots": 1344.64512281,
+        "prepare_slots": 0.7905279993500001,
+        "collisions": 1190.5781057000002,
+        "field": 0.7516160010999999,
+        "initialize": 0.047103999178,
+        "update": 105.51091263999999
+      }
+    }
+  },
+  "field": [
+    {
+      "data": "set_000002",
+      "mode": "small",
+      "max_mm": 2.46500985667808e-06,
+      "ratio": 1.2095350223606374
+    },
+    {
+      "data": "set_000002",
+      "mode": "mixed",
+      "max_mm": 1.163339584309142e-05,
+      "ratio": 0.8275033361511139
+    },
+    {
+      "data": "set_000000",
+      "mode": "small",
+      "max_mm": 2.6995539883500896e-06,
+      "ratio": 1.1764015791892073
+    },
+    {
+      "data": "set_000000",
+      "mode": "mixed",
+      "max_mm": 1.52587890625e-05,
+      "ratio": 0.8320898069075436
+    },
+    {
+      "data": "set_000001",
+      "mode": "small",
+      "max_mm": 7.62939453125e-06,
+      "ratio": 0.8694694869001467
+    },
+    {
+      "data": "set_000001",
+      "mode": "mixed",
+      "max_mm": 7.62939453125e-06,
+      "ratio": 0.827135189365106
+    }
+  ],
+  "setup_probe_ms": {
+    "False": {
+      "dlopen_ms": 1.0317530000000001,
+      "dlsym_ms": 0.006481,
+      "init_ms": 77.2954325,
+      "device_ms": 0.2110715,
+      "ctx_create_ms": 137.6523065,
+      "mem_info_ms": 0.248819,
+      "module_load_ms": 0.3033805,
+      "ctx_destroy_ms": 0.0125045,
+      "dlclose_ms": 0.167166,
+      "total_ms": 222.492215
+    },
+    "True": {
+      "dlopen_ms": 0.002367,
+      "dlsym_ms": 0.0028735,
+      "init_ms": 77.7375485,
+      "device_ms": 0.199787,
+      "ctx_create_ms": 132.0243615,
+      "mem_info_ms": 0.20639649999999998,
+      "module_load_ms": 0.2885105,
+      "ctx_destroy_ms": 0.007041,
+      "dlclose_ms": 0.0003895,
+      "total_ms": 211.59902749999998
+    }
+  },
+  "cache_holdout_ratio_by_training_case": {
+    "multi-000015-slots.iug": 1.044752890613643,
+    "multi-000102-slots.iug": 1.0896975898446837,
+    "multi-000748-slots.iug": 1.088372777530577,
+    "single-000002-slots.iug": 1.0121538141175872
+  }
+}
