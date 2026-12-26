@@ -5,6 +5,7 @@ is checked, and the integer master considers only measured lengths.
 """
 from __future__ import annotations
 from collections import Counter,deque
+import os
 from . import master, transfer
 
 
@@ -16,12 +17,18 @@ class Focus:
         self.score={}
         self.used=Counter()
         self.elapsed=Counter()
+        self.region=None
+        if os.getenv("IU_D_REGION") == "1":
+            from .region4d import Region
+            self.region=Region(planner)
 
     def track(self,m,before,time_s):
         p=self.p
         now=p.lengths.get(m)
         self.used[m]+=1
         self.elapsed[m]+=time_s
+        if self.region is not None:
+            self.region.track(m, before, now, time_s)
         if now is None:
             return
         # Material saved per second, per layer. The time discount prevents
@@ -41,6 +48,8 @@ class Focus:
             factor=1+min(4.,(350.*self.score.get(m,0.))**.5)
             weight=w**.91*factor/(1+min(40,p.stall[m])*.24)**.5
             values.append(weight)
+        if self.region is not None and len(p.s.accepted) >= 3:
+            return self.region.active(values)
         return p.rng.choices([m for m,h in p.warm],values)[0]
 
     def price(self,m):

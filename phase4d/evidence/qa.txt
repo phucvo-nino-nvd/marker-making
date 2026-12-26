@@ -1,0 +1,14 @@
+Sat Dec 26 19:13:15 UTC 2026
+..........................................................................................................................................................
+----------------------------------------------------------------------
+Ran 154 tests in 22.845s
+
+OK
+style14 pivots across three fixed seeds: off=0 on=15
+REGRESSION_OK
+Sat Dec 26 19:13:38 UTC 2026
+4C native=cpu rust_avx_requested=True
+{"mode":"finish","seed":223,"valid":true,"alternatives":3,"u":84.1507974520603,"length_m":712.5738799790846,"write_s":28.77948946599986,"warnings":[]}
+independent checker verified choices 3 and published best 84.1507974520603
+QA_DONE
+Sat Dec 26 19:14:08 UTC 2026

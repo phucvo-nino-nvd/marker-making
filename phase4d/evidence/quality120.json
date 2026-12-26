@@ -1,0 +1,46 @@
+{
+  "seconds": 120,
+  "details": {
+    "223": {
+      "reference_u": 87.07725895085392,
+      "first_s": {
+        "escape": 97.267397104,
+        "finish": 117.79707410599997
+      }
+    },
+    "317": {
+      "reference_u": 87.08006420479825,
+      "first_s": {
+        "finish": 117.68197060599994,
+        "escape": 78.36311448999993
+      }
+    },
+    "727": {
+      "reference_u": 87.19980481438844,
+      "first_s": {
+        "escape": null,
+        "finish": 117.68329296899992
+      }
+    }
+  },
+  "ratios": {
+    "escape": {
+      "paired": [
+        1.211064319733459,
+        1.50175208542812,
+        null
+      ],
+      "reached": 2,
+      "median": null
+    },
+    "finish": {
+      "paired": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "reached": 3,
+      "median": 1.0
+    }
+  }
+}

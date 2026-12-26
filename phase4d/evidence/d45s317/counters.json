@@ -1,0 +1,259 @@
+{
+  "escape": {
+    "228": {},
+    "232161": {},
+    "282626": {},
+    "44720": {},
+    "54304": {},
+    "9968": {},
+    "IN51": {},
+    "PPJ-QJM-002-100CT": {},
+    "V3207-BLUE": {},
+    "Z80252": {},
+    "dev3-105-pcs": {}
+  },
+  "layout": {
+    "228": {
+      "layout4d_enabled": 1,
+      "layout4d_no_pair": 1,
+      "layout4d_calls": 1,
+      "layout4d_cross": 1,
+      "layout4d_returned": 2,
+      "layout4d_shorter": 2,
+      "layout4d_accepted": 1,
+      "layout4d_saved_mm": 18.62765019806102,
+      "layout4d_s": 0.0297583220000206
+    },
+    "232161": {
+      "layout4d_enabled": 1,
+      "layout4d_calls": 2,
+      "layout4d_cross": 1,
+      "layout4d_returned": 4,
+      "layout4d_shorter": 2,
+      "layout4d_accepted": 1,
+      "layout4d_saved_mm": 217.20222721272148,
+      "layout4d_s": 0.09010824100005266,
+      "layout4d_double": 1
+    },
+    "282626": {
+      "layout4d_enabled": 1,
+      "layout4d_calls": 2,
+      "layout4d_cross": 1,
+      "layout4d_returned": 4,
+      "layout4d_shorter": 3,
+      "layout4d_accepted": 2,
+      "layout4d_saved_mm": 147.02931031491607,
+      "layout4d_s": 0.1550788099999636,
+      "layout4d_double": 1
+    },
+    "44720": {
+      "layout4d_enabled": 1,
+      "layout4d_calls": 2,
+      "layout4d_cross": 1,
+      "layout4d_returned": 2,
+      "layout4d_shorter": 2,
+      "layout4d_accepted": 1,
+      "layout4d_saved_mm": 19.924651575740427,
+      "layout4d_s": 0.28661394199997403,
+      "layout4d_double": 1
+    },
+    "54304": {
+      "layout4d_enabled": 1,
+      "layout4d_no_pair": 1,
+      "layout4d_calls": 1,
+      "layout4d_double": 1,
+      "layout4d_returned": 2,
+      "layout4d_shorter": 1,
+      "layout4d_accepted": 1,
+      "layout4d_saved_mm": 1.689092091517523,
+      "layout4d_s": 0.12000752500000544
+    },
+    "9968": {
+      "layout4d_enabled": 1,
+      "layout4d_no_pair": 1,
+      "layout4d_calls": 1,
+      "layout4d_double": 1,
+      "layout4d_returned": 2,
+      "layout4d_shorter": 1,
+      "layout4d_accepted": 1,
+      "layout4d_saved_mm": 10.871111964108422,
+      "layout4d_s": 0.10866158999999698
+    },
+    "IN51": {
+      "layout4d_enabled": 1,
+      "layout4d_no_pair": 1,
+      "layout4d_calls": 1,
+      "layout4d_double": 1,
+      "layout4d_returned": 2,
+      "layout4d_shorter": 1,
+      "layout4d_accepted": 1,
+      "layout4d_saved_mm": 13.80444785929285,
+      "layout4d_s": 0.16993027699999175
+    },
+    "PPJ-QJM-002-100CT": {
+      "layout4d_enabled": 1,
+      "layout4d_no_pair": 1,
+      "layout4d_calls": 1,
+      "layout4d_double": 1,
+      "layout4d_returned": 2,
+      "layout4d_shorter": 0,
+      "layout4d_s": 0.03902875099998937
+    },
+    "V3207-BLUE": {
+      "layout4d_enabled": 1,
+      "layout4d_no_pair": 1,
+      "layout4d_calls": 1,
+      "layout4d_double": 1,
+      "layout4d_returned": 2,
+      "layout4d_shorter": 0,
+      "layout4d_s": 0.05314740400001483
+    },
+    "Z80252": {
+      "layout4d_enabled": 1,
+      "layout4d_calls": 2,
+      "layout4d_cross": 1,
+      "layout4d_returned": 4,
+      "layout4d_shorter": 1,
+      "layout4d_s": 0.09953402400003597,
+      "layout4d_double": 1,
+      "layout4d_accepted": 1,
+      "layout4d_saved_mm": 77.12702997634187
+    },
+    "dev3-105-pcs": {
+      "layout4d_enabled": 1,
+      "layout4d_calls": 2,
+      "layout4d_cross": 1,
+      "layout4d_returned": 4,
+      "layout4d_shorter": 2,
+      "layout4d_accepted": 2,
+      "layout4d_saved_mm": 20.023999999997613,
+      "layout4d_s": 0.027440912999963984,
+      "layout4d_double": 1
+    }
+  },
+  "region": {
+    "228": {
+      "region_focus_picks": 41,
+      "region_focus_changed": 5,
+      "region_focus_trials": 41,
+      "region_focus_s": 6.872439901000064,
+      "region_focus_improved": 21,
+      "region_focus_layer_mm": 14297.456364852802,
+      "region_duet_picks": 2,
+      "region_duet_changed": 0
+    },
+    "232161": {
+      "region_focus_picks": 30,
+      "region_focus_changed": 6,
+      "region_focus_trials": 30,
+      "region_focus_s": 6.3932814479998115,
+      "region_focus_improved": 17,
+      "region_focus_layer_mm": 5609.32833818621,
+      "region_duet_picks": 2,
+      "region_duet_changed": 0
+    },
+    "282626": {
+      "region_focus_picks": 29,
+      "region_focus_changed": 6,
+      "region_focus_trials": 29,
+      "region_focus_s": 4.646735382000031,
+      "region_focus_improved": 11,
+      "region_focus_layer_mm": 3239.795448810777,
+      "region_duet_picks": 2,
+      "region_duet_changed": 0
+    },
+    "44720": {
+      "region_focus_picks": 44,
+      "region_focus_changed": 3,
+      "region_focus_trials": 44,
+      "region_focus_s": 8.460707954000213,
+      "region_focus_improved": 16,
+      "region_focus_layer_mm": 13987.76218017899,
+      "region_duet_picks": 2,
+      "region_duet_changed": 0
+    },
+    "54304": {
+      "region_focus_picks": 10,
+      "region_focus_changed": 2,
+      "region_focus_trials": 10,
+      "region_focus_s": 1.9288819249999278,
+      "region_focus_improved": 7,
+      "region_focus_layer_mm": 2576.8095005180294,
+      "region_duet_picks": 2,
+      "region_duet_changed": 0
+    },
+    "9968": {
+      "region_focus_picks": 37,
+      "region_focus_changed": 1,
+      "region_focus_trials": 37,
+      "region_focus_s": 7.458318448999876,
+      "region_focus_improved": 12,
+      "region_focus_layer_mm": 4581.778954004685,
+      "region_duet_picks": 1,
+      "region_duet_changed": 0
+    },
+    "IN51": {
+      "region_focus_picks": 26,
+      "region_focus_changed": 6,
+      "region_focus_trials": 26,
+      "region_focus_s": 5.122074512999916,
+      "region_focus_improved": 13,
+      "region_focus_layer_mm": 3671.403039811201,
+      "region_duet_picks": 1,
+      "region_duet_changed": 0
+    },
+    "PPJ-QJM-002-100CT": {
+      "region_focus_picks": 41,
+      "region_focus_changed": 7,
+      "region_focus_trials": 41,
+      "region_focus_s": 6.868110632000082,
+      "region_focus_improved": 16,
+      "region_focus_layer_mm": 6752.0715878332185,
+      "region_duet_picks": 1,
+      "region_duet_changed": 0
+    },
+    "V3207-BLUE": {
+      "region_focus_picks": 19,
+      "region_focus_changed": 3,
+      "region_focus_trials": 19,
+      "region_focus_s": 3.403277795000008,
+      "region_focus_improved": 12,
+      "region_focus_layer_mm": 8448.134029609348,
+      "region_duet_picks": 2,
+      "region_duet_changed": 0
+    },
+    "Z80252": {
+      "region_focus_picks": 35,
+      "region_focus_changed": 3,
+      "region_focus_trials": 35,
+      "region_focus_s": 7.127515708000033,
+      "region_focus_improved": 16,
+      "region_focus_layer_mm": 4537.405473826233,
+      "region_duet_picks": 16,
+      "region_duet_changed": 0
+    },
+    "dev3-105-pcs": {
+      "region_focus_picks": 81,
+      "region_focus_changed": 14,
+      "region_focus_trials": 81,
+      "region_focus_s": 9.187401505000082,
+      "region_focus_improved": 1,
+      "region_focus_layer_mm": 34.958000000004176,
+      "region_duet_picks": 1,
+      "region_duet_changed": 0
+    }
+  },
+  "finish": {
+    "228": {},
+    "232161": {},
+    "282626": {},
+    "44720": {},
+    "54304": {},
+    "9968": {},
+    "IN51": {},
+    "PPJ-QJM-002-100CT": {},
+    "V3207-BLUE": {},
+    "Z80252": {},
+    "dev3-105-pcs": {}
+  }
+}
