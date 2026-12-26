@@ -1,0 +1,86 @@
+[
+  {
+    "order": "228",
+    "seed": 727,
+    "mode": "overlap",
+    "cores": "0,2",
+    "exit_s": 29.666411960000005,
+    "cli": {
+      "mode": "overlap",
+      "seed": 727,
+      "valid": true,
+      "alternatives": 3,
+      "u": 82.26659421517337,
+      "length_m": 728.8944050231373,
+      "write_s": 29.347201295000104,
+      "warnings": []
+    },
+    "checked": 3,
+    "report_sha": "de176c5d53fc5953d37588fbfd3624e15f83f0f17710fb1bc4c412b0eeab9474",
+    "export_sha": "5a1fa87d91d14a6880146d353d4386631f932022986954cac2e13f527b8e2626",
+    "matched": true
+  },
+  {
+    "order": "9968",
+    "seed": 223,
+    "mode": "both3c",
+    "cores": "4,6",
+    "exit_s": 29.595454000000245,
+    "cli": {
+      "mode": "both3c",
+      "seed": 223,
+      "valid": true,
+      "alternatives": 3,
+      "u": 82.5367647020252,
+      "length_m": 791.7595396438296,
+      "write_s": 29.1483971560001,
+      "warnings": []
+    },
+    "checked": 3,
+    "report_sha": "25e6857dc70f1ab0c8c53549173bf88451383b227a171ae288ceebf4c7f2293b",
+    "export_sha": "e9116fd54825620379fe0b1451e30d08cf97c5b18838e56e5ddd31edf91ef2d5",
+    "matched": true
+  },
+  {
+    "order": "228",
+    "seed": 727,
+    "mode": "base3b",
+    "cores": "8,10",
+    "exit_s": 29.259617102999982,
+    "cli": {
+      "mode": "base3b",
+      "seed": 727,
+      "valid": true,
+      "alternatives": 3,
+      "u": 82.74439554997493,
+      "length_m": 724.6854586971099,
+      "write_s": 28.9204282339997,
+      "warnings": []
+    },
+    "checked": 3,
+    "report_sha": "e6a9d5dfd1aecafca944de0f0b44aa6cdf5a96025bf645f1a53814e2fde88d25",
+    "export_sha": "b9b806e0354c9c7371b8f0c79f7859e3b286bdd7fa98f5a8034b150d6fd99e90",
+    "matched": true
+  },
+  {
+    "order": "9968",
+    "seed": 223,
+    "mode": "overlap",
+    "cores": "12,14",
+    "exit_s": 29.647810252,
+    "cli": {
+      "mode": "overlap",
+      "seed": 223,
+      "valid": true,
+      "alternatives": 3,
+      "u": 82.26590877969218,
+      "length_m": 794.3663638260128,
+      "write_s": 29.27460353100014,
+      "warnings": []
+    },
+    "checked": 3,
+    "report_sha": "6d6ebc3f5fcd278908f87e015cf633050585fd90123eb84a2da3502c3d648a53",
+    "export_sha": "b8a4cf24ff4f946e4067d9d98c188ce0fed2e741c678f3c6bc114b6172b37011",
+    "matched": true
+  }
+]

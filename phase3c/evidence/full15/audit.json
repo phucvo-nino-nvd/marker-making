@@ -1,0 +1,600 @@
+{
+  "budget_s": 15,
+  "unique_cases": 132,
+  "verified_candidates": 396,
+  "comparisons": {
+    "overlap": [
+      {
+        "seed": 223,
+        "delta_pp": 0.734387018820641,
+        "saved_m": 62.927296799267424,
+        "pool_hit_s": {
+          "base3b": 14.280101094999964,
+          "overlap": 10.479901737999967
+        }
+      },
+      {
+        "seed": 317,
+        "delta_pp": 0.8574735311644588,
+        "saved_m": 74.60290834431453,
+        "pool_hit_s": {
+          "base3b": 14.309313545000123,
+          "overlap": 9.48530780100009
+        }
+      },
+      {
+        "seed": 727,
+        "delta_pp": 0.8676302905800952,
+        "saved_m": 75.11062511171895,
+        "pool_hit_s": {
+          "base3b": 14.161467542999844,
+          "overlap": 8.837306511999941
+        }
+      }
+    ],
+    "schedule": [
+      {
+        "seed": 223,
+        "delta_pp": 0.04629660598510554,
+        "saved_m": 3.9700391591086373,
+        "pool_hit_s": {
+          "base3b": 14.280101094999964,
+          "schedule": 14.139119686000072
+        }
+      },
+      {
+        "seed": 317,
+        "delta_pp": 0.05774629760189498,
+        "saved_m": 5.027708097755749,
+        "pool_hit_s": {
+          "base3b": 14.309313545000123,
+          "schedule": 13.968738170999814
+        }
+      },
+      {
+        "seed": 727,
+        "delta_pp": -0.09878152947779029,
+        "saved_m": -8.597942487664113,
+        "pool_hit_s": {
+          "base3b": 14.161467542999844,
+          "schedule": null
+        }
+      }
+    ],
+    "both3c": [
+      {
+        "seed": 223,
+        "delta_pp": 0.466155378344169,
+        "saved_m": 40.15518977181364,
+        "pool_hit_s": {
+          "base3b": 14.280101094999964,
+          "both3c": 12.807641552000064
+        }
+      },
+      {
+        "seed": 317,
+        "delta_pp": 0.965531282107932,
+        "saved_m": 83.78266902515406,
+        "pool_hit_s": {
+          "base3b": 14.309313545000123,
+          "both3c": 9.594913232999943
+        }
+      },
+      {
+        "seed": 727,
+        "delta_pp": 0.7077836043385304,
+        "saved_m": 61.413864065008966,
+        "pool_hit_s": {
+          "base3b": 14.161467542999844,
+          "both3c": 8.71748440400006
+        }
+      }
+    ]
+  },
+  "time_source": "trace only, final triples checked by phase3a.summarize",
+  "elapsed": 483.40354473000014,
+  "stats": {
+    "base3b": {
+      "total": {
+        "accept_calls": 1061,
+        "accept_s": 17.393757964,
+        "batch": 2600,
+        "check_cache_evictions": 0,
+        "check_cache_hits": 4587,
+        "check_cache_misses": 2560,
+        "check_cache_oversize": 0,
+        "check_prefilter_skips": 0,
+        "check_s": 209.00510787300001,
+        "checks": 3621,
+        "duet_accept_clipped": 0,
+        "duet_clipped": 0,
+        "duet_dominated": 0,
+        "duet_failure": 0,
+        "duet_fallback": 0,
+        "duet_killed": 0,
+        "duet_lines": 0,
+        "duet_native_calls": 0,
+        "duet_native_s": 0,
+        "duet_parse_s": 0,
+        "duet_read_s": 0,
+        "duet_reap_pending": 0,
+        "duet_reaped": 0,
+        "duet_refresh_clipped": 0,
+        "duet_refresh_s": 3.4389173049999044,
+        "duet_rounds": 0,
+        "duet_s": 0.0,
+        "duet_shutdown_s": 0,
+        "duet_timeout": 0,
+        "emit_calls": 1061,
+        "emit_s": 18.290175192,
+        "future_result_s": 17.225836361000002,
+        "gpu_layouts": 0,
+        "layouts": 2746,
+        "main_native_12_14_s": 31.505302119,
+        "master_s": 35.281336062,
+        "overlap_s": 167.948124379,
+        "pair_opportunities": 1999,
+        "pair_ready": 806,
+        "pair_swaps": 1064,
+        "pair_timeouts": 178,
+        "pair_wait_us": 4730765,
+        "plan_final_clipped": 13,
+        "plan_refresh_clipped": 10,
+        "population_acquired": 0,
+        "population_calls": 219,
+        "population_cpu_layouts": 140845,
+        "population_cuda_batch_s": 0,
+        "population_cuda_failure": 0,
+        "population_cuda_launches": 0,
+        "population_device_busy": 0,
+        "population_device_unavailable": 0,
+        "population_seconds": 36.224480697999525,
+        "population_setup_s": 0.8632927889996154,
+        "positions_calls": 7147,
+        "positions_s": 200.308144482,
+        "publish_calls": 1061,
+        "publish_s": 10.314250691,
+        "refresh_calls": 3467,
+        "refresh_s": 56.552673396,
+        "strip_accept_calls": 0,
+        "strip_accept_s": 0,
+        "worker_population": 36.228547789
+      },
+      "first3": {
+        "median": 0.7845130620000873,
+        "p95": 1.4764069529999233,
+        "maximum": 1.7734396860000743
+      },
+      "startup": {
+        "median": 0.34303325599989876,
+        "p95": 0.5979909630000293,
+        "maximum": 0.7067798210000547
+      },
+      "last_write": {
+        "median": 14.332727293999938,
+        "p95": 14.458509332000176,
+        "maximum": 14.542127213000072
+      },
+      "exit": {
+        "median": 14.601962171999958,
+        "p95": 14.81303344800017,
+        "maximum": 14.889355867999939
+      },
+      "rss_mib": {
+        "median": 165.62109375,
+        "p95": 228.37890625,
+        "maximum": 275.99609375
+      },
+      "cache_hit_rate": 0.6418077515041276,
+      "n": 33,
+      "in_time": 33,
+      "written": 33,
+      "worst": [
+        {
+          "order": "9968",
+          "seed": 317,
+          "exit": 14.889355867999939
+        },
+        {
+          "order": "V3207-BLUE",
+          "seed": 727,
+          "exit": 14.81303344800017
+        },
+        {
+          "order": "V3207-BLUE",
+          "seed": 317,
+          "exit": 14.802294979000067
+        }
+      ]
+    },
+    "both3c": {
+      "total": {
+        "accept_calls": 1422,
+        "accept_s": 29.840877625,
+        "batch": 3145,
+        "check_cache_evictions": 0,
+        "check_cache_hits": 6970,
+        "check_cache_misses": 3221,
+        "check_cache_oversize": 0,
+        "check_prefilter_skips": 0,
+        "check_s": 102.506353834,
+        "checks": 4643,
+        "duet_accept_clipped": 0,
+        "duet_clipped": 0,
+        "duet_dominated": 0,
+        "duet_failure": 0,
+        "duet_fallback": 0,
+        "duet_killed": 0,
+        "duet_lines": 0,
+        "duet_native_calls": 0,
+        "duet_native_s": 0,
+        "duet_parse_s": 0,
+        "duet_read_s": 0,
+        "duet_reap_pending": 0,
+        "duet_reaped": 0,
+        "duet_refresh_clipped": 0,
+        "duet_refresh_s": 8.548145141999044,
+        "duet_rounds": 0,
+        "duet_s": 0.0,
+        "duet_shutdown_s": 0,
+        "duet_timeout": 0,
+        "emit_calls": 1422,
+        "emit_s": 31.872483933999998,
+        "future_result_s": 19.587359092,
+        "gpu_layouts": 0,
+        "layouts": 3399,
+        "main_native_12_14_s": 60.556520163,
+        "master_s": 45.687024772,
+        "overlap_early": 174362,
+        "overlap_interiors": 208896,
+        "overlap_pairs": 1000503,
+        "overlap_s": 46.031207904,
+        "pair_opportunities": 2351,
+        "pair_ready": 905,
+        "pair_swaps": 1071,
+        "pair_timeouts": 371,
+        "pair_wait_us": 4715280,
+        "plan_final_clipped": 3,
+        "plan_refresh_clipped": 3,
+        "population_acquired": 0,
+        "population_calls": 323,
+        "population_cpu_layouts": 142141,
+        "population_cuda_batch_s": 0,
+        "population_cuda_failure": 0,
+        "population_cuda_launches": 0,
+        "population_device_busy": 0,
+        "population_device_unavailable": 0,
+        "population_seconds": 49.72772797300195,
+        "population_setup_s": 2.1128050770017808,
+        "positions_calls": 10191,
+        "positions_s": 89.025262274,
+        "publish_calls": 1422,
+        "publish_s": 17.479466693,
+        "refresh_calls": 4200,
+        "refresh_s": 81.442922373,
+        "sched_final_current": 22,
+        "sched_final_pending": 3,
+        "sched_final_refresh": 8,
+        "sched_final_saved_mm": 3593.2996977055445,
+        "sched_focus_s": 182.70882970699984,
+        "sched_focus_saved_mm": 366059.2508791323,
+        "sched_row_deferred": 23,
+        "strip_accept_calls": 0,
+        "strip_accept_s": 0,
+        "worker_population": 49.733751216
+      },
+      "first3": {
+        "median": 0.755701191000071,
+        "p95": 1.284953932999997,
+        "maximum": 1.3738103160001174
+      },
+      "startup": {
+        "median": 0.3361076859999912,
+        "p95": 0.5995273270000325,
+        "maximum": 0.6152351020000424
+      },
+      "last_write": {
+        "median": 14.189916698999923,
+        "p95": 14.359714445000009,
+        "maximum": 14.410751085999891
+      },
+      "exit": {
+        "median": 14.476549808000073,
+        "p95": 14.83083359300008,
+        "maximum": 14.874764874999983
+      },
+      "rss_mib": {
+        "median": 201.875,
+        "p95": 281.34375,
+        "maximum": 289.33203125
+      },
+      "cache_hit_rate": 0.6839368069865568,
+      "n": 33,
+      "in_time": 33,
+      "written": 33,
+      "worst": [
+        {
+          "order": "9968",
+          "seed": 317,
+          "exit": 14.874764874999983
+        },
+        {
+          "order": "V3207-BLUE",
+          "seed": 727,
+          "exit": 14.83083359300008
+        },
+        {
+          "order": "9968",
+          "seed": 727,
+          "exit": 14.686015056000087
+        }
+      ]
+    },
+    "overlap": {
+      "total": {
+        "accept_calls": 1410,
+        "accept_s": 29.592074123,
+        "batch": 3169,
+        "check_cache_evictions": 0,
+        "check_cache_hits": 6877,
+        "check_cache_misses": 3238,
+        "check_cache_oversize": 0,
+        "check_prefilter_skips": 0,
+        "check_s": 103.420394089,
+        "checks": 4648,
+        "duet_accept_clipped": 0,
+        "duet_clipped": 0,
+        "duet_dominated": 0,
+        "duet_failure": 0,
+        "duet_fallback": 0,
+        "duet_killed": 0,
+        "duet_lines": 0,
+        "duet_native_calls": 0,
+        "duet_native_s": 0,
+        "duet_parse_s": 0,
+        "duet_read_s": 0,
+        "duet_reap_pending": 0,
+        "duet_reaped": 0,
+        "duet_refresh_clipped": 0,
+        "duet_refresh_s": 8.475907312999539,
+        "duet_rounds": 0,
+        "duet_s": 0.0,
+        "duet_shutdown_s": 0,
+        "duet_timeout": 0,
+        "emit_calls": 1410,
+        "emit_s": 31.072341713,
+        "future_result_s": 19.215726974,
+        "gpu_layouts": 0,
+        "layouts": 3440,
+        "main_native_12_14_s": 62.372858891999996,
+        "master_s": 45.040249321,
+        "overlap_early": 177286,
+        "overlap_interiors": 212261,
+        "overlap_pairs": 1013861,
+        "overlap_s": 46.859151165,
+        "pair_opportunities": 2362,
+        "pair_ready": 884,
+        "pair_swaps": 1063,
+        "pair_timeouts": 381,
+        "pair_wait_us": 4863360,
+        "plan_final_clipped": 18,
+        "plan_refresh_clipped": 13,
+        "population_acquired": 0,
+        "population_calls": 328,
+        "population_cpu_layouts": 138328,
+        "population_cuda_batch_s": 0,
+        "population_cuda_failure": 0,
+        "population_cuda_launches": 0,
+        "population_device_busy": 0,
+        "population_device_unavailable": 0,
+        "population_seconds": 50.720761505999235,
+        "population_setup_s": 1.7535394260003159,
+        "positions_calls": 10115,
+        "positions_s": 89.94365723,
+        "publish_calls": 1410,
+        "publish_s": 17.273110951,
+        "refresh_calls": 4229,
+        "refresh_s": 80.139364642,
+        "strip_accept_calls": 0,
+        "strip_accept_s": 0,
+        "worker_population": 50.727092701
+      },
+      "first3": {
+        "median": 0.7551645370001552,
+        "p95": 1.339084617000026,
+        "maximum": 1.3875497710000673
+      },
+      "startup": {
+        "median": 0.3478099899998597,
+        "p95": 0.6356091819998255,
+        "maximum": 0.6726245790000576
+      },
+      "last_write": {
+        "median": 14.329174758000136,
+        "p95": 14.440426720000119,
+        "maximum": 14.461463976999994
+      },
+      "exit": {
+        "median": 14.61963090900008,
+        "p95": 14.945270333999815,
+        "maximum": 14.953522843999963
+      },
+      "rss_mib": {
+        "median": 196.58203125,
+        "p95": 284.71875,
+        "maximum": 287.65625
+      },
+      "cache_hit_rate": 0.67988136431043,
+      "n": 33,
+      "in_time": 33,
+      "written": 33,
+      "worst": [
+        {
+          "order": "9968",
+          "seed": 317,
+          "exit": 14.953522843999963
+        },
+        {
+          "order": "282626",
+          "seed": 317,
+          "exit": 14.945270333999815
+        },
+        {
+          "order": "V3207-BLUE",
+          "seed": 727,
+          "exit": 14.807847647000017
+        }
+      ]
+    },
+    "schedule": {
+      "total": {
+        "accept_calls": 1092,
+        "accept_s": 18.472735177,
+        "batch": 2596,
+        "check_cache_evictions": 0,
+        "check_cache_hits": 4909,
+        "check_cache_misses": 2560,
+        "check_cache_oversize": 0,
+        "check_prefilter_skips": 0,
+        "check_s": 208.133883355,
+        "checks": 3652,
+        "duet_accept_clipped": 0,
+        "duet_clipped": 0,
+        "duet_dominated": 0,
+        "duet_failure": 0,
+        "duet_fallback": 0,
+        "duet_killed": 0,
+        "duet_lines": 0,
+        "duet_native_calls": 0,
+        "duet_native_s": 0,
+        "duet_parse_s": 0,
+        "duet_read_s": 0,
+        "duet_reap_pending": 0,
+        "duet_reaped": 0,
+        "duet_refresh_clipped": 0,
+        "duet_refresh_s": 2.6755257820000224,
+        "duet_rounds": 0,
+        "duet_s": 0.0,
+        "duet_shutdown_s": 0,
+        "duet_timeout": 0,
+        "emit_calls": 1092,
+        "emit_s": 19.160965078,
+        "future_result_s": 16.504888002999998,
+        "gpu_layouts": 0,
+        "layouts": 2743,
+        "main_native_12_14_s": 34.263370687,
+        "master_s": 33.79840311,
+        "overlap_s": 167.123158594,
+        "pair_opportunities": 1991,
+        "pair_ready": 772,
+        "pair_swaps": 1052,
+        "pair_timeouts": 201,
+        "pair_wait_us": 5100218,
+        "plan_final_clipped": 1,
+        "plan_refresh_clipped": 2,
+        "population_acquired": 0,
+        "population_calls": 220,
+        "population_cpu_layouts": 136226,
+        "population_cuda_batch_s": 0,
+        "population_cuda_failure": 0,
+        "population_cuda_launches": 0,
+        "population_device_busy": 0,
+        "population_device_unavailable": 0,
+        "population_seconds": 36.836215550999555,
+        "population_setup_s": 0.9210542109993867,
+        "positions_calls": 7469,
+        "positions_s": 199.185469237,
+        "publish_calls": 1092,
+        "publish_s": 10.95326845,
+        "refresh_calls": 3446,
+        "refresh_s": 55.987999524,
+        "sched_final_current": 24,
+        "sched_final_pending": 1,
+        "sched_final_refresh": 8,
+        "sched_final_saved_mm": 46.68794206343591,
+        "sched_focus_s": 90.89223452100009,
+        "sched_focus_saved_mm": 190260.31199392042,
+        "sched_row_deferred": 10,
+        "strip_accept_calls": 0,
+        "strip_accept_s": 0,
+        "worker_population": 36.840163322
+      },
+      "first3": {
+        "median": 0.79056252700002,
+        "p95": 1.4764342510000006,
+        "maximum": 1.5043263369998385
+      },
+      "startup": {
+        "median": 0.3405437989999882,
+        "p95": 0.6134889559998555,
+        "maximum": 0.7134037000000717
+      },
+      "last_write": {
+        "median": 14.225613422999913,
+        "p95": 14.35099072700018,
+        "maximum": 14.358717912999964
+      },
+      "exit": {
+        "median": 14.501527530999965,
+        "p95": 14.679378139999926,
+        "maximum": 14.770139328999903
+      },
+      "rss_mib": {
+        "median": 164.96875,
+        "p95": 232.05859375,
+        "maximum": 275.62109375
+      },
+      "cache_hit_rate": 0.657249966528317,
+      "n": 33,
+      "in_time": 33,
+      "written": 33,
+      "worst": [
+        {
+          "order": "9968",
+          "seed": 317,
+          "exit": 14.770139328999903
+        },
+        {
+          "order": "V3207-BLUE",
+          "seed": 727,
+          "exit": 14.679378139999926
+        },
+        {
+          "order": "9968",
+          "seed": 727,
+          "exit": 14.677437928000018
+        }
+      ]
+    }
+  },
+  "overall": {
+    "overlap": {
+      "mean_base": 83.56394967340104,
+      "mean_trial": 84.38377995358944,
+      "mean_delta_pp": 0.8198302801883983,
+      "mean_saved_m": 70.88027675176697,
+      "no_dev3_pp": 0.823852631473855,
+      "wins": 29,
+      "losses": 3
+    },
+    "schedule": {
+      "mean_base": 83.56394967340104,
+      "mean_trial": 83.56570346477076,
+      "mean_delta_pp": 0.0017537913697272718,
+      "mean_saved_m": 0.13326825640009096,
+      "no_dev3_pp": 0.0018980786283719908,
+      "wins": 12,
+      "losses": 8
+    },
+    "both3c": {
+      "mean_base": 83.56394967340104,
+      "mean_trial": 84.27710642833124,
+      "mean_delta_pp": 0.7131567549302057,
+      "mean_saved_m": 61.78390762065889,
+      "no_dev3_pp": 0.7165308507110902,
+      "wins": 29,
+      "losses": 3
+    }
+  },
+  "reference_sha256": "4936098440b0db58e2709e4e35c765210c68bd7df220e9548dd711a485b93a36"
+}

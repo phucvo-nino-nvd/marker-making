@@ -12,7 +12,7 @@ from .quick import pack
 from .explore import Portfolio
 
 
-def validate_request(req):
+def validate_request(req, *, check_stats=None):
     if not isinstance(req, dict):
         raise ValueError("Yêu cầu phải là một đối tượng JSON.")
     if req.get("task", "order") not in ("marker", "order"):
@@ -31,7 +31,8 @@ def validate_request(req):
         raise ValueError("Chọn sơ đồ cần giác lại.")
     positive(req.get("seconds", 15), "Thời gian")
     limits = parse_limits(req.get("limits"))
-    checker = Checker(req.get("input"))
+    checker = Checker(req.get("input"), cache_capacity=160 if check_stats is not None else 32,
+                      cache_stats=check_stats)
     order = Order(req["input"], req.get("rotation", "free"), limits)
     mix = None
     if req.get("task") == "marker" and req.get("mix") is not None:
@@ -53,10 +54,28 @@ class Session:
     def __init__(self, req, publish: Callable | None = None, stop: Callable | None = None,
                  start=None):
         self.start = time.monotonic() if start is None else start
-        self.checker, self.order, self.mix = validate_request(req)
+        self.stats = Counter()
+        self.profile_check = (isinstance(req, dict) and req.get("profile_check") is True
+                              and req.get("task", "order") == "order" and req.get("initial") is None)
+        self.checker, self.order, self.mix = validate_request(
+            req, check_stats=self.stats if self.profile_check else None)
         self.req = req
         self.duration = req.get("seconds", 15)
         self.deadline = self.start + self.duration
+        self.profile_duet = (req.get("profile_duet") is True and req.get("task","order")=="order"
+                             and req.get("initial") is None and self.duration <= 600)
+        # 3C is measured against the full 3B path on cold CPU orders only.
+        eligible = (self.profile_duet and self.profile_check and req.get("profile_pair") is True
+                    and req.get("device", "cpu") == "cpu")
+        self.profile_overlap = eligible and req.get("profile_overlap") is True
+        self.profile_schedule = eligible and req.get("profile_schedule") is True
+        if self.profile_overlap:
+            self.checker.enable_overlap_reuse(self.stats)
+        if self.profile_duet:
+            # Account for serializing the final answer and interpreter teardown.
+            # Callers measuring cold starts pass the request epoch as start.
+            self.stats["wall_reserve_s"] = min(.55, .05*self.duration)
+            self.deadline -= self.stats["wall_reserve_s"]
         self.single = req.get("task") == "marker"
         self.seed = req.get("seed", 223)
         self.constraints = req.get("constraints", [])
@@ -69,7 +88,6 @@ class Session:
         self.first_s = None
         self.feasible_s = None
         self.trials = 0
-        self.stats = Counter()
 
     def elapsed(self):
         return time.monotonic()-self.start

@@ -2,6 +2,8 @@
 
 Resonance plans garment cuts and nests pattern pieces on fabric. The team built it for the IU IT Hackathon 2026.
 
+**CPU benchmark branch** · [Run the 11 orders on 22 vCPUs](phase3c/README.md) · [3C results and limitations](phase3c/RESULTS.md). Use `--mode base3b` for the control and `--mode overlap` for CPU-05. The web app keeps its existing defaults.
+
 ## Quick start
 
 Use a Linux x86-64 machine with internet access, `curl` and the standard C/C++ build tools (`cc`, `c++`, `ar`). Run the following command from the project root.

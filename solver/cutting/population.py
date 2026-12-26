@@ -10,6 +10,7 @@ from collections import Counter, OrderedDict
 from contextlib import contextmanager, ExitStack
 import ctypes as ct
 from functools import lru_cache
+import json
 import math
 import os
 import time
@@ -20,6 +21,17 @@ from . import device
 from .native import LIB_DIR, native_available
 
 SCALE = 2048
+_CUDA_BATCHES = (32, 64, 128, 256, 512, 1024)
+
+
+def _adaptive_batch(rate, remaining, done):
+    """Target at least four updates per slice, at most 25 ms per update."""
+    if not rate:
+        return 64  # measure a small first generation on each item mix
+    if done and remaining < 1.2 * rate * _CUDA_BATCHES[0]:
+        return 0
+    target = min(.025, .25 * remaining) / rate
+    return next((n for n in reversed(_CUDA_BATCHES) if n <= target), _CUDA_BATCHES[0])
 
 
 def population_available():
@@ -144,6 +156,7 @@ class _Island:
         self.winner = None
         self.generation = self.stall = self.restarts = 0
         self.seconds_per_layout = 0.0
+        self.cuda_rate = 0.0
         self.ready = False
 
     def random(self, count):
@@ -273,6 +286,13 @@ class _BasePopulation:
         self.native = native
         self.rows, self.batch, self.restart = rows, batch, restart
         self.cuda = cuda
+        # Explicit constructor overrides still apply on both backends. Environment
+        # overrides only change successfully leased CUDA searches.
+        mode = os.getenv("IU_CUDA_BATCH")
+        self._trace_path = os.getenv("IU_CUDA_TRACE")
+        self._measure_cuda = bool(mode or self._trace_path)
+        self._cuda_batch = (mode if mode == "adaptive" else
+                            next((n for n in _CUDA_BATCHES if str(n) == mode), 512))
         self.stats = Counter()
         self.states = OrderedDict()
         self.ptr = None
@@ -315,9 +335,42 @@ class _BasePopulation:
             session.stack.close()
             self.stats["released"] += 1
 
+    def _trace(self, event, **fields):
+        try:
+            with open(self._trace_path, "a", encoding="utf-8") as stream:
+                stream.write(json.dumps(dict(event=event, call=self.stats["calls"],
+                                             mode=self.batch or self._cuda_batch, **fields)) + "\n")
+        except (OSError, ValueError):
+            # A failed diagnostic sink must not invalidate a proposal.
+            self._trace_path = None
+            self.stats["cuda_trace_errors"] += 1
+
+    def _batch_size(self, state, remaining, done):
+        mode = self.batch or self._cuda_batch
+        return _adaptive_batch(state.cuda_rate, remaining, done) if mode == "adaptive" else mode
+
+    def _cuda_done(self, state, start, deadline, batch, layouts, length):
+        end = time.monotonic()
+        elapsed = end - start
+        if not self.batch and self._cuda_batch == "adaptive":
+            # Include generation, crossover, optional repairs and selection.
+            # Divide by the number of primary proposals to price the next call.
+            rate = elapsed / batch
+            state.cuda_rate = .6 * (state.cuda_rate or rate) + .4 * rate
+        overrun = max(0., end-deadline)
+        self.stats["cuda_launches"] += 1
+        self.stats["cuda_batch_s"] += elapsed
+        self.stats["cuda_max_overrun_s"] = max(self.stats["cuda_max_overrun_s"], overrun)
+        if self._trace_path:
+            self._trace("batch", n=state.n, rows=self.rows, batch=batch, layouts=layouts,
+                        batch_s=elapsed, call_s=end-self._call_start, overrun_s=overrun,
+                        length_mm=float(length))
+
     def _available(self):
         if self._accelerator and self._accelerator.busy():
             self.stats["device_busy"] += 1
+            if self._trace_path:
+                self._trace("fallback", reason="device_busy")
             self.cooldown = time.monotonic()+10.
             self.release_device()
         return self._accelerator is not None
@@ -334,9 +387,16 @@ class _BasePopulation:
                 try:
                     self._accelerator = _Accelerator(stack, plugin)
                     self.stats["acquired"] += 1
-                except (device.DeviceUnavailable, OSError, AttributeError):
+                except (device.DeviceUnavailable, OSError, AttributeError) as exc:
                     self.cooldown = time.monotonic()+10.
                     self.stats["device_unavailable"] += 1
+                    if self._trace_path:
+                        self._trace("fallback", reason="device_unavailable", detail=str(exc))
+        elif self._trace_path and not self._accelerator:
+            reason = ("disabled" if self.cuda is False else "unconfigured" if not eligible
+                      else "plugin_missing" if not plugin.is_file()
+                      else "cooldown" if time.monotonic() < self.cooldown else "short_budget")
+            self._trace("fallback", reason=reason)
         try:
             if self._available():
                 yield self._accelerator.launch(self.stats["profiles"])
@@ -359,6 +419,7 @@ class _BasePopulation:
                 or deadline <= start or (generations is not None and generations < 1)):
             return None
         self.stats["calls"] += 1
+        self._call_start = start
         try:
             if items not in self.states:
                 state = _Island(self.native.order, items, self.rows, seed)
@@ -374,6 +435,8 @@ class _BasePopulation:
                 self.stats["setup_s"] += time.monotonic()-start
                 if code <= 0:
                     self.stats["incomplete" if code==0 else "failed"] += 1
+                    if self._trace_path:
+                        self._trace("fallback", reason="prepare_incomplete" if code==0 else "prepare_failed")
                     return None
                 self.stats["profiles"] = code
                 state.ready = True
@@ -383,7 +446,10 @@ class _BasePopulation:
             self.stats["failed"] += 1
             return None
         finally:
-            self.stats["seconds"] += time.monotonic()-start
+            end = time.monotonic()
+            self.stats["seconds"] += end-start
+            if self._trace_path:
+                self._trace("search", n=len(items), call_s=end-start, overrun_s=max(0., end-deadline))
 
     def _search(self, state, deadline, initial, generations, gpu):
         best, winner, done = math.inf, None, 0
@@ -395,7 +461,9 @@ class _BasePopulation:
                 break
             if gpu[0] and not self._available():
                 gpu = (None,None)
-            count = self.batch or (512 if gpu[0] else cpu_batch)
+            count = self._batch_size(state, deadline-start, done) if gpu[0] else self.batch or cpu_batch
+            if not count:
+                break
             if not gpu[0] and generations is None:
                 estimate = state.seconds_per_layout or (.0017*(n/80)**2*self.rows/96)
                 remaining = int((deadline-start)/max(estimate,1e-6))
@@ -412,6 +480,8 @@ class _BasePopulation:
             if ok != 1:
                 if gpu[0]:
                     self.stats["cuda_failure"] += 1
+                    if self._trace_path:
+                        self._trace("fallback", reason="cuda_failure", batch=count)
                     self.cooldown = time.monotonic()+30.
                     self.release_device()
                     gpu = (None,None)
@@ -426,6 +496,8 @@ class _BasePopulation:
             self.stats["generations"] += 1
             self.stats["restarts"] += state.restarts-before
             self.stats["cuda_layouts" if gpu[0] else "cpu_layouts"] += count
+            if gpu[0] and self._measure_cuda:
+                self._cuda_done(state, start, deadline, count, count, length)
             if not gpu[0]:
                 dt = (time.monotonic()-start)/count
                 state.seconds_per_layout = .65*(state.seconds_per_layout or dt)+.35*dt
@@ -612,17 +684,23 @@ class Population(_BasePopulation):
                 break
             if gpu[0] and not self._available():
                 gpu=(None,None)
-            batch=self.batch or (512 if gpu[0] else cpu_batch)
+            batch=self._batch_size(state,deadline-t,done) if gpu[0] else self.batch or cpu_batch
+            if not batch:
+                break
             if not gpu[0] and generations is None:
                 estimate=state.seconds_per_layout or (.0017*(state.n/80)**2*self.rows/96)
                 remaining=int((deadline-t)/max(estimate,1e-6))
                 if remaining<1 and done:
                     break
                 batch=max(1,min(batch,remaining))
+            if gpu[0] and self._measure_cuda:
+                before=self.stats["cuda_layouts"]
             proposal=self._generation(state,batch,initial if not done else None,gpu)
             if proposal is None:
                 if gpu[0]:
                     self.stats["cuda_failure"]+=1
+                    if self._trace_path:
+                        self._trace("fallback", reason="cuda_failure", batch=batch)
                     self.cooldown=time.monotonic()+30.
                     self.release_device()
                     gpu=(None,None)
@@ -633,6 +711,8 @@ class Population(_BasePopulation):
             if length<best:
                 winner,best=candidate.copy(),length
             done+=1
+            if gpu[0] and self._measure_cuda:
+                self._cuda_done(state,t,deadline,batch,self.stats["cuda_layouts"]-before,length)
             if not gpu[0]:
                 dt=(time.monotonic()-t)/batch
                 state.seconds_per_layout=.65*(state.seconds_per_layout or dt)+.35*dt

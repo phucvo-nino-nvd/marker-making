@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import random
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import ExitStack
 
 from .native import Native, native_available
@@ -82,6 +82,45 @@ class Portfolio:
     def length(self,items,poses):
         return max(x+self.order.shapes[it.shape].width for it,(x,y,a) in zip(items,poses))
 
+    def _shorter_peer(self, items, first, task, initial):
+        """Look ahead only when checking the first layout could cost an audit."""
+        stats = self.s.stats
+        stats["pair_opportunities"] += 1
+        if self.s.left() <= .05 or self.s.stop():
+            stats["pair_deferred"] += 1
+            return None
+        length = self.length(items, first)
+        if length > self.order.max_length or (initial and length >= self.length(items, initial)):
+            stats["pair_dominated"] += 1
+            return None
+        if task.done():
+            stats["pair_ready"] += 1
+        else:
+            # Never spend more than a small share of a recent expensive
+            # marker check waiting to discard a dominated layout.
+            timeout = .002
+            if getattr(self.s, "profile_check", False) is True and self.s.left() > .30:
+                timeout = min(.012, max(timeout, .20*stats["marker_check_ema_s"]))
+                if timeout > .002:
+                    stats["check_extended_waits"] += 1
+            stats["pair_waits"] += 1
+            start = time.monotonic_ns()
+            done, _ = wait((task,), timeout=timeout)
+            stats["pair_wait_us"] += (time.monotonic_ns() - start) // 1000
+            if not done:
+                stats["pair_timeouts"] += 1
+                return None
+        # As in the streaming path, surface worker errors after yielding first.
+        if task.cancelled() or task.exception() is not None:
+            return None
+        other = task.result()
+        if other:
+            stats["pair_compared"] += 1
+            if self.length(items, other) < length:
+                stats["pair_swaps"] += 1
+                return other
+        return None
+
     def batch(self, items, attempt=0, initial=None, seconds=None, *, stall=0, active=False):
         """Each side has its own no-fit cache, RNG and scratch memory."""
         seed = self.rng.getrandbits(63)
@@ -133,6 +172,16 @@ class Portfolio:
             task=self.pool.submit(self.workers[1].search,items,seed+1,*second_mode,dt,alternative)
         self.s.stats[f"style_{first_mode[0]}"]+=1
         first=self.workers[0].search(items,seed,*first_mode,dt,initial)
+        if (first and attempt in (0, 1) and not pressure
+                and self.s.req.get("profile_pair") is True and not self.s.single
+                and self.s.initial is None and len(self.s.accepted) >= 3):
+            other = self._shorter_peer(items, first, task, initial)
+            if other is not None:
+                # Planner.geometry still sees both poses. Only a checked
+                # improvement can displace a longer feasible fallback.
+                yield other
+                yield first
+                return
         if first:
             yield first
         if use_population and initial and not task.done() and stop-time.monotonic()>.012:

@@ -17,6 +17,8 @@ SIZES = ("S", "M", "L", "XL")
 EPS = 0.01
 # Keep equality inclusive despite binary64 cancellation at the mm scale.
 _TOL = EPS + 1e-10
+_CACHE_KEY_LIMIT = 1 << 20
+_CACHE_KEY_BUDGET = 32 << 20
 _BAD_DATA = (ValueError, TypeError, LookupError, ArithmeticError, RecursionError, GEOSException)
 
 
@@ -138,7 +140,7 @@ class _Pattern:
         return 0 if sign == 1 else 180
 
 
-def _too_deep(a, b):
+def _too_deep(a, b, reuse=None):
     """Is it impossible to separate these intersecting interiors by <= EPS mm?
 
     Each pair of triangles forbids the Minkowski difference A_i - B_j for
@@ -154,6 +156,18 @@ def _too_deep(a, b):
         witness = inner.representative_point()
         if outer.contains(witness) and outer.boundary.distance(witness) > _TOL:
             return True
+    if reuse is not None:
+        # CPU-05: the original last-resort clearance test is itself a
+        # sufficient certificate. Try it before building the obstacle,
+        # never before the original containment checks. On a numerical
+        # failure let the unmodified slow path decide (including errors).
+        try:
+            if _shift_separates(a, b):
+                reuse["overlap_early"] += 1
+                return False
+        except (GEOSException, ValueError, ArithmeticError):
+            pass
+        reuse["overlap_fallback"] += 1
     left = shapely.get_parts(shapely.constrained_delaunay_triangles(a))
     right = shapely.get_parts(shapely.constrained_delaunay_triangles(b))
     i, j = shapely.STRtree(right).query(left, predicate="dwithin", distance=_TOL)
@@ -166,6 +180,10 @@ def _too_deep(a, b):
     origin = shapely.Point(0, 0)
     if obstacle.contains(origin) and origin.distance(obstacle.boundary) <= _TOL:
         return False
+    return not _shift_separates(a, b)
+
+
+def _shift_separates(a, b):
     # Two near-parallel edges can yield a positive DE-9IM interior test
     # while the Minkowski obstacle rounds *away* from the origin. Never
     # infer validity from tiny intersection area (a sliver can be contained).
@@ -178,11 +196,11 @@ def _too_deep(a, b):
         for v in ((shift, 0), (-shift, 0), (0, shift), (0, -shift)):
             moved = shapely.Polygon(coords + v)
             if moved.is_valid and a.distance(moved) > guard:
-                return False
-    return True
+                return True
+    return False
 
 
-def _check_overlap(polygons, labels):
+def _check_overlap(polygons, labels, reuse=None):
     if len(polygons) < 2:
         return
     geoms = np.asarray(polygons, dtype=object)
@@ -196,8 +214,11 @@ def _check_overlap(polygons, labels):
         if not len(i):
             continue
         hits = shapely.relate_pattern(geoms[i], geoms[j], "T********")
+        if reuse is not None:
+            reuse["overlap_pairs"] += len(i)
+            reuse["overlap_interiors"] += int(np.count_nonzero(hits))
         for u, v in zip(i[hits], j[hits]):
-            if _too_deep(geoms[u], geoms[v]):
+            if _too_deep(geoms[u], geoms[v], reuse):
                 raise ValueError(f"{labels[u]} chồng lên {labels[v]} quá 0,01 mm.")
 
 
@@ -208,14 +229,23 @@ def _invalid(error, elapsed_s):
 class Checker:
     """Reuse an independently validated pattern catalogue across checkpoints."""
 
-    def __init__(self, inp, *, cache=True):
+    def __init__(self, inp, *, cache=True, cache_capacity=32, cache_stats=None):
+        _require(_int(cache_capacity, 1), "Số mục bộ nhớ đệm phải là số nguyên dương.")
         self._cache = OrderedDict() if cache else None
+        self._cache_capacity = cache_capacity
+        self._cache_bytes = 0
+        self._cache_stats = cache_stats
+        self._overlap_reuse = None
         self._lock = Lock()
         try:
             with np.errstate(over="raise", invalid="raise"):
                 self._read(inp)
         except _BAD_DATA as exc:
             raise ValueError(str(exc)) from exc
+
+    def enable_overlap_reuse(self, stats):
+        """Opt in before workers start. Only counters survive a marker."""
+        self._overlap_reuse = stats
 
     def _read(self, inp):
         _require(isinstance(inp, dict) and _number(inp.get("W")) and inp["W"] > 0,
@@ -353,8 +383,14 @@ class Checker:
             key = marshal.dumps([(r[2], r[3], r[5]) for r in records])
             with self._lock:
                 if key in self._cache:
+                    if self._cache_stats is not None:
+                        self._cache_stats["check_cache_hits"] += 1
                     self._cache.move_to_end(key)
                     return self._cache[key]
+                if self._cache_stats is not None:
+                    self._cache_stats["check_cache_misses"] += 1
+                    if len(key) > _CACHE_KEY_LIMIT:
+                        self._cache_stats["check_cache_oversize"] += 1
 
         labels, shapes, angles = [], [], []
         for _, sid, size, pid, copy, points in records:
@@ -376,13 +412,30 @@ class Checker:
         outside = np.flatnonzero((boxes[:, :2].min(axis=1) < -_TOL) | (boxes[:, 3] > self.width + _TOL))
         if outside.size:
             raise ValueError(f"{labels[outside[0]]} vượt biên vải.")
-        _check_overlap(polygons, labels)
+        if self._overlap_reuse is None:
+            _check_overlap(polygons, labels)
+        else:
+            counts = Counter()
+            try:
+                _check_overlap(polygons, labels, counts)
+            finally:
+                with self._lock:
+                    for name, value in counts.items():
+                        self._overlap_reuse[name] = self._overlap_reuse.get(name, 0) + value
         positions = tuple(zip(angles, boxes[:, 0].tolist(), boxes[:, 1].tolist(), boxes[:, 2].tolist()))
-        if self._cache is not None and len(key) <= (1 << 20):
+        if self._cache is not None and len(key) <= _CACHE_KEY_LIMIT:
             with self._lock:
-                self._cache[key] = positions
-                if len(self._cache) > 32:
-                    self._cache.popitem(last=False)
+                # Another thread can populate this entry during the GEOS work.
+                # Keep the original 32 MiB bound on total serialized keys even
+                # when an order retains more small markers between checkpoints.
+                if key not in self._cache:
+                    self._cache[key] = positions
+                    self._cache_bytes += len(key)
+                    while len(self._cache) > self._cache_capacity or self._cache_bytes > _CACHE_KEY_BUDGET:
+                        evicted, _ = self._cache.popitem(last=False)
+                        self._cache_bytes -= len(evicted)
+                        if self._cache_stats is not None:
+                            self._cache_stats["check_cache_evictions"] += 1
         return positions
 
     def _geometry(self, mid, records, rotation, angles, locks, table):

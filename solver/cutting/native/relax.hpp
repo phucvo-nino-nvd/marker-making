@@ -1,6 +1,12 @@
 #pragma once
 #include "place.hpp"
 #include <deque>
+#ifdef IU_ENERGY_AVX2
+#ifndef __AVX2__
+#error "IU_ENERGY_AVX2 requires an AVX2 target"
+#endif
+#include <immintrin.h>
+#endif
 
 namespace iu {
 
@@ -9,6 +15,25 @@ namespace iu {
 struct Projection {
     V d{};
     double best=INF;
+#ifdef IU_ENERGY_HINT
+    // The same near pair often survives several line-search evaluations.
+    // Each hint belongs to one side of one pair and dies on rebuild.
+    unsigned* hints=nullptr;
+    unsigned index(const Profile& p,double y,int side) const {
+        if (!hints) return p.index(y);
+        unsigned& last=hints[side];
+        const auto& segments=p.segments;
+        int cell=std::clamp(int((y+p.half)*p.scale),0,Profile::BINS-1);
+        unsigned i=p.first[cell];
+        // Only jump over segments Profile::index would have skipped.
+        // Upper bounds are sorted. Preserve <= at a horizontal ledge.
+        if (last>i && segments[last-1].hi<=y) i=last;
+        while (i+1<segments.size() && segments[i].hi<=y) ++i;
+        return last=i;
+    }
+#elif defined(IU_ENERGY_AVX2) || defined(IU_ENERGY_CONTROL)
+    static unsigned index(const Profile& p,double y,int) { return p.index(y); }
+#endif
     void update(V z) {
         double q=z.norm2();
         if (q<best) {best=q; d=z;}
@@ -50,9 +75,15 @@ struct Projection {
     bool inside(const Band& band,V p) {
         const auto& l=*band.left;
         const auto& r=*band.right;
+#if defined(IU_ENERGY_HINT) || defined(IU_ENERGY_AVX2) || defined(IU_ENERGY_CONTROL)
+        int ir=index(r,p.y,0);
+        if (p.x>=r.segments[ir].x(p.y)) return false;
+        int il=index(l,-p.y,1);
+#else
         int ir=r.index(p.y);
         if (p.x>=r.segments[ir].x(p.y)) return false;
         int il=l.index(-p.y);
+#endif
         if (-p.x>=l.segments[il].x(-p.y)) return false;
         cap(-l.segments.back().x1,r.segments.front().x0,{p.x,p.y+r.half});
         cap(-l.segments.front().x0,r.segments.back().x1,{p.x,p.y-r.half});
@@ -141,6 +172,9 @@ struct Energy {
         int i, j;
         Band band;
         V half;
+#ifdef IU_ENERGY_HINT
+        unsigned hints[2]{};
+#endif
     };
     Search& search;
     const Layout& a;
@@ -204,6 +238,33 @@ struct Energy {
         }
     }
 
+#ifdef IU_ENERGY_AVX2
+    // Pack (dx0,dy0,dx1,dy1). Only the box filter runs in parallel.
+    // Scalar projection, tie-breaking, summation and writes stay ordered,
+    // even for adjacent pairs sharing a piece.
+    template<class Visit> void batched_near(const Field& x,Visit visit) {
+        auto pack=[](V a,V b) { return _mm256_setr_pd(a.x,a.y,b.x,b.y); };
+        size_t i=0;
+        for (;i+1<near.size();i+=2) {
+            auto& a=near[i];
+            auto& b=near[i+1];
+            auto delta=_mm256_sub_pd(pack(x[a.j],x[b.j]),pack(x[a.i],x[b.i]));
+            auto mag=_mm256_andnot_pd(_mm256_set1_pd(-0.),delta);
+            auto reject=_mm256_cmp_pd(mag,pack(a.half,b.half),_CMP_GE_OQ);
+            int mask=_mm256_movemask_pd(reject);
+            double d[4];
+            _mm256_storeu_pd(d,delta);
+            if (!(mask&3)) visit(a,V{d[0],d[1]});
+            if (!(mask&12)) visit(b,V{d[2],d[3]});
+        }
+        if (i<near.size()) {
+            auto& a=near[i];
+            V d=x[a.j]-x[a.i];
+            if (!(std::abs(d.x)>=a.half.x || std::abs(d.y)>=a.half.y)) visit(a,d);
+        }
+    }
+#endif
+
     double operator()(const Field& x, Field& g) {
         ++search.evals;
         double sum=0;
@@ -226,10 +287,18 @@ struct Energy {
             g[i]=t*mult;
             sum+=mult*t.norm2();
         }
+#if defined(IU_ENERGY_HINT) || defined(IU_ENERGY_AVX2) || defined(IU_ENERGY_CONTROL)
+        // The matched scalar control uses the same callback as both trials.
+        auto accumulate=[&](Near& k,V d) {
+#else
         for (auto& k:near) {
             V d=x[k.j]-x[k.i];
             if (std::abs(d.x)>=k.half.x || std::abs(d.y)>=k.half.y) continue;
+#endif
             Projection proj;
+#ifdef IU_ENERGY_HINT
+            proj.hints=k.hints;
+#endif
             if (proj.inside(k.band,d*(1./factor))) {
                 V diff=proj.d*factor;
                 double mult=weights ? weights[k.i*n+k.j] : 1.;
@@ -238,7 +307,20 @@ struct Energy {
                 g[k.i]=g[k.i]-diff;
                 g[k.j]=g[k.j]+diff;
             }
+#if defined(IU_ENERGY_HINT) || defined(IU_ENERGY_AVX2) || defined(IU_ENERGY_CONTROL)
+        };
+#ifdef IU_ENERGY_AVX2
+        batched_near(x,accumulate);
+#else
+        for (auto& k:near) {
+            V d=x[k.j]-x[k.i];
+            if (std::abs(d.x)>=k.half.x || std::abs(d.y)>=k.half.y) continue;
+            accumulate(k,d);
         }
+#endif
+#else
+        }
+#endif
         for (int i=0;i<n;++i) if (search.spec[i].locked) g[i]={};
         return 0.5*sum;
     }

@@ -12,6 +12,66 @@ from . import strip,master
 from .offer import offer_rows
 
 
+class _StripQueue:
+    """Read one bounded batch. Rust writes complete, improving JSON lines."""
+
+    def __init__(self, count, stats):
+        self.count = count
+        self.stats = stats
+        self.pending = bytearray()
+        self.eof = False
+
+    def drain(self, fd, until, stop):
+        stats = self.stats
+        batch = []
+        lines = size = 0
+        # Bound both calls on a continuously writable pipe and incomplete
+        # frames. A well-formed row has at most 640 (f64, f64, i16) tuples.
+        end = min(until, time.monotonic() + .010)
+        while lines < 32 and time.monotonic() < end and not stop():
+            pos = self.pending.find(b"\n")
+            if pos < 0:
+                if len(self.pending) >= 65536:
+                    stats["duet_format"] += 1
+                    raise OSError("oversized strip record")
+                if size >= 262144:
+                    break
+                start = time.monotonic()
+                try:
+                    chunk = os.read(fd, 65536 - len(self.pending))
+                except BlockingIOError:
+                    return batch
+                finally:
+                    stats["duet_read_s"] += time.monotonic() - start
+                if not chunk:
+                    self.eof = True
+                    return batch
+                size += len(chunk)
+                stats["duet_read_bytes"] += len(chunk)
+                self.pending.extend(chunk)
+                continue
+            start = time.monotonic()
+            lines += 1
+            stats["duet_lines"] += 1
+            line = self.pending[:pos]
+            del self.pending[:pos+1]
+            try:
+                poses = orjson.loads(line)["poses"]
+                if len(poses) != self.count:
+                    raise ValueError
+                trial = [(float(x), float(y), int(a)) for x, y, a in poses
+                         if a in (0, 180) and math.isfinite(x) and math.isfinite(y)]
+                if len(trial) != self.count:
+                    raise ValueError
+                batch.append((trial, "strip"))
+            except (KeyError, TypeError, ValueError, ArithmeticError):
+                stats["duet_format"] += 1
+            finally:
+                stats["duet_parse_s"] += time.monotonic() - start
+        stats["duet_queue_limit"] += 1
+        return batch
+
+
 class Duet:
     def __init__(self,p):
         self.p=p
@@ -22,6 +82,8 @@ class Duet:
         self.next_row=2.
         self.row=0
         self.disabled=False
+        self.profile = getattr(p.s, "profile_duet", False) is True
+        self.schedule = getattr(p, "schedule", None) if self.profile else None
 
     def candidate(self):
         p=self.p
@@ -46,14 +108,32 @@ class Duet:
         s=p.s
         if not (p.warm and search.workers and len(s.accepted)>=3 and s.left()>.5):
             return
+        if self.profile and (s.stop() or s.left() <= .5 + self._accept_budget()):
+            return
+        if self.schedule is not None:
+            self.schedule.sample("focus")
+            if s.left() <= p._tail() + .4:
+                return
         t=s.elapsed()
-        if t>=self.next_row:
+        row_due = t >= self.next_row
+        if row_due and self.schedule is not None:
+            # Row search can spend substantially more than its nominal 400 ms
+            # in a synchronous kernel before update and publication. Avoid
+            # starting another one at the tail, leaving ordinary Focus active.
+            reserve = max(1.35, 1.2 * p.stats["sched_row_max_s"])
+            if s.left() <= p._tail() + reserve:
+                p.stats["sched_row_deferred"] += 1
+                self.next_row = math.inf
+                row_due = False
+        if row_due:
             start=s.elapsed()
             changed=offer_rows(p,search,self.row)
             self.row+=1
+            if self.schedule is not None:
+                p.stats["sched_row_max_s"] = max(p.stats["sched_row_max_s"], s.elapsed()-start)
             self.next_row=s.elapsed()+max(.27,min(1.8,5.*(s.elapsed()-start)))
             if changed:
-                p.refresh(integer=True)
+                self._refresh(integer=True)
         if (t<self.next_time or self.disabled or s.left()<5 or not strip.available() or s.stop()):
             return
         pick=self.candidate()
@@ -67,6 +147,11 @@ class Duet:
         # Avoid round trips on very short budgets, long markers need time
         # for topology changes to propagate through several contact chains.
         duration=min(s.left()-.18, max(5.,min(100.,(7.+t*.13)*(.6+.9*share))))
+        if self.schedule is not None:
+            duration = min(duration, s.left() - p._tail())
+            if duration < 5.:
+                return
+            self.schedule.begin(duration)
         start=time.monotonic()
         if not self.play(search,mix,duration):
             self.disabled=True
@@ -79,12 +164,33 @@ class Duet:
         p.stats["duet_time"]+=dt
         p.stats["duet_rounds"]+=1
         p.stats["duet_saved_mm_at_entry_layers"]+=improvement*before*layers
-        p.refresh(integer=True)
+        self._refresh(integer=True)
         # Allow retargeting to any column. Return to the master and ordinary
         # populations even when the cooperative lane is still improving.
-        self.next_time=s.elapsed()+min(35.,max(3.,dt*(.45 if improvement>.002 else .88)))
+        delay = self.schedule.finish() if self.schedule is not None else (.45 if improvement>.002 else .88)
+        self.next_time=s.elapsed()+min(35.,max(3.,dt*delay))
 
-    def accept(self,mix,poses,kind):
+    def _accept_budget(self):
+        # The checker and publication are synchronous. Leave room for the
+        # slowest complete accept so far, plus some scheduler variability.
+        return max(.05, 1.25 * self.p.stats["duet_accept_max_s"])
+
+    def _refresh(self, *, integer=False, until=math.inf):
+        p = self.p
+        if not self.profile:
+            return p.refresh(integer=integer)
+        stats = p.stats
+        need = max(.025, 1.25 * stats["duet_refresh_max_s"]) + (.10 if integer else 0.)
+        if p.s.stop() or min(p.s.left(), until - time.monotonic()) <= need:
+            stats["duet_refresh_clipped"] += 1
+            return
+        start = time.monotonic()
+        p.refresh(integer=integer)
+        elapsed = time.monotonic() - start
+        stats["duet_refresh_s"] += elapsed
+        stats["duet_refresh_max_s"] = max(stats["duet_refresh_max_s"], elapsed)
+
+    def accept(self,mix,poses,kind,*,until=math.inf):
         p=self.p
         if not poses or len(poses)!=len(p.items[mix]):
             return
@@ -92,11 +198,115 @@ class Duet:
             p.stats["duet_"+kind]+=1
             p.best_unconstrained[mix]=p.lengths[mix],poses
             p.stall[mix]=0
-            p.refresh()
+            self._refresh(until=until)
+            if self.profile:
+                return True
+
+    def _ranked(self, mix, batch, until):
+        """Use the planner's own length bound. Never trust strip's length_mm."""
+        p = self.p
+        stats = p.stats
+        items = p.items[mix]
+
+        def length(entry):
+            return max(x + p.order.shapes[it.shape].width
+                       for it, (x, _, _) in zip(items, entry[0]))
+
+        for i, (poses, kind) in enumerate(sorted(batch, key=length)):
+            if length((poses, kind)) > p.lengths[mix] - 1e-7:
+                stats["duet_dominated"] += len(batch) - i
+                break
+            if p.s.stop() or min(p.s.left(), until - time.monotonic()) <= self._accept_budget():
+                stats["duet_accept_clipped"] += len(batch) - i
+                break
+            if i:
+                stats["duet_fallback"] += 1
+            start = time.monotonic()
+            changed = self.accept(mix, poses, kind, until=until)
+            elapsed = time.monotonic() - start
+            stats["duet_accept_s"] += elapsed
+            stats["duet_accept_max_s"] = max(stats["duet_accept_max_s"], elapsed)
+            if changed:
+                stats["duet_dominated"] += len(batch) - i - 1
+                break
+
+    def _bounded(self, search, mix, child, payload, deadline):
+        p = self.p
+        s = p.s
+        stats = p.stats
+        items = p.items[mix]
+        queue = _StripQueue(len(items), stats)
+        until = deadline - .050  # reserve process teardown inside the round
+        try:
+            fd = child.stdout.fileno()
+            os.set_blocking(fd, False)
+            writer = child.stdin.fileno()
+            os.set_blocking(writer, False)
+            pending = memoryview(payload)
+            while pending:
+                if s.stop() or time.monotonic() >= until:
+                    stats["duet_clipped"] += 1
+                    return True
+                try:
+                    pending = pending[os.write(writer, pending):]
+                except BlockingIOError:
+                    time.sleep(.001)
+            child.stdin.close()
+            proposal = None
+            k = 0
+            while not s.stop() and time.monotonic() < until:
+                batch = queue.drain(fd, until, s.stop)
+                if proposal and len(proposal) == len(items):
+                    batch.append((proposal, "native"))
+                self._ranked(mix, batch, until)
+                if queue.eof:
+                    try:
+                        rc = child.wait(timeout=max(0., min(.010, until - time.monotonic())))
+                        return rc == 0 and not queue.pending
+                    except subprocess.TimeoutExpired:
+                        stats["duet_timeout"] += 1
+                        return True
+                if (self.schedule is not None and until - time.monotonic() > 1.
+                        and self.schedule.yield_to_focus()):
+                    return True
+                dt = min(.17, until - time.monotonic() - self._accept_budget())
+                if dt <= .002 or s.stop():
+                    break
+                k += 1
+                proposal = search.workers[0].search(
+                    items, p.rng.getrandbits(63), 12 if k % 6 == 0 else 14,
+                    48, dt, p.cols[mix].poses)
+            stats["duet_clipped"] += 1
+            return True
+        except (BrokenPipeError, OSError):
+            return False
+        finally:
+            start = time.monotonic()
+            if child.poll() is None:
+                child.kill()
+                stats["duet_killed"] += 1
+                try:
+                    child.wait(timeout=max(0., min(.045, deadline - time.monotonic())))
+                except subprocess.TimeoutExpired:
+                    # SIGKILL is already sent. Never block the solver if the
+                    # kernel delays reaping past the reserved shutdown window.
+                    from threading import Thread
+                    Thread(target=child.wait, daemon=True).start()
+                    stats["duet_reap_pending"] += 1
+            if child.returncode is not None:
+                stats["duet_reaped"] += 1
+            child.stdin.close()
+            child.stdout.close()
+            stats["duet_shutdown_s"] += time.monotonic() - start
 
     def play(self,search,mix,duration):
         p=self.p
         s=p.s
+        if self.profile:
+            deadline = time.monotonic() + min(duration, s.left())
+            if s.stop() or deadline - time.monotonic() <= .050 + self._accept_budget():
+                p.stats["duet_clipped"] += 1
+                return True
         # One busy native lane plus one strip lane. Return the CUDA lease
         # on its owner thread before beginning a long CPU-only episode.
         if search.population is not None and search.request_cuda:
@@ -113,6 +323,8 @@ class Duet:
                      stderr=subprocess.DEVNULL,env=dict(os.environ,CUDA_VISIBLE_DEVICES="",RAYON_NUM_THREADS="1"))
         except OSError:
             return False
+        if self.profile:
+            return self._bounded(search, mix, child, payload, deadline)
         pending=b""
         eof=False
         def read():

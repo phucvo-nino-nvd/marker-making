@@ -13,6 +13,7 @@ from . import master, transfer
 from .model import Mix, SIZES, by_size
 from .quick import pack
 from .explore import Portfolio
+from .schedule import Schedule
 from .solver import Session, simple_marker, unit_mixes
 
 
@@ -27,6 +28,7 @@ class Layout:
 class Planner:
     def __init__(self, session, *, cooperative=True):
         self.s = session
+        self.schedule = Schedule(session) if getattr(session, "profile_schedule", False) is True else None
         self.focus=Focus(self)
         self.duet = Duet(self) if cooperative else None
         self.order = session.order
@@ -48,7 +50,32 @@ class Planner:
         self.lower = {}
         self.best_unconstrained = {}
 
+    def _near_limit(self, floor=.18):
+        """Avoid starting another synchronous validation after securing a triple."""
+        if getattr(self.s, "profile_duet", False) is not True or len(self.s.accepted)<3:
+            return False
+        cost = max(self.stats["duet_accept_max_s"], self.stats["plan_emit_max_s"])
+        return self.s.stop() or self.s.left() <= max(floor, min(2.,1.2*cost))
+
+    def _tail(self):
+        tail = max(.20, min(.60, self.stats["marker_check_ema_s"] + .12))
+        if self.schedule is None:
+            return tail
+        # Keep time for a last master solve (80 ms), one checked publication
+        # and the normal near-limit guard. The session owns the exit reserve.
+        cost = max(self.stats["duet_accept_max_s"], self.stats["plan_emit_max_s"])
+        return max(tail, .30, .12 + min(2., 1.25 * cost))
+
     def emit(self, signature, name, variant=0, alt=None):
+        # For a regular plan, splitting preserves the layer count. master.cost
+        # uses the same fsum(checked_length * layers) as Checker. All feasible
+        # plans fill one fixed order on one fabric width, so a plan at least as
+        # long as the last incumbent cannot beat it, even with a different key.
+        if (getattr(self.s, "profile_check", False) is True and alt is None and not variant
+                and len(self.s.accepted) == self.s.limit
+                and master.cost(signature, self.lengths) >= self.s.accepted[-1][2]["score"]["length_mm"]):
+            self.stats["check_prefilter_skips"] += 1
+            return False
         rows, markers = [], []
         for mid, (mix, layers) in enumerate(signature, 1):
             layout = alt if alt and alt.mix == mix else self.cols[mix]
@@ -61,6 +88,9 @@ class Planner:
         return self.s.accept(name, result, key)
 
     def refresh(self, integer=False):
+        if self._near_limit():
+            self.stats["plan_refresh_clipped"] += 1
+            return
         if any(u not in self.cols for u in self.units) and not integer:
             return
         if integer and self.s.left() > 0.02 and len(self.cols) > 1:
@@ -85,8 +115,18 @@ class Planner:
             self.plan_set = set(ranking[:80])
         for p in ranking[:3]:
             if p not in known or any(m in self.touched for m, h in p):
+                if self._near_limit():
+                    self.stats["plan_refresh_clipped"] += 1
+                    return
+                bounded = getattr(self.s,"profile_duet",False) is True
+                if bounded:
+                    stamp = time.monotonic()
                 self.emit(p, "Phối cỡ" if any(sum(m) > 1 for m, _ in p) else "Tách cỡ")
+                if bounded:
+                    self.stats["plan_emit_max_s"] = max(self.stats["plan_emit_max_s"],time.monotonic()-stamp)
         self.touched.clear()
+        if self.schedule is not None and integer:
+            self.schedule.solved = self.stats["improved"]
 
     def alternatives(self):
         if not self.warm or len(self.s.accepted) >= 3:
@@ -136,9 +176,23 @@ class Planner:
             return False
         if length > self.lengths.get(mix, math.inf) - 1e-7:
             return False
+        bounded = getattr(self.s, "profile_duet", False) is True
+        measured = bounded or getattr(self.s, "profile_check", False) is True
+        if bounded:
+            # One expensive marker can consume the rest of an order. Check
+            # at the shared entry to geometry, transfer, focus and Duet.
+            if self._near_limit(max(.20, 1.25*self.stats["marker_check_max_s"])):
+                self.stats["marker_clipped"] += 1
+                return False
+        if measured:
+            start = time.monotonic()
         trial = simple_marker(mix, self.order, items, poses)
         score = self.s.checker.check(trial, rotation=self.order.rotation, limits=self.order.limits,
                                      mix=by_size(mix))
+        if measured:
+            dt=time.monotonic()-start
+            self.stats["marker_check_max_s"] = max(self.stats["marker_check_max_s"],dt)
+            self.stats["marker_check_ema_s"] = .75*(self.stats["marker_check_ema_s"] or dt)+.25*dt
         if not score["valid"]:
             self.s.failures.update(score["errors"])
             self.stats["invalid"] += 1
@@ -214,7 +268,15 @@ class Planner:
         attempt = self.attempts[mix]
         self.attempts[mix] += 1
         prior = self.best_unconstrained.get(mix)
-        stream = search.batch(items,attempt,prior[1] if prior else None,stall=self.stall[mix],
+        seconds = None
+        if getattr(self.s, "profile_duet", False) is True and len(self.s.accepted)>=3:
+            # The two workers still need to finish when the generator closes.
+            # Leave the tail of the slice for validation and publication.
+            seconds = self.s.left()-self._tail()
+            if seconds <= .002:
+                self.attempts[mix] -= 1
+                return
+        stream = search.batch(items,attempt,prior[1] if prior else None,seconds=seconds,stall=self.stall[mix],
                               active=any(m==mix for m,h in self.warm))
         self.stall[mix] += 1
         for poses in stream:
@@ -229,7 +291,8 @@ class Planner:
                 self.stall[mix] = 0
                 if length <= self.order.max_length+1e-8:
                     self.refresh()
-        self.transfer_from(search,mix,items,attempt)
+        if not self._near_limit(.34 if self.schedule is None else self._tail()+.14):
+            self.transfer_from(search,mix,items,attempt)
 
     def select(self):
         # Price saved material in mm summed over all layers. A plateau reduces
@@ -270,7 +333,7 @@ class Planner:
         last_solve = 0.
         with Portfolio(self.s) as search:
             k = 0
-            while self.s.left()>.004 and not self.s.stop():
+            while self.s.left()>.004 and not self.s.stop() and not self._near_limit(self._tail()+.04):
                 if k<len(self.units):
                     mix = self.units[k]
                 elif not self.warm:
@@ -285,9 +348,13 @@ class Planner:
                     before = self.stats["improved"]
                     if self.duet:
                         self.duet.advance(search)
-                        if self.s.left()<.015 or self.s.stop():
+                        if self.s.left()<.015 or self.s.stop() or self._near_limit():
                             break
+                    if self.schedule is not None and self._near_limit(self._tail()+.16):
+                        break
                     mix = self.focus.select(search)
+                    if self._near_limit(self._tail()+.01):
+                        break
                     since_ip += self.stats["improved"]-before
                 before = self.stats["improved"]
                 start=time.monotonic()
@@ -308,8 +375,29 @@ class Planner:
                 if k>=len(initial) and self.warm and len(self.s.accepted)==3:
                     if master.cost(self.warm,self.lengths)<=self.order.ideal(self.target)+1e-7:
                         break
+        self._finish()
+
+    def _finish(self):
+        scheduled = self.schedule is not None and len(self.s.accepted) >= 3
+        if scheduled:
+            if self.schedule.stamp is not None:
+                self.schedule.sample("focus")
+            if self.schedule.solved == self.stats["improved"] and not self.touched:
+                self.stats["sched_final_current"] += 1
+                return
+        if self._near_limit():
+            self.stats["plan_final_clipped"] += 1
+            if scheduled:
+                self.stats["sched_final_pending"] += 1
+            return
+        if scheduled:
+            before = self.s.accepted[0][2]["score"]["length_mm"]
         self.refresh(integer=True)
         self.alternatives()
+        if scheduled:
+            pending = self.touched or self.schedule.solved != self.stats["improved"]
+            self.stats["sched_final_pending" if pending else "sched_final_refresh"] += 1
+            self.stats["sched_final_saved_mm"] += max(0., before - self.s.accepted[0][2]["score"]["length_mm"])
 
 
     def collect(self, candidates):
@@ -351,7 +439,12 @@ def plan(session):
         budget = min(600, session.left()) if cooperative else session.left() - 1.5
         if budget <= 0 or session.stop():
             break
-        stage = Session(dict(session.req, seconds=budget), stop=session.stop)
+        stage_req = dict(session.req, seconds=budget)
+        # Splitting a long order must not re-enable the short-order clock.
+        stage_req.pop("profile_duet", None)
+        stage_req.pop("profile_schedule", None)
+        stage_req.pop("profile_overlap", None)
+        stage = Session(stage_req, stop=session.stop)
         checkpoints = iter((10, 30, 60, 120, 300, 600, 900, 1200, 1800, 2700, 3600))
         checkpoint = next(checkpoints)
         previous = []
