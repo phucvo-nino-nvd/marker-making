@@ -1,0 +1,215 @@
+{
+  "verified": 36,
+  "budget": 600,
+  "orders": [
+    "9968",
+    "V3207-BLUE",
+    "228"
+  ],
+  "seeds": [
+    317
+  ],
+  "reference": "4936098440b0db58e2709e4e35c765210c68bd7df220e9548dd711a485b93a36",
+  "arms": {
+    "overlap": {
+      "by_seed": {
+        "317": {
+          "u": 84.79505931267315,
+          "length_m": 2186.4089624462126,
+          "delta90_m2": 184.72935745941223,
+          "verified": 9,
+          "on_time": 3,
+          "latest_exit": 599.6301994070002,
+          "latest_write": 599.1788294820001,
+          "delta_pp": 0.0,
+          "saved_m": 0.0,
+          "wins": 0,
+          "losses": 0,
+          "hit_s": 597.041092404,
+          "omit": {
+            "9968": 0.0,
+            "V3207-BLUE": 0.0,
+            "228": 0.0
+          }
+        }
+      },
+      "mean": {
+        "u": 84.79505931267315,
+        "delta_pp": 0.0,
+        "saved_m": 0.0,
+        "length_m": 2186.4089624462126,
+        "delta90_m2": 184.72935745941223
+      },
+      "counts": {},
+      "verified": 9,
+      "on_time": 3,
+      "wins": 0,
+      "losses": 0,
+      "latest_exit": 599.6301994070002,
+      "latest_write": 599.1788294820001
+    },
+    "finish": {
+      "by_seed": {
+        "317": {
+          "u": 84.40810883453551,
+          "length_m": 2196.528561445421,
+          "delta90_m2": 199.37248556488265,
+          "verified": 9,
+          "on_time": 3,
+          "latest_exit": 597.2009641750001,
+          "latest_write": 596.6939779070001,
+          "delta_pp": -0.38695047813763495,
+          "saved_m": -10.119598999208392,
+          "wins": 0,
+          "losses": 3,
+          "hit_s": null,
+          "omit": {
+            "9968": -0.31542369080844423,
+            "V3207-BLUE": -0.5256400082765254,
+            "228": -0.31978426540042904
+          }
+        }
+      },
+      "mean": {
+        "u": 84.40810883453551,
+        "delta_pp": -0.38695047813763495,
+        "saved_m": -10.119598999208392,
+        "length_m": 2196.528561445421,
+        "delta90_m2": 199.37248556488265
+      },
+      "counts": {
+        "duo_calls": 39,
+        "duo_compact_trials": 39,
+        "duo_compact_s": 12.09612075300015,
+        "duo_alns_trials": 39,
+        "duo_alns_s": 14.232328442999687,
+        "duo_op_tail_exact": 3,
+        "duo_s": 15.669289320998814,
+        "extra_finish_s": 15.670058295000672,
+        "extra_finish_calls": 39,
+        "extra_finish_mm": 58.992887389613315,
+        "duo_op_ends_exact": 5,
+        "duo_op_seam_soft": 6,
+        "duo_op_ends_soft": 6,
+        "duo_compact_shorter": 25,
+        "duo_improved": 24,
+        "duo_won_compact": 22,
+        "duo_layer_mm": 58.99288738969699,
+        "duo_saved_mm": 58.992887389613315,
+        "duo_compact_saved_mm": 45.21662630618084,
+        "duo_op_seam_exact": 6,
+        "duo_op_tail_soft": 13,
+        "duo_tiny": 6,
+        "duo_alns_shorter": 3,
+        "duo_both": 2,
+        "duo_won_alns": 2,
+        "duo_alns_saved_mm": 13.776261083432473,
+        "duo_won_seam_exact": 1,
+        "duo_clipped": 2,
+        "duo_won_tail_soft": 1
+      },
+      "verified": 9,
+      "on_time": 3,
+      "wins": 0,
+      "losses": 3,
+      "latest_exit": 597.2009641750001,
+      "latest_write": 596.6939779070001
+    },
+    "pulse": {
+      "by_seed": {
+        "317": {
+          "u": 84.51241806715812,
+          "length_m": 2193.671821020912,
+          "delta90_m2": 195.41197437202203,
+          "verified": 9,
+          "on_time": 3,
+          "latest_exit": 597.3620434319998,
+          "latest_write": 596.742913973,
+          "delta_pp": -0.28264124551502334,
+          "saved_m": -7.262858574699294,
+          "wins": 0,
+          "losses": 3,
+          "hit_s": null,
+          "omit": {
+            "9968": -0.32106577028073957,
+            "V3207-BLUE": -0.27240268426693603,
+            "228": -0.2551486363267941
+          }
+        }
+      },
+      "mean": {
+        "u": 84.51241806715812,
+        "delta_pp": -0.28264124551502334,
+        "saved_m": -7.262858574699294,
+        "length_m": 2193.671821020912,
+        "delta90_m2": 195.41197437202203
+      },
+      "counts": {
+        "extra_pulse_calls": 145,
+        "extra_pulse_s": 24.699483672000497,
+        "extra_pulse_accepted": 66,
+        "extra_pulse_marker_mm": 22.70117838288479,
+        "extra_pulse_mm": 1532.4775278962916
+      },
+      "verified": 9,
+      "on_time": 3,
+      "wins": 0,
+      "losses": 3,
+      "latest_exit": 597.3620434319998,
+      "latest_write": 596.742913973
+    },
+    "refine": {
+      "by_seed": {
+        "317": {
+          "u": 84.99789084109335,
+          "length_m": 2181.218397355142,
+          "delta90_m2": 177.10698865099084,
+          "verified": 9,
+          "on_time": 3,
+          "latest_exit": 597.2660168460002,
+          "latest_write": 596.7140007139999,
+          "delta_pp": 0.20283152842020513,
+          "saved_m": 5.190565091070766,
+          "wins": 3,
+          "losses": 0,
+          "hit_s": 459.42216391199986,
+          "omit": {
+            "9968": 0.2242174692781873,
+            "V3207-BLUE": 0.12841979795351222,
+            "228": 0.2553769333016902
+          }
+        }
+      },
+      "mean": {
+        "u": 84.99789084109335,
+        "delta_pp": 0.20283152842020513,
+        "saved_m": 5.190565091070766,
+        "length_m": 2181.218397355142,
+        "delta90_m2": 177.10698865099084
+      },
+      "counts": {
+        "joint_pairs": 3034,
+        "joint_near": 5,
+        "joint_price_s": 0.8362191020012233,
+        "joint_bursts": 14,
+        "joint_calls": 21,
+        "joint_geometry_s": 1.1105338730003496,
+        "joint_measured": 21,
+        "joint_complete": 14,
+        "joint_refine_stop": 12,
+        "joint_pass": 152,
+        "joint_both_new": 7,
+        "joint_refine_calls": 4,
+        "joint_refine_s": 0.38681396100014354,
+        "joint_refine_marker_mm": 7190.516522821934,
+        "joint_warm_columns": 1
+      },
+      "verified": 9,
+      "on_time": 3,
+      "wins": 3,
+      "losses": 0,
+      "latest_exit": 597.2660168460002,
+      "latest_write": 596.7140007139999
+    }
+  }
+}

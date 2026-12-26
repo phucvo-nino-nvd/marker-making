@@ -1,0 +1,27 @@
+# ALNS cho sơ đồ cắt đang được sử dụng
+
+**Giả thuyết.** Khi sơ đồ tốt nhất đã kẹt ở một cách ghép, việc tháo cả dải chi tiết có thể tạo chỗ cho một cách ghép ngắn hơn. Với cùng chiều rộng và cùng đơn hàng, rút 1 mm trên sơ đồ được trải 100 lớp tiết kiệm 100 mm vải nếu giữ nguyên phương án phối cỡ. Phép thử quyết định là so sánh U gộp cuối cùng của `alns` và `overlap` ở cùng thời hạn, số lõi, tập đơn và seed. Mốc 90% ở 180 giây là mục tiêu cần đo.
+
+## Căn cứ và giới hạn áp dụng
+
+- [Røpke và Pisinger, Transportation Science, 2006](https://orbit.dtu.dk/en/publications/an-adaptive-large-neighborhood-search-heuristic-for-the-pickup-an/) đề xuất điều chỉnh tần suất dùng các heuristic cạnh tranh theo hiệu quả đã quan sát. Bài gốc nghiên cứu định tuyến. Ở đây mỗi lựa chọn là một cặp thao tác tháo và lấp trên cùng sơ đồ. Các công thức chọn cặp và tính thưởng dưới đây là thiết kế của thử nghiệm này.
+- [Umetani và cộng sự, International Transactions in Operational Research, 2009](https://onlinelibrary.wiley.com/doi/abs/10.1111/j.1475-3995.2009.00707.x) giải bài toán giảm chồng lấn khi đã cố định chiều dài dải. Ta áp dụng ý tưởng này vào bước lấp mềm. Độ thiếu chỗ trên một đường quét chỉ giúp chọn vị trí thử, chưa chứng minh các đa giác có thể tách ra.
+- [Gardeyn, Vanden Berghe và Wauters, bản thảo về sparrow, mục 9](https://arxiv.org/html/2509.13329v1#S9) tách giai đoạn khám phá bố cục khỏi giai đoạn nén. Ở đây mỗi lượt bắt đầu từ bố cục đã được kiểm tra và thử nén ngay sau khi lấp. Kết quả công bố trên bộ dữ liệu của các tác giả không dự báo trực tiếp U gộp của đơn hàng nhiều lớp.
+
+## Phần thay đổi
+
+`Portfolio.batch` đã thử nhiều cách dựng sơ đồ. `Neighborhood` ở style 12/14 có thể dời một chi tiết, đổi chỗ hoặc xếp lại một cụm gần điểm gây áp lực. `strip.compact` gọi một tiến trình tối ưu tịnh tiến. Style 17 trong [alns.hpp](../solver/cutting/native/alns.hpp) chủ động tháo theo chiều dài dải, ghép hai phần còn nguyên và học cách chọn cặp thao tác qua các lượt. Nó tái sử dụng bảng biên cấm, `Energy` và `compress_axis` của dự án.
+
+1. [Bộ điều khiển](../solver/cutting/alns.py) chọn sơ đồ trong `warm` có giá trị lớn nhất theo `số lớp × (dài − cận dưới) / sqrt(1 + số lần đã chọn)`. Cận dưới là giá trị lớn hơn giữa tổng diện tích chia khổ vải và chiều dài chi tiết dài nhất. Phần chênh là ước lượng tối đa có thể tiết kiệm, có thể gồm cả khoảng trống bắt buộc.
+2. Mỗi lượt chọn hai cặp khác nhau, thử đủ sáu cặp trước khi lấy mẫu theo trọng số. Mỗi worker sử dụng một bản sao của bố cục đang giữ. Các thao tác tháo là bỏ đuôi (`tail`), bỏ hai đầu (`ends`), hoặc chọn một đường cắt bên trong và bỏ các chi tiết gần đường này (`seam`). Chỉ khép một khoảng khi hộp bao các chi tiết giữ lại chứng minh khoảng đó đã trống. Đảo hệ tọa độ 180° giúp tìm từ cả hai phía.
+3. Xếp lại theo diện tích có nhiễu. `exact` tìm vị trí ngoài các khoảng cấm trên các đường quét đã chọn. `soft` thử cả khe hẹp hơn chi tiết, phạt độ thiếu chỗ và ưu tiên gần đầu dải. Chỉ xoay riêng từng chi tiết khi được phép. Nghiệm tạm có thể dài hơn trong tối đa bốn vòng trước khi quay về nghiệm tốt nhất. Các góc cố định và chiều theo bộ được giữ khi trở về hệ tọa độ ban đầu.
+4. Chỉ phương án ngắn hơn mới được chuyển đến `Planner.update`. Nếu bị checker bác, vẫn có thể thử ứng viên còn lại khi đủ thời gian. Cặp tạo ra cải thiện đã kiểm tra nhận thưởng `1 + min(5, 300 × tỷ lệ rút ngắn)`. Cặp còn lại nhận 0. Cập nhật `w = max(0.12, 0.78 × w + 0.22 × thưởng)` từ trọng số ban đầu 1. Trọng số được giữ trong phạm vi một đơn. Gọi `refresh()` khi còn thời gian để kiểm tra toàn phương án rồi công bố.
+
+## Kiểm tra và cách đọc số liệu
+
+Chạy `python -m unittest phase4a.test_alns` từ gốc sau khi biên dịch thư viện CPU 4A. Các tình huống gồm ghép hai tam giác bằng cách xoay nửa vòng, ba chế độ hướng, ứng viên chồng lấn bị bác, hết thời gian, bảo toàn ba nghiệm và thay đổi trọng số. Hai kiểm thử dùng thư viện native sẽ được bỏ qua khi thiếu thư viện.
+
+- `alns_calls`, `alns_s` đếm lượt đã giao và tổng giây thực, kể cả chờ worker và kiểm tra. `alns_trials` đếm cặp thao tác được giao cho từng worker. `alns_tail_exact` và các tên tương ứng phân tách số lượt, `alns_won_*` đếm lần thắng qua checker. Trong thống kê dùng chung, native trả rỗng khi chưa tìm được cải thiện cũng được ghi vào `native_infeasible`.
+- `alns_shorter`, `alns_rejected`, `alns_improved` lần lượt đếm đề xuất ngắn hơn, đề xuất bị `update` từ chối và sơ đồ cải thiện đã kiểm tra. `alns_saved_mm_at_entry_layers` giả định giữ nguyên số lớp khi bắt đầu lượt. `alns_saved_mm` đo chênh lệch giữa hai nghiệm tốt nhất đã công bố ngay quanh lần `refresh`, có thể bao gồm thay đổi đang chờ của luồng khác. Hai chỉ số đều không đo chi phí cơ hội của thời gian lấy từ solver gốc.
+- Chỉ chạy khi đã có ba nghiệm, hai worker rảnh và 2–640 chi tiết không khóa. Lượt gọi đồng bộ dùng hai lõi có sẵn, chừa thời gian cho kiểm tra và xuất kết quả. `alns_clipped` và `alns_refresh_clipped` ghi nhận lượt bị cắt. Giới hạn thời gian phụ thuộc vào các điểm kiểm tra đồng hồ trong native và chi phí checker đồng bộ. Cần đo riêng thời gian thoát tiến trình.
+- Biên cấm ngoài có thể bỏ sót hốc lõm hợp lệ. Các đường quét hữu hạn cũng có thể bỏ lỡ tiếp xúc tốt. Chỉ số quyết định là `100 × tổng diện tích chi tiết / tổng diện tích vải` của các nghiệm được kiểm tra độc lập tại hạn, kèm số đơn có đủ ba nghiệm và thời gian thoát. Nếu số mm cục bộ tăng nhưng U gộp giảm thì giữ cấu hình đối chứng.

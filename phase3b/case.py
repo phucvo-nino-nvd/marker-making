@@ -23,15 +23,22 @@ def main():
     start = float(os.environ["ORDER_PROFILE_REQUEST"])
     if not native.native_available() or not population_available() or not strip.available():
         raise RuntimeError("Missing CPU kernels or strip")
-    if model not in ("pair","duet","check","both")+MODES:
-        raise ValueError(model)
+    extended = model not in ("pair","duet","check","both")+MODES
+    if extended:
+        from solver.cutting.search4 import MODES as RESEARCH
+        if model not in RESEARCH:
+            raise ValueError(model)
     data = Path("data/orders", sample + ".json").read_bytes()
     flags = dict(profile_pair=True,profile_duet=model in ("duet","both"),
                  profile_check=model in ("check","both"))
     if model in MODES:
         flags = cpu_flags(model)
+    if extended:
+        flags = cpu_flags("overlap")
     req = dict(input=orjson.loads(data),task="order",seed=seed,seconds=seconds,
                rotation="free",device="cpu",**flags)
+    if extended:
+        req["search4"] = model
     timer = Timings()
     timer.install()
     timer._wrap(Future, "result", "Future.result")
@@ -61,11 +68,15 @@ def main():
     # CPU-03 counts the real request from before process creation. Other
     # arms retain 3A's original session clock and the same external cutoff.
     s = Session(req, publish=on_response, start=start if flags["profile_duet"] else None)
-    if model in MODES:
+    if model in MODES or extended:
         active = {key: getattr(s, key) if key != "profile_pair" else s.req[key] for key in flags}
         if any(active[k] is not flags[k] for k in flags):
             raise RuntimeError(f"Inactive experiment flags for {model}: {active}")
         flags = active
+    if s.search4 != (model if extended else None):
+        raise RuntimeError("Search mode mismatch")
+    if extended:
+        flags["search4"] = s.search4
     s.checker._cache_stats = s.stats
     final = s.run()
     write(dest/"latest.json", orjson.dumps(final))

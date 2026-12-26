@@ -1,5 +1,7 @@
 #include "guided.hpp"
 #include "rows.hpp"
+#include "alns.hpp"
+#include "compact4.hpp"
 
 using namespace iu;
 
@@ -7,6 +9,8 @@ using namespace iu;
 // C++ exception may cross the C ABI. A rejected proposal leaves the previous
 // checkpoint and the pure Python fallback available.
 extern "C" {
+int iu_search4_version() { return 1; }
+
 void *iu_create(double width, int n, const int *counts, const double *points) {
     try {
         auto c=std::make_unique<Tables>(width);
@@ -29,7 +33,13 @@ int iu_search(void *ptr, int n, const int *data, const double *initial,
         Search s(table,n,data,initial,seed,seconds);
         Insertion insert(s);
         Layout a;
-        if (style == 16) {
+        if (style == 17) {
+            if (!initial || n>640) return -1;
+            a=AdaptiveRepair(s).run(s.input,levels);
+        } else if (style == 18) {
+            if (!initial || n>256) return -1;
+            a=compact4(s,levels);
+        } else if (style == 16) {
             if (initial || n>600) return -1;
             a=row_layout(s,levels);
         } else if (style == 13) {

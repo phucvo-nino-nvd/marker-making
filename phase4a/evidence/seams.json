@@ -1,0 +1,503 @@
+{
+  "kind": "rigid_seams",
+  "seed": 223,
+  "source_s": 180,
+  "checker": "original_cache_off",
+  "checker_sha256": "4936098440b0db58e2709e4e35c765210c68bd7df220e9548dd711a485b93a36",
+  "verified": 33,
+  "wins": 9,
+  "u_before": 86.27080132187614,
+  "u_after": 86.28852848761844,
+  "delta_pp": 0.0177271657423006,
+  "saved_m2": 2.1605215186202176,
+  "saved_mm": 1444.8452739395434,
+  "profile_s": 0.5204926480009817,
+  "verify_s": 15.756444851000197,
+  "elapsed_s": 22.706565057999796,
+  "orders": [
+    {
+      "order": "228",
+      "seed": 223,
+      "sha256": "c75d27921cbfb388d3f593cdcdefd13bafbc442b296fbae1049be256bb199960",
+      "status": "improved",
+      "marker_id": 3,
+      "mix": {
+        "S": 0,
+        "M": 0,
+        "L": 10,
+        "XL": 7
+      },
+      "layers": 18,
+      "multiplicity": 9,
+      "remainder": 0,
+      "marker_mm": 16576.574967884782,
+      "width_mm": 1500,
+      "angle_deg": 180,
+      "angles": {
+        "0": {
+          "shift_mm": 16575.91407318009,
+          "predicted_pair_mm": 0.6608947046916,
+          "status": "untried"
+        },
+        "180": {
+          "shift_mm": 16562.950282305508,
+          "predicted_pair_mm": 13.624685579277866,
+          "status": "improved"
+        }
+      },
+      "length_before_mm": 712344.4044021916,
+      "length_after_mm": 712221.7822319781,
+      "saved_per_pair_mm": 13.624685579277058,
+      "saved_mm": 122.62217021349352,
+      "saved_m2": 0.18393325532024027,
+      "area_mm2": 899454903.6562301,
+      "u_before": 84.17790590223127,
+      "u_after": 84.19239868771365,
+      "verified": 3,
+      "setup_s": 0.5570814679999785,
+      "profile_s": 0.021144190000086382,
+      "verify_s": 2.1769610930000454,
+      "elapsed_s": 2.968442956999752
+    },
+    {
+      "order": "232161",
+      "seed": 223,
+      "sha256": "d102ee7af78585ce220351b28aa39d0a715c07dcb3b662546532ca783c226d50",
+      "status": "improved",
+      "marker_id": 3,
+      "mix": {
+        "S": 3,
+        "M": 4,
+        "L": 3,
+        "XL": 2
+      },
+      "layers": 70,
+      "multiplicity": 35,
+      "remainder": 0,
+      "marker_mm": 6409.359954869419,
+      "width_mm": 1500,
+      "angle_deg": 0,
+      "angles": {
+        "0": {
+          "shift_mm": 6409.357876320274,
+          "predicted_pair_mm": 0.0020785491451533744,
+          "status": "improved"
+        },
+        "180": {
+          "shift_mm": 6409.359955869374,
+          "predicted_pair_mm": -9.999548638006672e-07,
+          "status": "untried"
+        }
+      },
+      "length_before_mm": 699721.5830771968,
+      "length_after_mm": 699721.5103279768,
+      "saved_per_pair_mm": 0.0020785491447895764,
+      "saved_mm": 0.07274922006763518,
+      "saved_m2": 0.00010912383010145276,
+      "area_mm2": 898564688.442065,
+      "u_before": 85.61164041755075,
+      "u_after": 85.61164931849201,
+      "verified": 3,
+      "setup_s": 0.49468464399978984,
+      "profile_s": 0.10442161400033001,
+      "verify_s": 1.3023374819999844,
+      "elapsed_s": 2.0429960370001936
+    },
+    {
+      "order": "282626",
+      "seed": 223,
+      "sha256": "c8fbbf97d5c6982d78b9694d08a1d31fb328a36d81382ad69827c6d821b92a9e",
+      "status": "improved",
+      "marker_id": 3,
+      "mix": {
+        "S": 0,
+        "M": 6,
+        "L": 2,
+        "XL": 4
+      },
+      "layers": 25,
+      "multiplicity": 12,
+      "remainder": 1,
+      "marker_mm": 13172.027888833882,
+      "width_mm": 1500,
+      "angle_deg": 180,
+      "angles": {
+        "0": {
+          "shift_mm": 13172.027889833882,
+          "predicted_pair_mm": -1.0000003385357559e-06,
+          "status": "untried"
+        },
+        "180": {
+          "shift_mm": 13170.211233248609,
+          "predicted_pair_mm": 1.8166555852731108,
+          "status": "improved"
+        }
+      },
+      "length_before_mm": 673505.0715064952,
+      "length_after_mm": 673483.2716394719,
+      "saved_per_pair_mm": 1.8166555852803867,
+      "saved_mm": 21.79986702336464,
+      "saved_m2": 0.03269980053504696,
+      "area_mm2": 901986738.3907075,
+      "u_before": 89.2828454751543,
+      "u_after": 89.28573545659971,
+      "verified": 3,
+      "setup_s": 0.5709347890001482,
+      "profile_s": 0.02062751399989793,
+      "verify_s": 2.2644021400001293,
+      "elapsed_s": 3.0730852340002457
+    },
+    {
+      "order": "44720",
+      "seed": 223,
+      "sha256": "ac779c5c9a40658aa09f9b2289df96dde378dc4fe8f2869fe37a0c8aa8353d59",
+      "status": "improved",
+      "marker_id": 3,
+      "mix": {
+        "S": 4,
+        "M": 4,
+        "L": 3,
+        "XL": 2
+      },
+      "layers": 40,
+      "multiplicity": 20,
+      "remainder": 0,
+      "marker_mm": 16963.875454399855,
+      "width_mm": 1500,
+      "angle_deg": 180,
+      "angles": {
+        "0": {
+          "shift_mm": 16963.701797126218,
+          "predicted_pair_mm": 0.1736572736335802,
+          "status": "untried"
+        },
+        "180": {
+          "shift_mm": 16952.67280079228,
+          "predicted_pair_mm": 11.202653607579123,
+          "status": "improved"
+        }
+      },
+      "length_before_mm": 693665.001592836,
+      "length_after_mm": 693440.9485206844,
+      "saved_per_pair_mm": 11.202653607580578,
+      "saved_mm": 224.05307215161156,
+      "saved_m2": 0.33607960822741734,
+      "area_mm2": 903989862.6933775,
+      "u_before": 86.88054133888652,
+      "u_after": 86.90861273016893,
+      "verified": 3,
+      "setup_s": 0.22526112499963347,
+      "profile_s": 0.09984535700004926,
+      "verify_s": 0.5062475350000568,
+      "elapsed_s": 0.9039696269996966
+    },
+    {
+      "order": "54304",
+      "seed": 223,
+      "sha256": "efe2f9a433d5428c5d659c754f388b3fcdb901ec39ede0ff9568bb209707fc09",
+      "status": "improved",
+      "marker_id": 6,
+      "mix": {
+        "S": 4,
+        "M": 4,
+        "L": 0,
+        "XL": 0
+      },
+      "layers": 74,
+      "multiplicity": 37,
+      "remainder": 0,
+      "marker_mm": 5236.094499240647,
+      "width_mm": 1500,
+      "angle_deg": 180,
+      "angles": {
+        "0": {
+          "shift_mm": 5236.094500240647,
+          "predicted_pair_mm": -1.0000003385357559e-06,
+          "status": "untried"
+        },
+        "180": {
+          "shift_mm": 5221.069297182575,
+          "predicted_pair_mm": 15.025202058071955,
+          "status": "improved"
+        }
+      },
+      "length_before_mm": 687938.5930693257,
+      "length_after_mm": 687382.6605931771,
+      "saved_per_pair_mm": 15.025202058070038,
+      "saved_mm": 555.9324761485914,
+      "saved_m2": 0.8338987142228871,
+      "area_mm2": 896774975.178925,
+      "u_before": 86.90455652229552,
+      "u_after": 86.97484206783771,
+      "verified": 3,
+      "setup_s": 0.4595393149998017,
+      "profile_s": 0.010339762000057817,
+      "verify_s": 1.5998555890000716,
+      "elapsed_s": 2.244675666999683
+    },
+    {
+      "order": "9968",
+      "seed": 223,
+      "sha256": "ee44efa76ff2c8c3b8cfc065c3c242750001f7f7ad729c72bdf3eff33b254882",
+      "status": "improved",
+      "marker_id": 4,
+      "mix": {
+        "S": 2,
+        "M": 3,
+        "L": 3,
+        "XL": 2
+      },
+      "layers": 72,
+      "multiplicity": 36,
+      "remainder": 0,
+      "marker_mm": 9100.28420197413,
+      "width_mm": 1390,
+      "angle_deg": 180,
+      "angles": {
+        "0": {
+          "shift_mm": 9100.279309219746,
+          "predicted_pair_mm": 0.0048927543830359355,
+          "status": "untried"
+        },
+        "180": {
+          "shift_mm": 9098.580567557694,
+          "predicted_pair_mm": 1.7036344164371258,
+          "status": "improved"
+        }
+      },
+      "length_before_mm": 784479.8912913932,
+      "length_after_mm": 784418.5604524014,
+      "saved_per_pair_mm": 1.7036344164387427,
+      "saved_mm": 61.330838991794735,
+      "saved_m2": 0.08524986619859468,
+      "area_mm2": 908354864.4559149,
+      "u_before": 83.30267168045575,
+      "u_after": 83.30918481387965,
+      "verified": 3,
+      "setup_s": 0.43124563800029136,
+      "profile_s": 0.03239901300003112,
+      "verify_s": 1.6576474799999232,
+      "elapsed_s": 2.272587066000142
+    },
+    {
+      "order": "IN51",
+      "seed": 223,
+      "sha256": "aa33990b1bc174dcb110f77f6c246f07f1cee3141ad1c58e6b6fdbb7333be54e",
+      "status": "improved",
+      "marker_id": 6,
+      "mix": {
+        "S": 6,
+        "M": 6,
+        "L": 0,
+        "XL": 0
+      },
+      "layers": 26,
+      "multiplicity": 13,
+      "remainder": 0,
+      "marker_mm": 13503.686057583327,
+      "width_mm": 1500,
+      "angle_deg": 0,
+      "angles": {
+        "0": {
+          "shift_mm": 13503.655113247745,
+          "predicted_pair_mm": 0.030944335579988547,
+          "status": "improved"
+        },
+        "180": {
+          "shift_mm": 13503.685837426976,
+          "predicted_pair_mm": 0.00022015635113348253,
+          "status": "untried"
+        }
+      },
+      "length_before_mm": 694454.0861555359,
+      "length_after_mm": 694453.6838791734,
+      "saved_per_pair_mm": 0.030944335578869168,
+      "saved_mm": 0.4022763625252992,
+      "saved_m2": 0.0006034145437879488,
+      "area_mm2": 906294345.2985724,
+      "u_before": 87.00304919276223,
+      "u_after": 87.00309959104072,
+      "verified": 3,
+      "setup_s": 0.6686929420002343,
+      "profile_s": 0.10879502399984631,
+      "verify_s": 2.0976762139998755,
+      "elapsed_s": 3.127686188000098
+    },
+    {
+      "order": "PPJ-QJM-002-100CT",
+      "seed": 223,
+      "sha256": "5003876e5964c83716e9fd9eb931d2ca0afe2e28474212925f5dd33d5e831f7d",
+      "status": "improved",
+      "marker_id": 8,
+      "mix": {
+        "S": 3,
+        "M": 4,
+        "L": 3,
+        "XL": 2
+      },
+      "layers": 72,
+      "multiplicity": 36,
+      "remainder": 0,
+      "marker_mm": 8479.45442276899,
+      "width_mm": 1500,
+      "angle_deg": 180,
+      "angles": {
+        "0": {
+          "shift_mm": 8479.45442376899,
+          "predicted_pair_mm": -1.0000003385357559e-06,
+          "status": "untried"
+        },
+        "180": {
+          "shift_mm": 8479.443573018007,
+          "predicted_pair_mm": 0.01084975098274299,
+          "status": "improved"
+        }
+      },
+      "length_before_mm": 686214.2539407498,
+      "length_after_mm": 686213.8633497144,
+      "saved_per_pair_mm": 0.01084975098233877,
+      "saved_mm": 0.3905910353641957,
+      "saved_m2": 0.0005858865530462935,
+      "area_mm2": 897676514.2249725,
+      "u_before": 87.2105185875354,
+      "u_after": 87.21056822752166,
+      "verified": 3,
+      "setup_s": 0.6466168019996985,
+      "profile_s": 0.015231904000302166,
+      "verify_s": 1.7610793080002622,
+      "elapsed_s": 2.5710660639997513
+    },
+    {
+      "order": "V3207-BLUE",
+      "seed": 223,
+      "sha256": "4f6644560233a4392a3541dc02bceec6d347549dd7a33faae555fc82bfc916f8",
+      "status": "no_gain",
+      "marker_id": 1,
+      "mix": {
+        "S": 1,
+        "M": 2,
+        "L": 3,
+        "XL": 2
+      },
+      "layers": 70,
+      "multiplicity": 35,
+      "remainder": 0,
+      "marker_mm": 5373.225541895727,
+      "width_mm": 1500,
+      "angle_deg": null,
+      "angles": {
+        "0": {
+          "shift_mm": 5373.225542895727,
+          "predicted_pair_mm": -1.0000003385357559e-06,
+          "status": "no_gain"
+        },
+        "180": {
+          "shift_mm": 5373.225542895727,
+          "predicted_pair_mm": -1.0000003385357559e-06,
+          "status": "no_gain"
+        }
+      },
+      "length_before_mm": 721281.0002143944,
+      "length_after_mm": 721281.0002143944,
+      "saved_per_pair_mm": 0.0,
+      "saved_mm": 0.0,
+      "saved_m2": 0.0,
+      "area_mm2": 900717376.99676,
+      "u_before": 83.25163856426087,
+      "u_after": 83.25163856426087,
+      "verified": 3,
+      "setup_s": 0.21883989699972517,
+      "profile_s": 0.09004012600007627,
+      "verify_s": 0.759126384999945,
+      "elapsed_s": 1.068051609000122
+    },
+    {
+      "order": "Z80252",
+      "seed": 223,
+      "sha256": "3382a4362dc587fe82535cc1dee7d7457b1fd3e2049ab78a1e3cf8797825e3ad",
+      "status": "improved",
+      "marker_id": 9,
+      "mix": {
+        "S": 3,
+        "M": 2,
+        "L": 2,
+        "XL": 1
+      },
+      "layers": 123,
+      "multiplicity": 61,
+      "remainder": 1,
+      "marker_mm": 4322.9036242171815,
+      "width_mm": 1500,
+      "angle_deg": 180,
+      "angles": {
+        "0": {
+          "shift_mm": 4320.341565180117,
+          "predicted_pair_mm": 2.56205903706541,
+          "status": "untried"
+        },
+        "180": {
+          "shift_mm": 4315.391472859923,
+          "predicted_pair_mm": 7.512151357257608,
+          "status": "improved"
+        }
+      },
+      "length_before_mm": 675517.7128869112,
+      "length_after_mm": 675059.4716541185,
+      "saved_per_pair_mm": 7.512151357257876,
+      "saved_mm": 458.24123279273044,
+      "saved_m2": 0.6873618491890957,
+      "area_mm2": 902631885.3314849,
+      "u_before": 89.08050503210565,
+      "u_after": 89.14097431245466,
+      "verified": 3,
+      "setup_s": 0.5078103279997777,
+      "profile_s": 0.01610284700018383,
+      "verify_s": 1.5846603069999219,
+      "elapsed_s": 2.32353553799976
+    },
+    {
+      "order": "dev3-105-pcs",
+      "seed": 223,
+      "sha256": "38191489e99dc5ad84df12b949b1bd578e4c887e826d827266146cb481f93350",
+      "status": "no_gain",
+      "marker_id": 3,
+      "mix": {
+        "S": 0,
+        "M": 16,
+        "L": 0,
+        "XL": 0
+      },
+      "layers": 4,
+      "multiplicity": 2,
+      "remainder": 0,
+      "marker_mm": 5975.020999999996,
+      "width_mm": 1500,
+      "angle_deg": null,
+      "angles": {
+        "0": {
+          "shift_mm": 5975.021000999996,
+          "predicted_pair_mm": -1.0000003385357559e-06,
+          "status": "no_gain"
+        },
+        "180": {
+          "shift_mm": 5975.021000999996,
+          "predicted_pair_mm": -1.0000003385357559e-06,
+          "status": "no_gain"
+        }
+      },
+      "length_before_mm": 39425.13199999998,
+      "length_after_mm": 39425.13199999998,
+      "saved_per_pair_mm": 0.0,
+      "saved_mm": 0.0,
+      "saved_m2": 0.0,
+      "area_mm2": 56246224.4548575,
+      "u_before": 95.11060855777227,
+      "u_after": 95.11060855777227,
+      "verified": 3,
+      "setup_s": 0.03055269699962082,
+      "profile_s": 0.0015452970001206268,
+      "verify_s": 0.046451317999981256,
+      "elapsed_s": 0.0785797629996523
+    }
+  ]
+}

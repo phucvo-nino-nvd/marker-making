@@ -49,6 +49,10 @@ class Planner:
         self.stall = Counter()
         self.lower = {}
         self.best_unconstrained = {}
+        self.research = None
+        if getattr(session, "search4", None):
+            from .search4 import Controller
+            self.research = Controller(self, session.search4)
 
     def _near_limit(self, floor=.18):
         """Avoid starting another synchronous validation after securing a triple."""
@@ -334,6 +338,8 @@ class Planner:
         with Portfolio(self.s) as search:
             k = 0
             while self.s.left()>.004 and not self.s.stop() and not self._near_limit(self._tail()+.04):
+                if self.research and self.research.closing(search):
+                    continue
                 if k<len(self.units):
                     mix = self.units[k]
                 elif not self.warm:
@@ -352,7 +358,9 @@ class Planner:
                             break
                     if self.schedule is not None and self._near_limit(self._tail()+.16):
                         break
-                    mix = self.focus.select(search)
+                    mix = self.research.select() if self.research else None
+                    if mix is None:
+                        mix = self.focus.select(search)
                     if self._near_limit(self._tail()+.01):
                         break
                     since_ip += self.stats["improved"]-before
@@ -361,6 +369,8 @@ class Planner:
                 original=self.lengths.get(mix)
                 self.geometry(search,mix)
                 self.focus.track(mix,original,time.monotonic()-start)
+                if self.research:
+                    self.research.after(search, mix)
                 since_ip += self.stats["improved"]-before
                 if since_ip and (since_ip>=6 or self.s.elapsed()-last_solve>.35):
                     self.refresh(integer=True)

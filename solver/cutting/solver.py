@@ -69,12 +69,23 @@ class Session:
                     and req.get("device", "cpu") == "cpu")
         self.profile_overlap = eligible and req.get("profile_overlap") is True
         self.profile_schedule = eligible and req.get("profile_schedule") is True
+        self.search4 = None
+        if req.get("search4") is not None:
+            from .search4 import MODES
+            if (not self.profile_overlap or self.profile_schedule
+                    or not isinstance(req["search4"], str) or req["search4"] not in MODES):
+                raise ValueError("4A requires the overlap baseline on a new CPU order, up to 600 s.")
+            self.search4 = req["search4"]
         if self.profile_overlap:
             self.checker.enable_overlap_reuse(self.stats)
         if self.profile_duet:
             # Account for serializing the final answer and interpreter teardown.
             # Callers measuring cold starts pass the request epoch as start.
             self.stats["wall_reserve_s"] = min(.55, .05*self.duration)
+            if self.search4:
+                # Four simultaneous long processes can take >1 s to exit
+                # after their last publish. Charge that cost to this trial.
+                self.stats["wall_reserve_s"] = min(.10*self.duration, 3.0, .72 + .011*self.duration)
             self.deadline -= self.stats["wall_reserve_s"]
         self.single = req.get("task") == "marker"
         self.seed = req.get("seed", 223)

@@ -147,6 +147,10 @@ class Duet:
         # Avoid round trips on very short budgets, long markers need time
         # for topology changes to propagate through several contact chains.
         duration=min(s.left()-.18, max(5.,min(100.,(7.+t*.13)*(.6+.9*share))))
+        if getattr(p,"research",None) and p.research.finish_window:
+            duration = min(duration, s.left() - p.research.finish_window)
+            if duration < 5.:
+                return
         if self.schedule is not None:
             duration = min(duration, s.left() - p._tail())
             if duration < 5.:
@@ -222,11 +226,19 @@ class Duet:
             if i:
                 stats["duet_fallback"] += 1
             start = time.monotonic()
+            if kind == "pulse":
+                old = p.lengths[mix]
+                incumbent = p.s.accepted[0][2]["score"]["length_mm"]
             changed = self.accept(mix, poses, kind, until=until)
             elapsed = time.monotonic() - start
             stats["duet_accept_s"] += elapsed
             stats["duet_accept_max_s"] = max(stats["duet_accept_max_s"], elapsed)
             if changed:
+                if kind == "pulse":
+                    stats["extra_pulse_accepted"] += 1
+                    stats["extra_pulse_marker_mm"] += old - p.lengths[mix]
+                    stats["extra_pulse_mm"] += max(
+                        0., incumbent - p.s.accepted[0][2]["score"]["length_mm"])
                 stats["duet_dominated"] += len(batch) - i - 1
                 break
 
@@ -253,11 +265,14 @@ class Duet:
                     time.sleep(.001)
             child.stdin.close()
             proposal = None
+            kind = "native"
+            research = getattr(p, "research", None)
+            plateau = research.plateau(mix) if research is not None else None
             k = 0
             while not s.stop() and time.monotonic() < until:
                 batch = queue.drain(fd, until, s.stop)
                 if proposal and len(proposal) == len(items):
-                    batch.append((proposal, "native"))
+                    batch.append((proposal, kind))
                 self._ranked(mix, batch, until)
                 if queue.eof:
                     try:
@@ -273,9 +288,17 @@ class Duet:
                 if dt <= .002 or s.stop():
                     break
                 k += 1
+                use_chain = plateau is not None and plateau.choose(
+                    k, p.lengths[mix], time.monotonic(), dt)
+                kind = "pulse" if use_chain else "native"
+                if use_chain:
+                    started = time.monotonic()
                 proposal = search.workers[0].search(
-                    items, p.rng.getrandbits(63), 12 if k % 6 == 0 else 14,
-                    48, dt, p.cols[mix].poses)
+                    items, p.rng.getrandbits(63), 18 if use_chain else (12 if k % 6 == 0 else 14),
+                    9 if use_chain else 48, dt, p.cols[mix].poses)
+                if use_chain:
+                    stats["extra_pulse_calls"] += 1
+                    stats["extra_pulse_s"] += time.monotonic() - started
             stats["duet_clipped"] += 1
             return True
         except (BrokenPipeError, OSError):

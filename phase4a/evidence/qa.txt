@@ -1,0 +1,12 @@
+Sat Dec 26 16:45:23 UTC 2026
+Verified source, data and executable hashes: 105
+----------------------------------------------------------------------
+Ran 154 tests in 12.789s
+
+OK
+/tmp/tmph81qz44n/run/verified.json: 6/6 verified, 0/2 invalid snapshots
+/tmp/tmpzajgvuz4/run/verified.json: 5/5 verified, 2/3 invalid snapshots
+{"mode":"finish","seed":223,"valid":true,"alternatives":3,"u":84.15813228995887,"length_m":712.5117752987859,"write_s":28.761226514999862,"warnings":[]}
+Verified answer and options 3 84.15813228995887
+Sat Dec 26 16:46:15 UTC 2026
+exit 0

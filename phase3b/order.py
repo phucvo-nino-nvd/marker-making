@@ -1,4 +1,4 @@
-"""Offline CPU order with opt-in 3B and 3C flags. Keep the normal export format."""
+"""Offline CPU order with opt-in 3B, 3C and 4A flags. Keep the normal export format."""
 from time import monotonic
 
 REQUEST_START = monotonic()
@@ -15,6 +15,7 @@ import orjson
 from solver.cutting.__main__ import dump
 from solver.cutting.solver import solve
 from phase3c import MODES, flags
+from solver.cutting.search4 import MODES as RESEARCH
 
 
 def main():
@@ -24,7 +25,7 @@ def main():
     cli.add_argument("--report",type=Path)
     cli.add_argument("--seconds",type=int,default=30)
     cli.add_argument("--seed",type=int,default=223)
-    cli.add_argument("--mode",choices=("pair","duet","check","both")+MODES,default="both")
+    cli.add_argument("--mode",choices=("pair","duet","check","both")+MODES+tuple(RESEARCH),default="both")
     args=cli.parse_args()
     targets=[args.output]+([args.report] if args.report else [])
     files = targets + [p.with_suffix(p.suffix+".part") for p in targets]
@@ -37,6 +38,8 @@ def main():
              profile_duet=args.mode in ("duet","both"),profile_check=args.mode in ("check","both"))
     if args.mode in MODES:
         req.update(flags(args.mode))
+    elif args.mode in RESEARCH:
+        req.update(flags("overlap"), search4=args.mode)
 
     def publish(r):
         dump(args.output,r["candidates"][r["best"]]["result"])

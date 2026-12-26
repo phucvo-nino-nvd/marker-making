@@ -1,0 +1,199 @@
+{
+  "verified": 36,
+  "budget": 180,
+  "orders": [
+    "9968",
+    "V3207-BLUE",
+    "228"
+  ],
+  "seeds": [
+    223
+  ],
+  "reference": "4936098440b0db58e2709e4e35c765210c68bd7df220e9548dd711a485b93a36",
+  "arms": {
+    "overlap": {
+      "by_seed": {
+        "223": {
+          "u": 83.66914093693984,
+          "length_m": 2215.4084777026765,
+          "delta90_m2": 227.7131014976771,
+          "verified": 9,
+          "on_time": 1,
+          "latest_exit": 180.40048877100003,
+          "latest_write": 179.43324516500002,
+          "delta_pp": 0.0,
+          "saved_m": 0.0,
+          "wins": 0,
+          "losses": 0,
+          "hit_s": 178.197876038,
+          "omit": {
+            "9968": 0.0,
+            "V3207-BLUE": 0.0,
+            "228": 0.0
+          }
+        }
+      },
+      "mean": {
+        "u": 83.66914093693984,
+        "delta_pp": 0.0,
+        "saved_m": 0.0,
+        "length_m": 2215.4084777026765,
+        "delta90_m2": 227.7131014976771
+      },
+      "counts": {},
+      "verified": 9,
+      "on_time": 1,
+      "wins": 0,
+      "losses": 0,
+      "latest_exit": 180.40048877100003,
+      "latest_write": 179.43324516500002
+    },
+    "compact": {
+      "by_seed": {
+        "223": {
+          "u": 83.35443429535745,
+          "length_m": 2224.0326250203643,
+          "delta90_m2": 239.93518038416696,
+          "verified": 9,
+          "on_time": 3,
+          "latest_exit": 178.0387145069999,
+          "latest_write": 177.05238890400005,
+          "delta_pp": -0.31470664158239003,
+          "saved_m": -8.624147317687857,
+          "wins": 1,
+          "losses": 2,
+          "hit_s": null,
+          "omit": {
+            "9968": -0.12419124638847734,
+            "V3207-BLUE": -0.33861172250159655,
+            "228": -0.4782212872532625
+          }
+        }
+      },
+      "mean": {
+        "u": 83.35443429535745,
+        "delta_pp": -0.31470664158239003,
+        "saved_m": -8.624147317687857,
+        "length_m": 2224.0326250203643,
+        "delta90_m2": 239.93518038416696
+      },
+      "counts": {
+        "compact4_calls": 114,
+        "compact4_improved": 74,
+        "compact4_layer_mm": 12641.153843128404,
+        "compact4_pending": 4,
+        "extra_compact_s": 42.9441965499999,
+        "extra_compact_calls": 119,
+        "extra_compact_mm": 11712.706907009007,
+        "compact4_skipped": 5
+      },
+      "verified": 9,
+      "on_time": 3,
+      "wins": 1,
+      "losses": 2,
+      "latest_exit": 178.0387145069999,
+      "latest_write": 177.05238890400005
+    },
+    "joint": {
+      "by_seed": {
+        "223": {
+          "u": 83.22071739979626,
+          "length_m": 2227.553939942074,
+          "delta90_m2": 245.1562479569303,
+          "verified": 9,
+          "on_time": 3,
+          "latest_exit": 178.04033356799994,
+          "latest_write": 177.151833904,
+          "delta_pp": -0.44842353714358296,
+          "saved_m": -12.145462239397602,
+          "wins": 0,
+          "losses": 3,
+          "hit_s": null,
+          "omit": {
+            "9968": -0.2964509676405527,
+            "V3207-BLUE": -0.5121596950993705,
+            "228": -0.5352641823156432
+          }
+        }
+      },
+      "mean": {
+        "u": 83.22071739979626,
+        "delta_pp": -0.44842353714358296,
+        "saved_m": -12.145462239397602,
+        "length_m": 2227.553939942074,
+        "delta90_m2": 245.1562479569303
+      },
+      "counts": {
+        "joint_pairs": 1921,
+        "joint_price_s": 0.9446413910001183,
+        "joint_pass": 54,
+        "joint_bursts": 4,
+        "joint_both_new": 3,
+        "joint_calls": 7,
+        "joint_geometry_s": 0.7471370790000265,
+        "joint_measured": 7,
+        "joint_complete": 4
+      },
+      "verified": 9,
+      "on_time": 3,
+      "wins": 0,
+      "losses": 3,
+      "latest_exit": 178.04033356799994,
+      "latest_write": 177.151833904
+    },
+    "cj": {
+      "by_seed": {
+        "223": {
+          "u": 83.62119707000726,
+          "length_m": 2216.9041499156947,
+          "delta90_m2": 229.56912965927626,
+          "verified": 9,
+          "on_time": 3,
+          "latest_exit": 178.054105671,
+          "latest_write": 176.97692441699996,
+          "delta_pp": -0.047943866932584456,
+          "saved_m": -1.4956722130182243,
+          "wins": 2,
+          "losses": 1,
+          "hit_s": null,
+          "omit": {
+            "9968": 0.11841339081253466,
+            "V3207-BLUE": -0.1431945392701266,
+            "228": -0.11801145276216118
+          }
+        }
+      },
+      "mean": {
+        "u": 83.62119707000726,
+        "delta_pp": -0.047943866932584456,
+        "saved_m": -1.4956722130182243,
+        "length_m": 2216.9041499156947,
+        "delta90_m2": 229.56912965927626
+      },
+      "counts": {
+        "compact4_calls": 108,
+        "compact4_improved": 87,
+        "compact4_layer_mm": 11126.979408976247,
+        "extra_compact_s": 47.87709979599947,
+        "extra_compact_calls": 108,
+        "extra_compact_mm": 10535.552791467984,
+        "compact4_pending": 4,
+        "joint_pairs": 2775,
+        "joint_price_s": 0.9497207820003268,
+        "joint_pass": 45,
+        "joint_bursts": 10,
+        "joint_both_new": 4,
+        "joint_calls": 14,
+        "joint_geometry_s": 2.076890366999919,
+        "joint_measured": 14,
+        "joint_complete": 10
+      },
+      "verified": 9,
+      "on_time": 3,
+      "wins": 2,
+      "losses": 1,
+      "latest_exit": 178.054105671,
+      "latest_write": 176.97692441699996
+    }
+  }
+}

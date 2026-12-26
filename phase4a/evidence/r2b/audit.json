@@ -1,0 +1,242 @@
+{
+  "verified": 36,
+  "budget": 180,
+  "orders": [
+    "9968",
+    "V3207-BLUE",
+    "228"
+  ],
+  "seeds": [
+    223
+  ],
+  "reference": "4936098440b0db58e2709e4e35c765210c68bd7df220e9548dd711a485b93a36",
+  "arms": {
+    "overlap": {
+      "by_seed": {
+        "223": {
+          "u": 83.6305918434677,
+          "length_m": 2216.870027748033,
+          "delta90_m2": 229.20526661046614,
+          "verified": 9,
+          "on_time": 3,
+          "latest_exit": 179.8615196589999,
+          "latest_write": 179.3100851629997,
+          "delta_pp": 0.0,
+          "saved_m": 0.0,
+          "wins": 0,
+          "losses": 0,
+          "hit_s": 175.68967692499996,
+          "omit": {
+            "9968": 0.0,
+            "V3207-BLUE": 0.0,
+            "228": 0.0
+          }
+        }
+      },
+      "mean": {
+        "u": 83.6305918434677,
+        "delta_pp": 0.0,
+        "saved_m": 0.0,
+        "length_m": 2216.870027748033,
+        "delta90_m2": 229.20526661046614
+      },
+      "counts": {},
+      "verified": 9,
+      "on_time": 3,
+      "wins": 0,
+      "losses": 0,
+      "latest_exit": 179.8615196589999,
+      "latest_write": 179.3100851629997
+    },
+    "duo": {
+      "by_seed": {
+        "223": {
+          "u": 83.47704236257886,
+          "length_m": 2220.5252478716616,
+          "delta90_m2": 235.16256455826436,
+          "verified": 9,
+          "on_time": 3,
+          "latest_exit": 178.04904050599998,
+          "latest_write": 177.20910722099984,
+          "delta_pp": -0.15354948088884157,
+          "saved_m": -3.6552201236286237,
+          "wins": 1,
+          "losses": 2,
+          "hit_s": null,
+          "omit": {
+            "9968": -0.46547892201063235,
+            "V3207-BLUE": 0.09059781946007206,
+            "228": -0.08763343266457468
+          }
+        }
+      },
+      "mean": {
+        "u": 83.47704236257886,
+        "delta_pp": -0.15354948088884157,
+        "saved_m": -3.6552201236286237,
+        "length_m": 2220.5252478716616,
+        "delta90_m2": 235.16256455826436
+      },
+      "counts": {
+        "duo_calls": 110,
+        "duo_compact_trials": 110,
+        "duo_compact_s": 35.852578692999714,
+        "duo_compact_shorter": 79,
+        "duo_alns_trials": 110,
+        "duo_alns_s": 35.77139139000087,
+        "duo_improved": 79,
+        "duo_won_compact": 61,
+        "duo_layer_mm": 11495.770155563683,
+        "duo_saved_mm": 10189.229942541104,
+        "duo_compact_saved_mm": 3877.0724221687997,
+        "duo_op_tail_soft": 21,
+        "duo_s": 45.521746167002675,
+        "extra_duo_s": 45.528098107000915,
+        "extra_duo_calls": 110,
+        "extra_duo_mm": 10189.229942541104,
+        "duo_alns_shorter": 30,
+        "duo_both": 30,
+        "duo_won_alns": 18,
+        "duo_alns_saved_mm": 6312.157520372304,
+        "duo_op_seam_soft": 20,
+        "duo_won_seam_soft": 3,
+        "duo_pending": 7,
+        "duo_op_tail_exact": 17,
+        "duo_won_tail_exact": 4,
+        "duo_op_seam_exact": 19,
+        "duo_op_ends_exact": 18,
+        "duo_op_ends_soft": 15,
+        "duo_won_tail_soft": 7,
+        "duo_won_seam_exact": 2,
+        "duo_won_ends_exact": 1,
+        "duo_won_ends_soft": 1,
+        "duo_tiny": 2
+      },
+      "verified": 9,
+      "on_time": 3,
+      "wins": 1,
+      "losses": 2,
+      "latest_exit": 178.04904050599998,
+      "latest_write": 177.20910722099984
+    },
+    "refine": {
+      "by_seed": {
+        "223": {
+          "u": 83.85905924098883,
+          "length_m": 2210.6461569277267,
+          "delta90_m2": 220.3817385561018,
+          "verified": 9,
+          "on_time": 3,
+          "latest_exit": 178.07630178699992,
+          "latest_write": 177.15254387899995,
+          "delta_pp": 0.2284673975211291,
+          "saved_m": 6.223870820306274,
+          "wins": 2,
+          "losses": 1,
+          "hit_s": 119.78448911099986,
+          "omit": {
+            "9968": 0.09213471692874009,
+            "V3207-BLUE": 0.529464744000876,
+            "228": 0.06654968559038821
+          }
+        }
+      },
+      "mean": {
+        "u": 83.85905924098883,
+        "delta_pp": 0.2284673975211291,
+        "saved_m": 6.223870820306274,
+        "length_m": 2210.6461569277267,
+        "delta90_m2": 220.3817385561018
+      },
+      "counts": {
+        "joint_pairs": 1422,
+        "joint_near": 3,
+        "joint_price_s": 0.6835150990002603,
+        "joint_bursts": 7,
+        "joint_calls": 11,
+        "joint_geometry_s": 1.598170044999506,
+        "joint_measured": 11,
+        "joint_complete": 7,
+        "joint_refine_stop": 5,
+        "joint_both_new": 4,
+        "joint_pass": 46,
+        "joint_warm_columns": 1,
+        "joint_refine_calls": 4,
+        "joint_refine_s": 0.611670389999972,
+        "joint_refine_marker_mm": 21024.25379970915
+      },
+      "verified": 9,
+      "on_time": 3,
+      "wins": 2,
+      "losses": 1,
+      "latest_exit": 178.07630178699992,
+      "latest_write": 177.15254387899995
+    },
+    "finish": {
+      "by_seed": {
+        "223": {
+          "u": 83.86418741367966,
+          "length_m": 2210.7003660680884,
+          "delta90_m2": 220.18423755346143,
+          "verified": 9,
+          "on_time": 3,
+          "latest_exit": 178.04409658300006,
+          "latest_write": 177.09790482000017,
+          "delta_pp": 0.23359557021196053,
+          "saved_m": 6.169661679944511,
+          "wins": 3,
+          "losses": 0,
+          "hit_s": 132.16763987500008,
+          "omit": {
+            "9968": 0.23841175522704816,
+            "V3207-BLUE": 0.1431967242088632,
+            "228": 0.31815529541002263
+          }
+        }
+      },
+      "mean": {
+        "u": 83.86418741367966,
+        "delta_pp": 0.23359557021196053,
+        "saved_m": 6.169661679944511,
+        "length_m": 2210.7003660680884,
+        "delta90_m2": 220.18423755346143
+      },
+      "counts": {
+        "duo_calls": 28,
+        "duo_compact_trials": 28,
+        "duo_compact_s": 8.46015630399961,
+        "duo_alns_trials": 28,
+        "duo_alns_s": 9.269994898999812,
+        "duo_op_tail_soft": 5,
+        "duo_s": 12.433670745001109,
+        "extra_finish_s": 12.435237391001237,
+        "extra_finish_calls": 29,
+        "extra_finish_mm": 44.19898389256559,
+        "duo_op_seam_soft": 3,
+        "duo_op_tail_exact": 7,
+        "duo_op_seam_exact": 5,
+        "duo_op_ends_exact": 5,
+        "duo_op_ends_soft": 3,
+        "duo_exhausted": 1,
+        "duo_compact_shorter": 21,
+        "duo_improved": 21,
+        "duo_won_compact": 20,
+        "duo_layer_mm": 44.19898389255741,
+        "duo_tiny": 5,
+        "duo_saved_mm": 44.19898389256559,
+        "duo_compact_saved_mm": 44.15284869587049,
+        "duo_alns_shorter": 1,
+        "duo_both": 1,
+        "duo_won_alns": 1,
+        "duo_alns_saved_mm": 0.04613519669510424,
+        "duo_won_seam_exact": 1
+      },
+      "verified": 9,
+      "on_time": 3,
+      "wins": 3,
+      "losses": 0,
+      "latest_exit": 178.04409658300006,
+      "latest_write": 177.09790482000017
+    }
+  }
+}
