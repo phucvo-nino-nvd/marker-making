@@ -1,6 +1,7 @@
 .venv/
 __pycache__/
 runs/
+solver/cutting/native/*.so
 solver/target/
 solver/target-static/
 solver/bin/

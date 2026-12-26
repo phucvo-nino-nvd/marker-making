@@ -1,10 +1,33 @@
 # Resonance
 
-A solver for garment marker making, built by the Resonance team for the IU IT Hackathon 2026. It fits as many complete sets of pattern pieces as possible onto one sheet of fabric, so less cloth goes to waste.
+Resonance plans garment cuts and nests pattern pieces on fabric. The team built it for the IU IT Hackathon 2026.
 
-The solver is written in Rust and runs on an ordinary CPU, with optional CUDA acceleration. The repository also includes an independent Python checker, a benchmark runner and a web interface.
+## Quick start
 
-## The problem
+On Linux x86-64 with a C/C++ compiler and curl, run `./host.sh`. It installs dependencies, builds both solvers and opens a public HTTPS tunnel. Sign in with any user name and the printed password. Press Ctrl+C to stop the server and tunnel.
+
+For fixed sheets, open a JSON file or folder in the web app and choose **Run**. For orders with quantities by size, use the [cutting plan commands](#cutting-plans).
+
+| Input | Task | Solver |
+| --- | --- | --- |
+| `W`, `order`, `pieces` | Fulfil a size breakdown across multiple fabric layers, or design one marker | Python and C++ on CPU |
+| `L`, `W`, `pieces` | Fit as many complete sets as possible on a fixed sheet | Rust on CPU, optional CUDA |
+
+Use `GPU_ID=none ./host.sh` for CPU only. On hosts with several GPUs, select a device with `GPU_ID=0 ./host.sh`. CUDA acceleration for fixed sheets requires the CUDA Toolkit and an A100-class GPU. Everyone signed in shares the fixed-sheet job list.
+
+## Cutting plans
+
+The order solver chooses size mixes, marker layouts and layer counts to reduce total fabric length. To run it offline from the repository root, install the Python dependencies in `requirements.txt` and build the C++ library.
+
+```bash
+./solver/cutting/native/build.sh
+python -m solver.cutting data/orders/dev3-105-pcs.json plan.json --seconds 15
+python -m solver.cutting.checker data/orders/dev3-105-pcs.json plan.json
+```
+
+The checker verifies order quantities and geometry. If you set rotation or production limits, pass the same options to the checker. Run `python -m solver.cutting --help` for the available options.
+
+## Fixed-sheet nesting
 
 Each input describes one garment set: a list of polygonal pieces and how many of each are needed. The fabric is 6000 × 1500 mm. A valid layout must follow these rules:
 
@@ -14,7 +37,7 @@ Each input describes one garment set: a list of polygonal pieces and how many of
 
 The goal is to maximize the number of complete sets, which minimizes the wasted area (WA).
 
-## Results
+### Fixed-sheet results
 
 Measured on the 1,000 training cases in `data/train/`, with a 290-second solver budget and 2 CPU threads per case, sharing one NVIDIA A100. Every layout passed the checker.
 
@@ -31,25 +54,9 @@ Measured on the 1,000 training cases in `data/train/`, with a 290-second solver 
 
 Browse the [per-case results](docs/results/results.csv) or the [run summary](docs/results/summary.json). For the visual report (in Vietnamese), open `docs/results/report.html` in a browser. To reproduce this run, follow the [GPU benchmark guide](docs/gpu-benchmark.md). Results vary with the seed, time budget and machine load.
 
-## Quick start
-
-On Linux x86-64 with a C/C++ compiler and curl:
-
-```bash
-./host.sh
-```
-
-This installs the missing tools, builds the solver and starts the web app behind a public HTTPS address. Open the printed address, sign in with any user name and the printed password, add your input files and choose **Run**. Press Ctrl+C to stop everything.
-
-No GPU is required. If the machine has several, choose one with `GPU_ID=0 ./host.sh`, or use `GPU_ID=none` to run on the CPU only. GPU mode needs the CUDA Toolkit and an A100-class GPU. Everyone who signs in shares one job list. More options are listed at the top of [host.sh](host.sh).
-
-Choose **Device** and **Rotation** before each run. CPU works on every host. GPU acceleration is available when the host passes its CUDA checks. **Z** lets pieces rotate independently, **B** keeps the input orientation, and **S** lets each complete set face either 0° or 180°.
-
-## Usage
-
-The commands below use the solver and Python environment that `host.sh` sets up. Activate the environment first with `source .venv/bin/activate`.
-
 ### Command line
+
+Activate the Python environment that `host.sh` sets up with `source .venv/bin/activate`. **Z** lets pieces rotate independently, **B** keeps the input orientation, and **S** lets each complete set face either 0° or 180°.
 
 ```bash
 ./solver/target/release/nest data/train/set_000068.json solution.json --time-limit 10
@@ -77,7 +84,7 @@ python bench.py 20 2 --time-limit 110 --seed 223
 
 This runs 20 cases with 2 CPU cores each and saves the layouts, logs and `results.csv` under `runs/`. To build with CUDA and reproduce the A100 result, follow the [GPU benchmark guide](docs/gpu-benchmark.md).
 
-## File format
+### Fixed-sheet file format
 
 **Input:** fabric size and pieces, in millimetres.
 
@@ -101,7 +108,7 @@ This runs 20 cases with 2 CPU cores each and saves the layouts, logs and `result
 }
 ```
 
-## How it works
+### How fixed-sheet nesting works
 
 1. **Build** a first layout by placing whole sets greedily or in rows and columns of matching pieces.
 2. **Grow** it by adding another set, which makes the layout longer than the fabric.
@@ -113,19 +120,22 @@ The search builds on [Sparrow](https://arxiv.org/abs/2509.13329) and the jagua-r
 ## Project structure
 
 ```text
-solver/        Rust solver, CUDA kernels and vendored libraries
-frontend/      Web interface and local server
-checker.py     Independent layout checker
-bench.py       Benchmark runner
-host.sh        Server setup and public tunnel
-data/          1,000 training cases and their description
-test/          Python tests
-docs/          Proposal, results and GPU benchmark guide
+solver/cutting/   Order planning, checker and native C++ geometry
+solver/src/       Fixed-sheet solver in Rust
+solver/cuda/      CUDA acceleration for fixed sheets
+frontend/         Fixed-sheet web interface and local server
+checker.py        Independent fixed-sheet layout checker
+bench.py          Fixed-sheet benchmark runner
+host.sh           Server setup and public tunnel
+data/             Sample orders and fixed-sheet training cases
+test/             Python tests
+docs/             Proposal, results and GPU benchmark guide
 ```
 
 ## Tests
 
 ```bash
+PYTHONPATH=. python -m unittest discover -s test -p test_cutting_checker.py
 PYTHONPATH=. python test/test_checker.py
 PYTHONPATH=. python test/test_solver.py
 cargo test --locked --release --manifest-path solver/Cargo.toml

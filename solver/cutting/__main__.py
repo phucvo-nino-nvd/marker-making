@@ -1,0 +1,73 @@
+"""Offline CLI and isolated web worker. Never mix report metadata into the export."""
+import argparse
+import json
+import os
+import sys
+import orjson
+from pathlib import Path
+
+for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ[key] = "1"
+os.environ["RAYON_NUM_THREADS"] = "2"
+
+from .solver import solve
+
+
+def dump(path, value):
+    tmp = path.with_suffix(path.suffix+".part")
+    tmp.write_bytes(orjson.dumps(value))
+    tmp.replace(path)
+
+
+def run():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("input", type=Path)
+    p.add_argument("output", type=Path)
+    p.add_argument("--report", type=Path, help="Full candidates, proposed limits and metrics")
+    p.add_argument("--task", choices=["order", "marker"], default="order")
+    p.add_argument("--mix", type=json.loads, help='One marker, e.g. \'{"S":1,"L":2}\'')
+    p.add_argument("--rotation", choices=["free", "fixed", "set"], default="free")
+    p.add_argument("--seconds", type=float, default=15)
+    p.add_argument("--seed", type=int, default=223)
+    p.add_argument("--device", choices=["cpu", "gpu"], default="cpu")
+    p.add_argument("--max-sets", type=int)
+    p.add_argument("--max-layers", type=int)
+    p.add_argument("--max-length-mm", type=float)
+    p.add_argument("--request", action="store_true", help="Read web request, write full response")
+    args = p.parse_args()
+    paths = [q.resolve() for q in (args.input, args.output, args.report) if q]
+    if len(paths) != len(set(paths)):
+        p.error("Choose distinct paths for input, output and report")
+    data = json.loads(args.input.read_text(encoding="utf-8-sig"))
+    if args.request:
+        req = data
+    else:
+        req = dict(input=data, task="marker" if args.mix is not None else args.task, mix=args.mix,
+                   seconds=args.seconds, rotation=args.rotation, device=args.device, seed=args.seed,
+                   limits=dict(max_sets=args.max_sets, max_layers=args.max_layers,
+                               max_length_mm=args.max_length_mm))
+
+    def write(response):
+        if args.request:
+            dump(args.output, response)
+        else:
+            dump(args.output, response["candidates"][response["best"]]["result"])
+        if args.report:
+            dump(args.report, response)
+
+    result = solve(req, publish=write)
+    write(result)
+    if not args.request:
+        s = result["candidates"][0]["score"]
+        print(json.dumps(dict(valid=True, utilization_pct=s["utilization_pct"],
+                              length_mm=s["length_mm"], elapsed_s=s["elapsed_s"],
+                              limits=result["limits"], alternatives=len(result["candidates"]),
+                              warnings=result["warnings"]), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    try:
+        run()
+    except (ValueError, TypeError, LookupError, ArithmeticError, OSError) as exc:
+        print(str(exc), file=sys.stderr)
+        sys.exit(2)

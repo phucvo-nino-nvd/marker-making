@@ -66,7 +66,8 @@ else
   echo "GPU $gpu:$name, CUDA in $CUDA_HOME"
 fi
 
-step "Build solver"
+step "Build cutting plan and nesting solvers"
+./solver/cutting/native/build.sh
 cargo build --locked --release --manifest-path solver/Cargo.toml --target-dir solver/target
 if [ "$gpu" != none ]; then
   # The solver silently falls back to the CPU, so check the device here.
