@@ -1,0 +1,8136 @@
+{
+  "reference_sha256": "4936098440b0db58e2709e4e35c765210c68bd7df220e9548dd711a485b93a36",
+  "size_order": [
+    "S",
+    "M",
+    "L",
+    "XL"
+  ],
+  "seconds": 2.0,
+  "summary": {
+    "orders": 11,
+    "snapshots": 66,
+    "optimal": 11,
+    "runs": {
+      "escape/223": {
+        "length_m": 6995.301149017595,
+        "u": 87.18239302594932
+      },
+      "escape/317": {
+        "length_m": 6989.5056940306395,
+        "u": 87.24993699469402
+      },
+      "escape/727": {
+        "length_m": 6999.244052406989,
+        "u": 87.12951411729584
+      },
+      "finish/223": {
+        "length_m": 7003.5002738133035,
+        "u": 87.07725895085392
+      },
+      "finish/317": {
+        "length_m": 7003.073730549062,
+        "u": 87.08006420479825
+      },
+      "finish/727": {
+        "length_m": 6993.440249585051,
+        "u": 87.19980481438844
+      }
+    },
+    "stages": {
+      "best": {
+        "length_m": 6964.684416574578,
+        "u": 87.56281285379247
+      },
+      "fixed": {
+        "length_m": 6960.390924150867,
+        "u": 87.61705457669025
+      },
+      "integer": {
+        "length_m": 6947.736125104294,
+        "u": 87.77791995293288
+      },
+      "lp_bound": {
+        "length_m": 6945.273004967991,
+        "u": 87.80914247179537
+      }
+    },
+    "replace_pp": 0.054241722897785394,
+    "remix_pp": 0.16086537624262576,
+    "remix_saved_m": 12.654799046573316,
+    "remix_upper_pp": 0.19208789510511792
+  },
+  "orders": [
+    {
+      "order": "228",
+      "input_sha256": "544add877394caf26a58460c6369c9cd50e2b075afb8c7cd7986ae63d985311e",
+      "width": 1500,
+      "area_mm2": 899454903.6562301,
+      "demand": [
+        245,
+        245,
+        190,
+        130
+      ],
+      "snapshots": {
+        "escape/223": {
+          "path": "runs/d120s223/escape/223/finish/228/120.json",
+          "sha256": "d0fae7c489bc6a22512d1f7e9cb9775636ed845da433894a681d4988fc7b1988",
+          "best": 0,
+          "length_mm": 706869.2833971793
+        },
+        "escape/317": {
+          "path": "runs/d120s317/escape/317/finish/228/120.json",
+          "sha256": "a439807990ff8b408e9cbc2fb95c0b60cb7d424752d8e2f91280a070f5464527",
+          "best": 0,
+          "length_mm": 708873.3785774823
+        },
+        "escape/727": {
+          "path": "runs/d120s727/escape/727/finish/228/120.json",
+          "sha256": "94970f2b6f01083256ec5f66d3a503f21f6a944b7c444ea53d598aff98de5d31",
+          "best": 0,
+          "length_mm": 704748.6082522318
+        },
+        "finish/223": {
+          "path": "runs/d120s223/finish/223/finish/228/120.json",
+          "sha256": "84b5bed43c485518dfb436e3cb943e9cfac2c279f8c3b031c2cd8e8e49d9f3b5",
+          "best": 0,
+          "length_mm": 704244.3898978265
+        },
+        "finish/317": {
+          "path": "runs/d120s317/finish/317/finish/228/120.json",
+          "sha256": "581b88c3061122fc20b76147c405d4d01b9205bf8d9e891d6121ab261e41932e",
+          "best": 0,
+          "length_mm": 705178.7363852642
+        },
+        "finish/727": {
+          "path": "runs/d120s727/finish/727/finish/228/120.json",
+          "sha256": "914c052a7336baa9dc2c280af8a112c11cd8f3a51a55e82b5eb5c81f03c6d993",
+          "best": 0,
+          "length_mm": 704994.2297712343
+        }
+      },
+      "distinct_mixes": 51,
+      "templates": 18,
+      "columns": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "length_mm": 1085.0625139555075,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            5
+          ],
+          "length_mm": 5290.27367471808,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            14
+          ],
+          "length_mm": 14734.673042492515,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            15
+          ],
+          "length_mm": 15773.806816771219,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            21
+          ],
+          "length_mm": 22064.504182250254,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "length_mm": 1041.682,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            1,
+            4
+          ],
+          "length_mm": 5368.944035372659,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            1,
+            14
+          ],
+          "length_mm": 15638.729307538395,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            1,
+            20
+          ],
+          "length_mm": 22088.050950258683,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            3,
+            0
+          ],
+          "length_mm": 3048.2029394890083,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            5,
+            3
+          ],
+          "length_mm": 8092.621544158596,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            0,
+            8,
+            0
+          ],
+          "length_mm": 7892.5867375147345,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            9,
+            2
+          ],
+          "length_mm": 10935.541465320213,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            0,
+            9,
+            6
+          ],
+          "length_mm": 14557.612463276833,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            14,
+            0
+          ],
+          "length_mm": 13426.569014064393,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            15,
+            0
+          ],
+          "length_mm": 14008.723189286404,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            18,
+            0
+          ],
+          "length_mm": 16671.044065433278,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            0,
+            21,
+            0
+          ],
+          "length_mm": 19932.03619507508,
+          "snapshot": "finish/727",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "length_mm": 996.1324563491032,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            1,
+            14,
+            0
+          ],
+          "length_mm": 13890.126364635596,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            1,
+            20,
+            0
+          ],
+          "length_mm": 19534.82234508704,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            2,
+            0,
+            0
+          ],
+          "length_mm": 1967.1975487661148,
+          "snapshot": "finish/727",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            7,
+            0,
+            0
+          ],
+          "length_mm": 5865.221230723606,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            7,
+            0,
+            4
+          ],
+          "length_mm": 10022.069360350359,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            8,
+            0,
+            4
+          ],
+          "length_mm": 11296.712973816348,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            11,
+            9,
+            0
+          ],
+          "length_mm": 17282.728780788235,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            12,
+            0,
+            0
+          ],
+          "length_mm": 10024.77857833252,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            12,
+            0,
+            6
+          ],
+          "length_mm": 16525.89391440989,
+          "snapshot": "finish/727",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            0,
+            13,
+            0,
+            7
+          ],
+          "length_mm": 18362.271086458866,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            0,
+            14,
+            0,
+            7
+          ],
+          "length_mm": 19099.319645381518,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            0,
+            16,
+            0,
+            0
+          ],
+          "length_mm": 13534.738929822714,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 981.0200000000001,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            1,
+            1,
+            1,
+            0
+          ],
+          "length_mm": 2822.2823483020807,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            1,
+            1,
+            2,
+            2
+          ],
+          "length_mm": 5975.882194200311,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            1,
+            11,
+            0,
+            0
+          ],
+          "length_mm": 10028.958666818466,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            3,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 2781.1103205398276,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            3,
+            3,
+            2,
+            2
+          ],
+          "length_mm": 9090.002272016487,
+          "snapshot": "finish/223",
+          "candidate": 2,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            3,
+            3,
+            3,
+            0
+          ],
+          "length_mm": 7820.187405856992,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            4,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 3231.400540237652,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            4,
+            3,
+            1,
+            1
+          ],
+          "length_mm": 7527.928933103402,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 8
+        },
+        {
+          "mix": [
+            5,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 4049.771573700329,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            6,
+            6,
+            0,
+            0
+          ],
+          "length_mm": 9888.260612067428,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            7,
+            0,
+            0,
+            4
+          ],
+          "length_mm": 10323.342473030769,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            7,
+            0,
+            6,
+            0
+          ],
+          "length_mm": 10855.178118921895,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            9,
+            9,
+            0,
+            0
+          ],
+          "length_mm": 14593.102574963352,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            10,
+            10,
+            0,
+            0
+          ],
+          "length_mm": 15935.46434132245,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            11,
+            1,
+            0,
+            0
+          ],
+          "length_mm": 9394.571081245918,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            12,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 9400.368709867962,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 8
+        },
+        {
+          "mix": [
+            13,
+            0,
+            0,
+            7
+          ],
+          "length_mm": 17480.941918207307,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 8
+        },
+        {
+          "mix": [
+            17,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 13315.835644313922,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            20,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 15396.931914151395,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 7
+        }
+      ],
+      "fixed_template": [
+        "finish/223",
+        0
+      ],
+      "fixed_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            15
+          ],
+          "layers": 4,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            1,
+            14
+          ],
+          "layers": 4,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            12,
+            0,
+            0
+          ],
+          "layers": 18,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            14,
+            0,
+            7
+          ],
+          "layers": 2,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            4,
+            0,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            7,
+            0,
+            6,
+            0
+          ],
+          "layers": 31,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            12,
+            0,
+            0,
+            0
+          ],
+          "layers": 2,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 8
+        }
+      ],
+      "integer_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            15
+          ],
+          "layers": 3,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            21
+          ],
+          "layers": 2,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            1,
+            14
+          ],
+          "layers": 3,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            11,
+            9,
+            0
+          ],
+          "layers": 12,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            4,
+            3,
+            1,
+            1
+          ],
+          "layers": 1,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 8
+        },
+        {
+          "mix": [
+            7,
+            0,
+            6,
+            0
+          ],
+          "layers": 13,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            10,
+            10,
+            0,
+            0
+          ],
+          "layers": 11,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            20,
+            0,
+            0,
+            0
+          ],
+          "layers": 2,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 7
+        }
+      ],
+      "length_mm": {
+        "best": 704244.3898978265,
+        "fixed": 703833.5903008883,
+        "integer": 700488.578168826,
+        "lp_bound": 700340.1929606961
+      },
+      "utilization_pct": {
+        "best": 85.14609573595375,
+        "fixed": 85.19579211630729,
+        "integer": 85.60262381508343,
+        "lp_bound": 85.6207609479782
+      },
+      "replace_saved_m": 0.4107995969381882,
+      "remix_saved_m": 3.345012132062344,
+      "remix_upper_m": 3.4933973401922267,
+      "solver": {
+        "status": "Optimal",
+        "optimal": true,
+        "seconds": 0.13368377800003373,
+        "lp_lower_mm": 700340.1929606961,
+        "dual_prices": [
+          "135247492181201703/175921860444160",
+          "145092161215499863/175921860444160",
+          "160488447477510763/175921860444160",
+          "184839458358067303/175921860444160"
+        ]
+      }
+    },
+    {
+      "order": "232161",
+      "input_sha256": "844615a1ea6fd9ef5c08dbcf8a39c772f6a828ccb92a3d67ec9fe9ab6b6a7620",
+      "width": 1500,
+      "area_mm2": 898564688.442065,
+      "demand": [
+        485,
+        385,
+        265,
+        195
+      ],
+      "snapshots": {
+        "escape/223": {
+          "path": "runs/d120s223/escape/223/finish/232161/120.json",
+          "sha256": "16c254d91bf565b7afa5a03a5598603aa72a85cf0cbf9e47380555f7c0469fb2",
+          "best": 0,
+          "length_mm": 693177.4773574872
+        },
+        "escape/317": {
+          "path": "runs/d120s317/escape/317/finish/232161/120.json",
+          "sha256": "09d373c77f150851b589f501277eebeda68705ce653b24f263573030dfcdff3a",
+          "best": 0,
+          "length_mm": 687538.3887480737
+        },
+        "escape/727": {
+          "path": "runs/d120s727/escape/727/finish/232161/120.json",
+          "sha256": "1a8f97f06de60727ac7ca9593b3d2181092d7879d6a3bd3b4f679b9316b2f184",
+          "best": 0,
+          "length_mm": 693088.6075090494
+        },
+        "finish/223": {
+          "path": "runs/d120s223/finish/223/finish/232161/120.json",
+          "sha256": "4009f01e144b56bfb08ad9bd5f6f336ecc4d03dd95a43dda990dc044e90aa8dc",
+          "best": 0,
+          "length_mm": 691964.1253325444
+        },
+        "finish/317": {
+          "path": "runs/d120s317/finish/317/finish/232161/120.json",
+          "sha256": "cd32f00ee59cf2fd296a2487ff565985d2044e88f8db79b27dcd899d60100729",
+          "best": 0,
+          "length_mm": 690150.2718070355
+        },
+        "finish/727": {
+          "path": "runs/d120s727/finish/727/finish/232161/120.json",
+          "sha256": "d0955a4d81d04d7fd35f4ce46e4ac400ba890059204fbbecab31d24a0b9d0176",
+          "best": 0,
+          "length_mm": 690236.9256630708
+        }
+      },
+      "distinct_mixes": 47,
+      "templates": 18,
+      "columns": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "length_mm": 842.0,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            16
+          ],
+          "length_mm": 10770.85466943726,
+          "snapshot": "finish/727",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "length_mm": 842.0,
+          "snapshot": "finish/727",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            11,
+            8
+          ],
+          "length_mm": 11517.01534656511,
+          "snapshot": "finish/727",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            12,
+            0
+          ],
+          "length_mm": 7001.896095937669,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            13,
+            9
+          ],
+          "length_mm": 13075.958298647114,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            17,
+            0
+          ],
+          "length_mm": 9483.993061674373,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "length_mm": 842.0,
+          "snapshot": "escape/223",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            3,
+            6,
+            3
+          ],
+          "length_mm": 6641.321745360219,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            4,
+            0,
+            0
+          ],
+          "length_mm": 2642.517676259149,
+          "snapshot": "finish/727",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            4,
+            6,
+            2
+          ],
+          "length_mm": 6532.867528783059,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            6,
+            0,
+            0
+          ],
+          "length_mm": 3111.769859794702,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            8,
+            0,
+            4
+          ],
+          "length_mm": 6639.395869287616,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            9,
+            0,
+            0
+          ],
+          "length_mm": 4600.593342896004,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            13,
+            0,
+            7
+          ],
+          "length_mm": 11223.535304995734,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            1,
+            0,
+            2,
+            9
+          ],
+          "length_mm": 7849.254481893795,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            1,
+            4,
+            5,
+            2
+          ],
+          "length_mm": 6484.725408556604,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            1,
+            5,
+            4,
+            2
+          ],
+          "length_mm": 6429.409304330287,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            1,
+            7,
+            0,
+            4
+          ],
+          "length_mm": 6605.715947456175,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            1,
+            8,
+            0,
+            0
+          ],
+          "length_mm": 4588.141035554305,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 1073.0331365497761,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            2,
+            2,
+            2,
+            0
+          ],
+          "length_mm": 3672.8920560684883,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            2,
+            4,
+            3,
+            3
+          ],
+          "length_mm": 6549.759976319588,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "length_mm": 6442.468003710144,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            3,
+            4,
+            2,
+            3
+          ],
+          "length_mm": 6349.10443083046,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            3,
+            4,
+            3,
+            2
+          ],
+          "length_mm": 6300.486488649029,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            3,
+            5,
+            1,
+            3
+          ],
+          "length_mm": 6341.779473703272,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            3,
+            5,
+            3,
+            1
+          ],
+          "length_mm": 6239.829344674419,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            4,
+            3,
+            2,
+            3
+          ],
+          "length_mm": 6378.908429765381,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            4,
+            4,
+            1,
+            3
+          ],
+          "length_mm": 6322.411819456173,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            4,
+            4,
+            2,
+            2
+          ],
+          "length_mm": 6274.086405652289,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 8
+        },
+        {
+          "mix": [
+            4,
+            4,
+            4,
+            0
+          ],
+          "length_mm": 6202.95074000918,
+          "snapshot": "finish/223",
+          "candidate": 2,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            5,
+            3,
+            0,
+            4
+          ],
+          "length_mm": 6632.821362127142,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            5,
+            3,
+            4,
+            0
+          ],
+          "length_mm": 6108.930683551108,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            5,
+            5,
+            2,
+            0
+          ],
+          "length_mm": 5997.21708750787,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            5,
+            6,
+            1,
+            0
+          ],
+          "length_mm": 5984.976900324017,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            7,
+            6,
+            0,
+            0
+          ],
+          "length_mm": 6571.405369159387,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            8,
+            7,
+            0,
+            0
+          ],
+          "length_mm": 7376.23784688064,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            9,
+            6,
+            0,
+            0
+          ],
+          "length_mm": 7315.187243861687,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            11,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 5182.245549466312,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 8
+        },
+        {
+          "mix": [
+            11,
+            8,
+            0,
+            0
+          ],
+          "length_mm": 9544.495287275678,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            12,
+            9,
+            0,
+            0
+          ],
+          "length_mm": 10180.500914772143,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            12,
+            10,
+            0,
+            0
+          ],
+          "length_mm": 10652.481873621406,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 9
+        },
+        {
+          "mix": [
+            13,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 6447.809687198404,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            15,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 7054.10002903247,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            16,
+            0,
+            0,
+            6
+          ],
+          "length_mm": 11393.582089132908,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 8
+        },
+        {
+          "mix": [
+            21,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 9852.339942072711,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 6
+        }
+      ],
+      "fixed_template": [
+        "escape/317",
+        0
+      ],
+      "fixed_sources": [
+        {
+          "mix": [
+            0,
+            9,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            1,
+            8,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            3,
+            4,
+            2,
+            3
+          ],
+          "layers": 11,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            3,
+            4,
+            3,
+            2
+          ],
+          "layers": 81,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            13,
+            0,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            15,
+            0,
+            0,
+            0
+          ],
+          "layers": 13,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 6
+        }
+      ],
+      "integer_sources": [
+        {
+          "mix": [
+            0,
+            3,
+            6,
+            3
+          ],
+          "layers": 13,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            4,
+            6,
+            2
+          ],
+          "layers": 17,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            3,
+            4,
+            2,
+            3
+          ],
+          "layers": 40,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            3,
+            4,
+            3,
+            2
+          ],
+          "layers": 1,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            5,
+            5,
+            2,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            12,
+            9,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            12,
+            10,
+            0,
+            0
+          ],
+          "layers": 10,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 9
+        },
+        {
+          "mix": [
+            15,
+            0,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            21,
+            0,
+            0,
+            0
+          ],
+          "layers": 10,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 6
+        }
+      ],
+      "length_mm": {
+        "best": 687538.3887480737,
+        "fixed": 687519.3987627772,
+        "integer": 685940.6305891159,
+        "lp_bound": 685841.0076378835
+      },
+      "utilization_pct": {
+        "best": 87.1286804390414,
+        "fixed": 87.13108702184243,
+        "integer": 87.33162884863064,
+        "lp_bound": 87.34431434644274
+      },
+      "replace_saved_m": 0.01898998529650271,
+      "remix_saved_m": 1.5787681736613157,
+      "remix_upper_m": 1.6783911248936783,
+      "solver": {
+        "status": "Optimal",
+        "optimal": true,
+        "seconds": 0.32458381600002895,
+        "lp_lower_mm": 685841.0076378835,
+        "dual_prices": [
+          "6190149901206209/13194139533312",
+          "13253706680432629/26388279066624",
+          "1815682922941061/3298534883328",
+          "8055881107978055/13194139533312"
+        ]
+      }
+    },
+    {
+      "order": "282626",
+      "input_sha256": "baa7467841479e2677adcfc773c164cb4241fb8b42bc91b9d1513f1eeda2ac2b",
+      "width": 1500,
+      "area_mm2": 901986738.3907075,
+      "demand": [
+        190,
+        190,
+        150,
+        105
+      ],
+      "snapshots": {
+        "escape/223": {
+          "path": "runs/d120s223/escape/223/finish/282626/120.json",
+          "sha256": "392c8244c34a31364c42267ce288761be9b9b6dc32790a39f3a45834c2972cf7",
+          "best": 0,
+          "length_mm": 668886.8045213198
+        },
+        "escape/317": {
+          "path": "runs/d120s317/escape/317/finish/282626/120.json",
+          "sha256": "6b56613045328dd3239db0e6b41e32001d83e13ce25195f44a5c8cc034e695d5",
+          "best": 0,
+          "length_mm": 668311.4209364736
+        },
+        "escape/727": {
+          "path": "runs/d120s727/escape/727/finish/282626/120.json",
+          "sha256": "8831585c9dd2781ef5383a62630cec389e802de657e6e53e4f9e1ab0bb0b472a",
+          "best": 0,
+          "length_mm": 669079.2137757938
+        },
+        "finish/223": {
+          "path": "runs/d120s223/finish/223/finish/282626/120.json",
+          "sha256": "7feabd21db0afb5772e8b72c543aacc474d1c6e96df497de424ea6505d8b1046",
+          "best": 0,
+          "length_mm": 666695.3695810954
+        },
+        "finish/317": {
+          "path": "runs/d120s317/finish/317/finish/282626/120.json",
+          "sha256": "cb9404ae03d1604a028ac8bda98054103f2992d6c4807bd247fc8589d56e7952",
+          "best": 0,
+          "length_mm": 667086.3599561891
+        },
+        "finish/727": {
+          "path": "runs/d120s727/finish/727/finish/282626/120.json",
+          "sha256": "6191f84e1984e743aa22c7d76b396cfda60eefb58dc8032bbf90469dbd3c68d2",
+          "best": 0,
+          "length_mm": 669097.4488876564
+        }
+      },
+      "distinct_mixes": 54,
+      "templates": 18,
+      "columns": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            4
+          ],
+          "length_mm": 5098.192446860849,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            11
+          ],
+          "length_mm": 13315.368652440779,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            13
+          ],
+          "length_mm": 15629.113178664866,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            14
+          ],
+          "length_mm": 16976.768569345924,
+          "snapshot": "finish/727",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            15
+          ],
+          "length_mm": 17977.084134084293,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            19
+          ],
+          "length_mm": 22831.75200184933,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            21
+          ],
+          "length_mm": 25236.18285432417,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            3,
+            0
+          ],
+          "length_mm": 3905.3186567969296,
+          "snapshot": "finish/727",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            6,
+            5
+          ],
+          "length_mm": 12515.716890229165,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            7,
+            0
+          ],
+          "length_mm": 7777.697549803854,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            9,
+            6
+          ],
+          "length_mm": 16999.70802934381,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            10,
+            7
+          ],
+          "length_mm": 19741.267631134935,
+          "snapshot": "finish/727",
+          "candidate": 2,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            11,
+            0
+          ],
+          "length_mm": 12441.508087284012,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            11,
+            8
+          ],
+          "length_mm": 21962.169041108624,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            12,
+            8
+          ],
+          "length_mm": 22934.74308629008,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            13,
+            0
+          ],
+          "length_mm": 14312.442398215575,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            13,
+            9
+          ],
+          "length_mm": 25152.02525864061,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            15,
+            0
+          ],
+          "length_mm": 16565.126219736187,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            21,
+            0
+          ],
+          "length_mm": 23009.967489225826,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "length_mm": 1126.536886320619,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            1,
+            6,
+            4
+          ],
+          "length_mm": 12471.297733084819,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            1,
+            12,
+            0
+          ],
+          "length_mm": 14333.786006030872,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            8,
+            0,
+            5
+          ],
+          "length_mm": 14270.228482728256,
+          "snapshot": "finish/727",
+          "candidate": 2,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            9,
+            0,
+            0
+          ],
+          "length_mm": 9222.139980466369,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            0,
+            10,
+            0,
+            6
+          ],
+          "length_mm": 17326.512029905745,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            11,
+            0,
+            0
+          ],
+          "length_mm": 11640.824897754792,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            0,
+            11,
+            8,
+            0
+          ],
+          "length_mm": 20207.066085083843,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            0,
+            11,
+            9,
+            0
+          ],
+          "length_mm": 21457.69930471272,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            12,
+            0,
+            7
+          ],
+          "length_mm": 20601.6770992123,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            14,
+            0,
+            8
+          ],
+          "length_mm": 23944.974920515328,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            19,
+            0,
+            0
+          ],
+          "length_mm": 19827.44379839744,
+          "snapshot": "finish/727",
+          "candidate": 2,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 1080.3294974183746,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            1,
+            8,
+            0,
+            0
+          ],
+          "length_mm": 9207.792905204558,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            1,
+            9,
+            0,
+            6
+          ],
+          "length_mm": 17380.214970148383,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            2,
+            2,
+            2,
+            0
+          ],
+          "length_mm": 6538.165722446987,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            2,
+            3,
+            3,
+            1
+          ],
+          "length_mm": 9871.241003371433,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            3,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 3132.6596423805026,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            3,
+            3,
+            2,
+            1
+          ],
+          "length_mm": 9325.498820178946,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            3,
+            3,
+            3,
+            0
+          ],
+          "length_mm": 9592.27022352333,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            3,
+            3,
+            5,
+            0
+          ],
+          "length_mm": 11808.095926494838,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 8
+        },
+        {
+          "mix": [
+            3,
+            4,
+            1,
+            1
+          ],
+          "length_mm": 9300.298522709456,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            3,
+            4,
+            4,
+            0
+          ],
+          "length_mm": 11722.956387771434,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            4,
+            2,
+            2,
+            1
+          ],
+          "length_mm": 9316.310976552877,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            4,
+            3,
+            3,
+            2
+          ],
+          "length_mm": 12922.315994249366,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            4,
+            4,
+            0,
+            3
+          ],
+          "length_mm": 11966.638229584845,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            4,
+            4,
+            4,
+            0
+          ],
+          "length_mm": 12685.097855885775,
+          "snapshot": "finish/223",
+          "candidate": 2,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            5,
+            5,
+            0,
+            0
+          ],
+          "length_mm": 10296.58686033912,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 9
+        },
+        {
+          "mix": [
+            8,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 8048.83519908991,
+          "snapshot": "escape/223",
+          "candidate": 2,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            11,
+            0,
+            0,
+            6
+          ],
+          "length_mm": 18163.180883739096,
+          "snapshot": "finish/727",
+          "candidate": 2,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            12,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 12029.869273650185,
+          "snapshot": "escape/223",
+          "candidate": 2,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            12,
+            0,
+            0,
+            7
+          ],
+          "length_mm": 19975.864060839307,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            12,
+            0,
+            9,
+            0
+          ],
+          "length_mm": 21566.542034533275,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            16,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 15780.10268400865,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 10
+        },
+        {
+          "mix": [
+            21,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 20141.324302389567,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 6
+        }
+      ],
+      "fixed_template": [
+        "escape/223",
+        1
+      ],
+      "fixed_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            4
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            19
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            6,
+            5
+          ],
+          "layers": 3,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            1,
+            6,
+            4
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            3,
+            3,
+            2,
+            1
+          ],
+          "layers": 63,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 4
+        }
+      ],
+      "integer_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            21,
+            0
+          ],
+          "layers": 7,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            10,
+            0,
+            6
+          ],
+          "layers": 16,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            1,
+            8,
+            0,
+            0
+          ],
+          "layers": 3,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            3,
+            4,
+            1,
+            1
+          ],
+          "layers": 1,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            4,
+            2,
+            2,
+            1
+          ],
+          "layers": 1,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            12,
+            0,
+            0,
+            7
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            21,
+            0,
+            0,
+            0
+          ],
+          "layers": 8,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 6
+        }
+      ],
+      "length_mm": {
+        "best": 666695.3695810954,
+        "fixed": 666535.1480211745,
+        "integer": 665640.4115979045,
+        "lp_bound": 665172.1338640273
+      },
+      "utilization_pct": {
+        "best": 90.19479055903776,
+        "fixed": 90.21647156128199,
+        "integer": 90.33773818163488,
+        "lp_bound": 90.40133548098886
+      },
+      "replace_saved_m": 0.1602215599209303,
+      "remix_saved_m": 0.894736423269962,
+      "remix_upper_m": 1.3630141571471468,
+      "solver": {
+        "status": "Optimal",
+        "optimal": true,
+        "seconds": 0.978108030000044,
+        "lp_lower_mm": 665172.1338640273,
+        "dual_prices": [
+          "25309280307753895/26388279066624",
+          "1689975023583451/1649267441664",
+          "7228493374043293/6597069766656",
+          "243256290264347/206158430208"
+        ]
+      }
+    },
+    {
+      "order": "44720",
+      "input_sha256": "777e32a27ff2253d96ce96dd5792c890ee5969177f1bd70fd389648b492898bc",
+      "width": 1500,
+      "area_mm2": 903989862.6933775,
+      "demand": [
+        160,
+        160,
+        125,
+        85
+      ],
+      "snapshots": {
+        "escape/223": {
+          "path": "runs/d120s223/escape/223/finish/44720/120.json",
+          "sha256": "57f3a0c5ea61d6bd57ffd0a0d17e71be4a5129736a6a0a80f68019367acc6cc7",
+          "best": 0,
+          "length_mm": 677535.7178564266
+        },
+        "escape/317": {
+          "path": "runs/d120s317/escape/317/finish/44720/120.json",
+          "sha256": "b7707b06fae77a28e63672a5acea695f5c8624823712918ed5214addcd679abf",
+          "best": 0,
+          "length_mm": 676653.0185529718
+        },
+        "escape/727": {
+          "path": "runs/d120s727/escape/727/finish/44720/120.json",
+          "sha256": "f462620f466cf54b404dfe4cbf89c2cab756b25c424d5ff96653e214723f3102",
+          "best": 0,
+          "length_mm": 676860.122794165
+        },
+        "finish/223": {
+          "path": "runs/d120s223/finish/223/finish/44720/120.json",
+          "sha256": "6b9c383ec57c3b2405d217f3314771d0fa020039dec4a8249239cacb58d1fff7",
+          "best": 0,
+          "length_mm": 674307.1560702916
+        },
+        "finish/317": {
+          "path": "runs/d120s317/finish/317/finish/44720/120.json",
+          "sha256": "a9ad42c2a64ecbbe712d2a6762a46e09f1971f0531520a5ffc331b2d7532afc3",
+          "best": 0,
+          "length_mm": 680231.1897876196
+        },
+        "finish/727": {
+          "path": "runs/d120s727/finish/727/finish/44720/120.json",
+          "sha256": "007fc1a1071e259c670f01a30734c8238418a425b4fc819d9d14ca0bd04c267a",
+          "best": 0,
+          "length_mm": 681378.6785848157
+        }
+      },
+      "distinct_mixes": 52,
+      "templates": 18,
+      "columns": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "length_mm": 2095.9785481643116,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            2
+          ],
+          "length_mm": 3261.251702697374,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            5
+          ],
+          "length_mm": 7782.312567461585,
+          "snapshot": "finish/727",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            7
+          ],
+          "length_mm": 10288.70295360018,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            12
+          ],
+          "length_mm": 17172.079226480393,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            14
+          ],
+          "length_mm": 20124.361294913815,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            16
+          ],
+          "length_mm": 22882.532401038367,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            17
+          ],
+          "length_mm": 24178.194703623896,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            21
+          ],
+          "length_mm": 30146.7758187153,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "length_mm": 3165.178603800527,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            2,
+            0
+          ],
+          "length_mm": 3211.2263207678648,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            4,
+            6
+          ],
+          "length_mm": 13983.83596165509,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            5,
+            0
+          ],
+          "length_mm": 6819.659358446415,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            6,
+            0
+          ],
+          "length_mm": 8207.869043964247,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            7,
+            5
+          ],
+          "length_mm": 16600.562367351515,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            8,
+            0
+          ],
+          "length_mm": 10698.99855679857,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            0,
+            10,
+            0
+          ],
+          "length_mm": 13425.082943303714,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            12,
+            0
+          ],
+          "length_mm": 15874.982166001293,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            13,
+            0
+          ],
+          "length_mm": 17276.50291551977,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            0,
+            17,
+            0
+          ],
+          "length_mm": 22654.91094537455,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            18,
+            0
+          ],
+          "length_mm": 24062.42951688479,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            4,
+            0,
+            2
+          ],
+          "length_mm": 7873.469444342473,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            4,
+            1,
+            1
+          ],
+          "length_mm": 7912.652534795189,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            0,
+            5,
+            0,
+            0
+          ],
+          "length_mm": 6589.590665221386,
+          "snapshot": "escape/223",
+          "candidate": 2,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            5,
+            0,
+            1
+          ],
+          "length_mm": 7903.327259711731,
+          "snapshot": "finish/223",
+          "candidate": 2,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            6,
+            5,
+            0
+          ],
+          "length_mm": 14254.267855979122,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            0,
+            7,
+            4,
+            0
+          ],
+          "length_mm": 14216.08132726536,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            0,
+            8,
+            0,
+            0
+          ],
+          "length_mm": 10361.509233083916,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            9,
+            7,
+            0
+          ],
+          "length_mm": 20848.154262200635,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            0,
+            10,
+            7,
+            0
+          ],
+          "length_mm": 21865.77491334116,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            10,
+            8,
+            0
+          ],
+          "length_mm": 23127.56937456412,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            13,
+            0,
+            0
+          ],
+          "length_mm": 16389.55210080429,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            16,
+            0,
+            0
+          ],
+          "length_mm": 20464.824641627823,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            0,
+            20,
+            0,
+            0
+          ],
+          "length_mm": 25650.483984485796,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            1,
+            1,
+            1,
+            0
+          ],
+          "length_mm": 4303.271161705124,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            1,
+            5,
+            5,
+            0
+          ],
+          "length_mm": 14321.902894043551,
+          "snapshot": "escape/223",
+          "candidate": 2,
+          "marker_id": 8
+        },
+        {
+          "mix": [
+            1,
+            6,
+            4,
+            0
+          ],
+          "length_mm": 14226.021128158194,
+          "snapshot": "escape/223",
+          "candidate": 2,
+          "marker_id": 9
+        },
+        {
+          "mix": [
+            3,
+            3,
+            0,
+            0
+          ],
+          "length_mm": 7947.123003978029,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            4,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 5194.461957603801,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            4,
+            4,
+            3,
+            2
+          ],
+          "length_mm": 16682.901356532766,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            4,
+            4,
+            4,
+            1
+          ],
+          "length_mm": 16761.68971838275,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            4,
+            5,
+            3,
+            1
+          ],
+          "length_mm": 16650.18262650793,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            5,
+            4,
+            3,
+            1
+          ],
+          "length_mm": 16772.787510044902,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            6,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 7610.224589862788,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            6,
+            0,
+            5,
+            0
+          ],
+          "length_mm": 13788.400714466079,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            7,
+            0,
+            5,
+            0
+          ],
+          "length_mm": 14715.386180665742,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            10,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 11734.233751972142,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            11,
+            0,
+            8,
+            0
+          ],
+          "length_mm": 23295.814151109356,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 8
+        },
+        {
+          "mix": [
+            13,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 15226.581018662391,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 9
+        },
+        {
+          "mix": [
+            13,
+            0,
+            0,
+            7
+          ],
+          "length_mm": 25695.389404852947,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            15,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 17467.135256862297,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            19,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 22131.237064285255,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 8
+        }
+      ],
+      "fixed_template": [
+        "finish/223",
+        2
+      ],
+      "fixed_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            17
+          ],
+          "layers": 1,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            6,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            4,
+            0,
+            2
+          ],
+          "layers": 33,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            5,
+            0,
+            1
+          ],
+          "layers": 2,
+          "snapshot": "finish/223",
+          "candidate": 2,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            9,
+            7,
+            0
+          ],
+          "layers": 2,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            7,
+            0,
+            5,
+            0
+          ],
+          "layers": 21,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            13,
+            0,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 9
+        }
+      ],
+      "integer_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            17
+          ],
+          "layers": 1,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            4,
+            0,
+            2
+          ],
+          "layers": 34,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            7,
+            4,
+            0
+          ],
+          "layers": 2,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            0,
+            10,
+            8,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            7,
+            0,
+            5,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            10,
+            0,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            11,
+            0,
+            8,
+            0
+          ],
+          "layers": 13,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 8
+        }
+      ],
+      "length_mm": {
+        "best": 674307.1560702916,
+        "fixed": 673963.2092673575,
+        "integer": 672731.0917374224,
+        "lp_bound": 672292.9594183137
+      },
+      "utilization_pct": {
+        "best": 89.37468674875352,
+        "fixed": 89.42029775147263,
+        "integer": 89.58407242718602,
+        "lp_bound": 89.64245423359625
+      },
+      "replace_saved_m": 0.343946802934166,
+      "remix_saved_m": 1.232117529935087,
+      "remix_upper_m": 1.6702498490437865,
+      "solver": {
+        "status": "Optimal",
+        "optimal": true,
+        "seconds": 0.5103411480000091,
+        "lp_lower_mm": 672292.9594183137,
+        "dual_prices": [
+          "5094011243508103/4398046511104",
+          "691177191576161/549755813888",
+          "2901371904501535/2199023255552",
+          "6255107344768605/4398046511104"
+        ]
+      }
+    },
+    {
+      "order": "54304",
+      "input_sha256": "e8d4e8af7b00fa592f5d812d1a7f565dcc635c2450db93fe25654c41e9c315d9",
+      "width": 1500,
+      "area_mm2": 896774975.178925,
+      "demand": [
+        340,
+        300,
+        215,
+        150
+      ],
+      "snapshots": {
+        "escape/223": {
+          "path": "runs/d120s223/escape/223/finish/54304/120.json",
+          "sha256": "7ebfde2750be82b47d0c8b7a7ce649a7db946a9d2cbe580a8d04e74fe36aac79",
+          "best": 0,
+          "length_mm": 674900.5016794998
+        },
+        "escape/317": {
+          "path": "runs/d120s317/escape/317/finish/54304/120.json",
+          "sha256": "6b49ec86129e143dd564451eb19d4396578e9ab127f8705d4515dd8094a60208",
+          "best": 0,
+          "length_mm": 678250.8311482904
+        },
+        "escape/727": {
+          "path": "runs/d120s727/escape/727/finish/54304/120.json",
+          "sha256": "eacd391520b63c093b204e7b308fe12effc5fa1c523af5be5a3174107e7386e9",
+          "best": 0,
+          "length_mm": 671787.471197732
+        },
+        "finish/223": {
+          "path": "runs/d120s223/finish/223/finish/54304/120.json",
+          "sha256": "22283f7c94e2d456948ec564d6c009406eaf9a28572f2a596819ef15416bef6d",
+          "best": 0,
+          "length_mm": 678389.0410185321
+        },
+        "finish/317": {
+          "path": "runs/d120s317/finish/317/finish/54304/120.json",
+          "sha256": "417f92b906c6badf179f639a79f2c6150954748e2e18aa65f41dc747ddcdbdd6",
+          "best": 0,
+          "length_mm": 672329.0482500757
+        },
+        "finish/727": {
+          "path": "runs/d120s727/finish/727/finish/54304/120.json",
+          "sha256": "e34bc9a8b96daa8ac2dceb727a824ecd7e8c51327dd09be1fa1554a8b0172dd8",
+          "best": 0,
+          "length_mm": 672160.10449458
+        }
+      },
+      "distinct_mixes": 49,
+      "templates": 18,
+      "columns": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "length_mm": 1128.6629999999998,
+          "snapshot": "finish/727",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            6
+          ],
+          "length_mm": 5042.327300054955,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            7
+          ],
+          "length_mm": 5550.015851855151,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            10
+          ],
+          "length_mm": 7466.423112891812,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            11
+          ],
+          "length_mm": 8087.194766257745,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            15
+          ],
+          "length_mm": 11156.758596287236,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            18
+          ],
+          "length_mm": 13515.481426500395,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "length_mm": 931.6789102977879,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            1,
+            14
+          ],
+          "length_mm": 11224.042421799759,
+          "snapshot": "finish/727",
+          "candidate": 1,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            6,
+            0
+          ],
+          "length_mm": 4329.836043850126,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            9,
+            0
+          ],
+          "length_mm": 6534.906931394637,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            9,
+            6
+          ],
+          "length_mm": 11168.637585091306,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            9,
+            7
+          ],
+          "length_mm": 11999.667077919761,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            11,
+            7
+          ],
+          "length_mm": 13612.754370949737,
+          "snapshot": "finish/223",
+          "candidate": 2,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            12,
+            0
+          ],
+          "length_mm": 8626.286065497623,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            13,
+            0
+          ],
+          "length_mm": 9213.76646540593,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            14,
+            0
+          ],
+          "length_mm": 9743.788188982982,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "length_mm": 877.599273113389,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            3,
+            5,
+            0
+          ],
+          "length_mm": 5817.105151958014,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            4,
+            3,
+            0
+          ],
+          "length_mm": 5042.179853878713,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            5,
+            0,
+            0
+          ],
+          "length_mm": 3748.524797057396,
+          "snapshot": "escape/223",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            6,
+            0,
+            0
+          ],
+          "length_mm": 4218.4211727719385,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            8,
+            5,
+            0
+          ],
+          "length_mm": 9115.828446461179,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            9,
+            0,
+            5
+          ],
+          "length_mm": 9747.37778360518,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            12,
+            0,
+            0
+          ],
+          "length_mm": 7990.562527951603,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            12,
+            8,
+            0
+          ],
+          "length_mm": 13812.021694478406,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            13,
+            0,
+            0
+          ],
+          "length_mm": 8888.684507467102,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            13,
+            9,
+            0
+          ],
+          "length_mm": 15037.470911741148,
+          "snapshot": "finish/223",
+          "candidate": 2,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            15,
+            0,
+            0
+          ],
+          "length_mm": 9872.720172823385,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            16,
+            0,
+            0
+          ],
+          "length_mm": 10542.549590317773,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            0,
+            19,
+            0,
+            0
+          ],
+          "length_mm": 12439.735678525005,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            0,
+            20,
+            0,
+            0
+          ],
+          "length_mm": 13033.19973884392,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            1,
+            0,
+            11,
+            0
+          ],
+          "length_mm": 8432.252562540516,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            4,
+            0,
+            7,
+            0
+          ],
+          "length_mm": 7966.016856619214,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            4,
+            3,
+            2,
+            2
+          ],
+          "length_mm": 7883.322905497331,
+          "snapshot": "finish/727",
+          "candidate": 1,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            6,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 4250.922155951368,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            7,
+            0,
+            5,
+            0
+          ],
+          "length_mm": 7975.431007688972,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            8,
+            7,
+            0,
+            0
+          ],
+          "length_mm": 9575.420976737418,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 5602.075599636871,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            9,
+            0,
+            5,
+            0
+          ],
+          "length_mm": 9523.83824478785,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            9,
+            6,
+            0,
+            0
+          ],
+          "length_mm": 9601.827987676523,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            10,
+            0,
+            0,
+            4
+          ],
+          "length_mm": 9305.070662935652,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            10,
+            0,
+            7,
+            0
+          ],
+          "length_mm": 11404.228249005333,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            12,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 7793.2126515534255,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 8
+        },
+        {
+          "mix": [
+            12,
+            0,
+            7,
+            0
+          ],
+          "length_mm": 12673.517733964405,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            13,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 8448.994134765988,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            14,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 8753.833219051081,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            20,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 12581.039504818256,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            21,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 13436.483720779803,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 9
+        }
+      ],
+      "fixed_template": [
+        "escape/727",
+        0
+      ],
+      "fixed_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            15
+          ],
+          "layers": 10,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            12,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            14,
+            0
+          ],
+          "layers": 14,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            15,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            8,
+            7,
+            0,
+            0
+          ],
+          "layers": 39,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            9,
+            6,
+            0,
+            0
+          ],
+          "layers": 2,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            10,
+            0,
+            7,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 7
+        }
+      ],
+      "integer_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            11
+          ],
+          "layers": 12,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            18
+          ],
+          "layers": 1,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            14,
+            0
+          ],
+          "layers": 15,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            20,
+            0,
+            0
+          ],
+          "layers": 15,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            7,
+            0,
+            5,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "layers": 37,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 6
+        }
+      ],
+      "length_mm": {
+        "best": 671787.471197732,
+        "fixed": 670528.9291640727,
+        "integer": 667468.86573325,
+        "lp_bound": 667048.6389987919
+      },
+      "utilization_pct": {
+        "best": 88.9939168390128,
+        "fixed": 89.16095301032536,
+        "integer": 89.56971840114919,
+        "lp_bound": 89.62614545619356
+      },
+      "replace_saved_m": 1.2585420336592943,
+      "remix_saved_m": 3.0600634308226873,
+      "remix_upper_m": 3.480290165280807,
+      "solver": {
+        "status": "Optimal",
+        "optimal": true,
+        "seconds": 0.007231584000010116,
+        "lp_lower_mm": 667048.6389987919,
+        "dual_prices": [
+          "5475153121316397/8796093022208",
+          "2866030931997203/4398046511104",
+          "6121947664213281/8796093022208",
+          "6466883404792437/8796093022208"
+        ]
+      }
+    },
+    {
+      "order": "9968",
+      "input_sha256": "36a5807b7ab4a71b3dc03960b2e8c33d329fce12b135687d15ca008c25b2b474",
+      "width": 1390,
+      "area_mm2": 908354864.4559149,
+      "demand": [
+        190,
+        240,
+        240,
+        190
+      ],
+      "snapshots": {
+        "escape/223": {
+          "path": "runs/d120s223/escape/223/finish/9968/120.json",
+          "sha256": "b290c2b4a80c59079fef2d32192d3a4233063e5b5a6fd45c85fc7993aad4b85d",
+          "best": 0,
+          "length_mm": 785334.0554212168
+        },
+        "escape/317": {
+          "path": "runs/d120s317/escape/317/finish/9968/120.json",
+          "sha256": "79ef99554db52d8c647b336070c188c45c53e68cf9e944b7bfc083637a40ef0a",
+          "best": 0,
+          "length_mm": 779543.0719087727
+        },
+        "escape/727": {
+          "path": "runs/d120s727/escape/727/finish/9968/120.json",
+          "sha256": "ae4854b3eefe585649efa1b71fe95aa7599fe7498f5e7ac7e0151921b00a090e",
+          "best": 0,
+          "length_mm": 781685.0555910371
+        },
+        "finish/223": {
+          "path": "runs/d120s223/finish/223/finish/9968/120.json",
+          "sha256": "f19cd17cd39515734726c4e73119c3759085485065a7022d11b67f30e7b747bf",
+          "best": 0,
+          "length_mm": 782917.328587664
+        },
+        "finish/317": {
+          "path": "runs/d120s317/finish/317/finish/9968/120.json",
+          "sha256": "2e92eb5dbbff6cd1d9f7a501d3beac58d66c55df6bcf1673a53cbd9730748731",
+          "best": 0,
+          "length_mm": 780152.1807000153
+        },
+        "finish/727": {
+          "path": "runs/d120s727/finish/727/finish/9968/120.json",
+          "sha256": "d3b3a3ad262070aaf91034bb090fc818728beb7d5714b3cd07a8a7111ffbfb31",
+          "best": 0,
+          "length_mm": 778848.616260928
+        }
+      },
+      "distinct_mixes": 30,
+      "templates": 18,
+      "columns": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "length_mm": 1054.455082722678,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            4
+          ],
+          "length_mm": 4186.465986124513,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            11
+          ],
+          "length_mm": 11608.018873063682,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            14
+          ],
+          "length_mm": 14709.30249076139,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "length_mm": 1004.325722687408,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 971.0423954954,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            1,
+            4,
+            3,
+            2
+          ],
+          "length_mm": 9111.140302613263,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 1816.535360528263,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            2,
+            0,
+            0,
+            2
+          ],
+          "length_mm": 4026.234647370402,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            2,
+            3,
+            3,
+            2
+          ],
+          "length_mm": 9037.66060546012,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            3,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 2690.4019626309464,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            3,
+            1,
+            4,
+            2
+          ],
+          "length_mm": 9142.97716428812,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            3,
+            2,
+            3,
+            2
+          ],
+          "length_mm": 9114.657924107587,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            3,
+            3,
+            2,
+            2
+          ],
+          "length_mm": 9060.271394992842,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            4,
+            0,
+            4,
+            2
+          ],
+          "length_mm": 9105.138693267687,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            5,
+            0,
+            0,
+            5
+          ],
+          "length_mm": 9321.608397587546,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            6,
+            0,
+            0,
+            6
+          ],
+          "length_mm": 11167.15356482368,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            7,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 6018.699183909863,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            8,
+            0,
+            0,
+            7
+          ],
+          "length_mm": 13936.832296065028,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            8,
+            0,
+            0,
+            9
+          ],
+          "length_mm": 15807.654771230595,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            9,
+            0,
+            0,
+            9
+          ],
+          "length_mm": 16758.996235749342,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            10,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 8229.945538411112,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            10,
+            0,
+            0,
+            9
+          ],
+          "length_mm": 17479.404450100345,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            10,
+            0,
+            0,
+            10
+          ],
+          "length_mm": 18545.07707140457,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            11,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 9087.574530082542,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            12,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 9991.199115392415,
+          "snapshot": "finish/727",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            13,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 10473.63657637621,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            14,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 11378.527951969412,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            20,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 16286.576161820863,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            21,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 16908.039201047995,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 6
+        }
+      ],
+      "fixed_template": [
+        "escape/317",
+        0
+      ],
+      "fixed_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "layers": 3,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            2,
+            3,
+            3,
+            2
+          ],
+          "layers": 80,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            10,
+            0,
+            0,
+            9
+          ],
+          "layers": 3,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 3
+        }
+      ],
+      "integer_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            4
+          ],
+          "layers": 3,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            2,
+            3,
+            3,
+            2
+          ],
+          "layers": 80,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            8,
+            0,
+            0,
+            9
+          ],
+          "layers": 2,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            14,
+            0,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 4
+        }
+      ],
+      "length_mm": {
+        "best": 778848.616260928,
+        "fixed": 778614.4270352786,
+        "integer": 778566.0838896137,
+        "lp_bound": 778388.8467537762
+      },
+      "utilization_pct": {
+        "best": 83.9049713381957,
+        "fixed": 83.93020801450625,
+        "integer": 83.93541945430012,
+        "lp_bound": 83.95453133315276
+      },
+      "replace_saved_m": 0.23418922564934475,
+      "remix_saved_m": 0.048343145664897745,
+      "remix_upper_m": 0.22558028150245082,
+      "solver": {
+        "status": "Optimal",
+        "optimal": true,
+        "seconds": 0.016328818999966188,
+        "lp_lower_mm": 778388.8467537762,
+        "dual_prices": [
+          "35410639437037523/43980465111040",
+          "18278210682296619/21990232555520",
+          "10453925726571277/10995116277760",
+          "22885716314287329/21990232555520"
+        ]
+      }
+    },
+    {
+      "order": "IN51",
+      "input_sha256": "76e38a2f8e67686f5a4d14c18f6ad39b1df0333048d6df8b9053ad3d3f57c2d3",
+      "width": 1500,
+      "area_mm2": 906294345.2985724,
+      "demand": [
+        170,
+        170,
+        135,
+        95
+      ],
+      "snapshots": {
+        "escape/223": {
+          "path": "runs/d120s223/escape/223/finish/IN51/120.json",
+          "sha256": "0914e931a0123b93c29bef335da34d3c86ef5492eca98acad71c04d2ac21eb10",
+          "best": 0,
+          "length_mm": 691542.6223893337
+        },
+        "escape/317": {
+          "path": "runs/d120s317/escape/317/finish/IN51/120.json",
+          "sha256": "8f9111d56b308a3d223fd62515bfe5fa6a4cdd1120ad39eff6fb4e49cf4e7722",
+          "best": 0,
+          "length_mm": 688606.9823688703
+        },
+        "escape/727": {
+          "path": "runs/d120s727/escape/727/finish/IN51/120.json",
+          "sha256": "18eab84e1ad89f870620a351bef5df79784f9ea009c2c06ce3c71d608728f59f",
+          "best": 0,
+          "length_mm": 689698.0184821796
+        },
+        "finish/223": {
+          "path": "runs/d120s223/finish/223/finish/IN51/120.json",
+          "sha256": "848e13ef71112b4d45cfbc9a152a8f4f5f811f3188e0e2f3ac13080fe5cdcbd7",
+          "best": 0,
+          "length_mm": 690114.4184889935
+        },
+        "finish/317": {
+          "path": "runs/d120s317/finish/317/finish/IN51/120.json",
+          "sha256": "1da437f4608df7f21e1fc55f9166964f423f5555e234877cf318300d2d8deb51",
+          "best": 0,
+          "length_mm": 698992.6598913533
+        },
+        "finish/727": {
+          "path": "runs/d120s727/finish/727/finish/IN51/120.json",
+          "sha256": "6f1ccd63e042d9a113d09ae70540a2d6a44caa4cf8a20512e728948023ff9ed4",
+          "best": 0,
+          "length_mm": 689514.4736852809
+        }
+      },
+      "distinct_mixes": 26,
+      "templates": 14,
+      "columns": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "length_mm": 1497.8153316399812,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            2
+          ],
+          "length_mm": 2958.64833324671,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            4
+          ],
+          "length_mm": 5802.311472364531,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            8
+          ],
+          "length_mm": 11706.50541317902,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            11
+          ],
+          "length_mm": 15858.651223885034,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            19
+          ],
+          "length_mm": 27242.964730012543,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            7,
+            0
+          ],
+          "length_mm": 9013.04366814882,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            10,
+            0
+          ],
+          "length_mm": 13093.364325106337,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            11,
+            0
+          ],
+          "length_mm": 14363.1380809148,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            3,
+            0,
+            0
+          ],
+          "length_mm": 3761.4966733324895,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            18,
+            0,
+            0
+          ],
+          "length_mm": 21329.743560027386,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "length_mm": 2360.3419382832844,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            1,
+            1,
+            1,
+            0
+          ],
+          "length_mm": 3730.4184413453268,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            1,
+            1,
+            2,
+            9
+          ],
+          "length_mm": 17595.231508716268,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            1,
+            1,
+            4,
+            2
+          ],
+          "length_mm": 10587.85504065455,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            2,
+            2,
+            2,
+            1
+          ],
+          "length_mm": 8672.411551794023,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            2,
+            2,
+            3,
+            3
+          ],
+          "length_mm": 12769.6214351472,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            3,
+            3,
+            2,
+            1
+          ],
+          "length_mm": 10692.661710864511,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            3,
+            3,
+            3,
+            2
+          ],
+          "length_mm": 13353.947585122234,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            4,
+            4,
+            3,
+            2
+          ],
+          "length_mm": 15662.851557321841,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            5,
+            2,
+            3,
+            2
+          ],
+          "length_mm": 14663.122967379273,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            5,
+            5,
+            0,
+            1
+          ],
+          "length_mm": 13094.256156574966,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            6,
+            6,
+            0,
+            0
+          ],
+          "length_mm": 13756.554681886066,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            11,
+            11,
+            0,
+            0
+          ],
+          "length_mm": 25537.100723413645,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            12,
+            0,
+            10,
+            0
+          ],
+          "length_mm": 26464.75879973957,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            14,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 15602.359573244721,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 7
+        }
+      ],
+      "fixed_template": [
+        "escape/727",
+        2
+      ],
+      "fixed_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            7,
+            0
+          ],
+          "layers": 2,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            1,
+            1,
+            2,
+            9
+          ],
+          "layers": 4,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            2,
+            2,
+            3,
+            3
+          ],
+          "layers": 1,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            3,
+            3,
+            2,
+            1
+          ],
+          "layers": 52,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            4,
+            4,
+            3,
+            2
+          ],
+          "layers": 2,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 5
+        }
+      ],
+      "integer_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            2
+          ],
+          "layers": 1,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            1,
+            1,
+            2,
+            9
+          ],
+          "layers": 2,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            3,
+            3,
+            2,
+            1
+          ],
+          "layers": 37,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            3,
+            3,
+            3,
+            2
+          ],
+          "layers": 19,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 2
+        }
+      ],
+      "length_mm": {
+        "best": 688606.9823688703,
+        "fixed": 688520.7468859082,
+        "integer": 687502.5987699886,
+        "lp_bound": 687402.849465674
+      },
+      "utilization_pct": {
+        "best": 87.74181001194013,
+        "fixed": 87.7527994518322,
+        "integer": 87.8827558295803,
+        "lp_bound": 87.89550853167059
+      },
+      "replace_saved_m": 0.08623548296210357,
+      "remix_saved_m": 1.0181481159195536,
+      "remix_upper_m": 1.1178974202341634,
+      "solver": {
+        "status": "Optimal",
+        "optimal": true,
+        "seconds": 0.005536460000030274,
+        "lp_lower_mm": 687402.849465674,
+        "dual_prices": [
+          "44112794841063665/39582418599936",
+          "22800638889149215/19791209299968",
+          "48759062439894821/39582418599936",
+          "56581069049071001/39582418599936"
+        ]
+      }
+    },
+    {
+      "order": "PPJ-QJM-002-100CT",
+      "input_sha256": "833f73a41409a411399f7685b26e4cbe7374fa5bd6170501cb2f1888e4c0bfbe",
+      "width": 1500,
+      "area_mm2": 897676514.2249725,
+      "demand": [
+        240,
+        290,
+        240,
+        195
+      ],
+      "snapshots": {
+        "escape/223": {
+          "path": "runs/d120s223/escape/223/finish/PPJ-QJM-002-100CT/120.json",
+          "sha256": "489941aa131278c841c8d8a6c81e1c51f4e1f891f0f9803c0a172a091af40ba1",
+          "best": 0,
+          "length_mm": 683080.0016264879
+        },
+        "escape/317": {
+          "path": "runs/d120s317/escape/317/finish/PPJ-QJM-002-100CT/120.json",
+          "sha256": "c8ef80bf9226372468dc7e5ee3354ec96e9635df13911086819c30c485cff1b9",
+          "best": 0,
+          "length_mm": 684213.6020233142
+        },
+        "escape/727": {
+          "path": "runs/d120s727/escape/727/finish/PPJ-QJM-002-100CT/120.json",
+          "sha256": "e4b03761fcfd1fe5beece1bcc1e43ae01f666562852f8a0bcf9ea74515dc4808",
+          "best": 0,
+          "length_mm": 684686.1656367002
+        },
+        "finish/223": {
+          "path": "runs/d120s223/finish/223/finish/PPJ-QJM-002-100CT/120.json",
+          "sha256": "9ed31fd4990d7a642924d3eaf762078061686e8b201b812a5f713b3782ef70ba",
+          "best": 0,
+          "length_mm": 678681.3576811166
+        },
+        "finish/317": {
+          "path": "runs/d120s317/finish/317/finish/PPJ-QJM-002-100CT/120.json",
+          "sha256": "625adaf7f692e54fbd40c31f20bd53f68e9371862f0ee112d80eb38e6db7bc99",
+          "best": 0,
+          "length_mm": 679411.3904067818
+        },
+        "finish/727": {
+          "path": "runs/d120s727/finish/727/finish/PPJ-QJM-002-100CT/120.json",
+          "sha256": "3eb4d44c8c029f6c7c4b3ac7b97d58b8b1b0df0dba97e418d0c18b6fd8dfe891",
+          "best": 0,
+          "length_mm": 685648.8309841645
+        }
+      },
+      "distinct_mixes": 55,
+      "templates": 18,
+      "columns": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            8
+          ],
+          "length_mm": 6258.82262935394,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            10
+          ],
+          "length_mm": 7691.430805807495,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            12
+          ],
+          "length_mm": 9597.648342566097,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            13
+          ],
+          "length_mm": 10161.058929568535,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            15
+          ],
+          "length_mm": 11670.707362726207,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            19
+          ],
+          "length_mm": 14602.547629577703,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            21
+          ],
+          "length_mm": 16071.821481844821,
+          "snapshot": "escape/223",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            7,
+            6
+          ],
+          "length_mm": 9841.632019223396,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            8,
+            0
+          ],
+          "length_mm": 6049.712317832482,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            8,
+            7
+          ],
+          "length_mm": 11111.54891746878,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            9,
+            7
+          ],
+          "length_mm": 12144.77397202388,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            0,
+            9,
+            8
+          ],
+          "length_mm": 12613.048503979971,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            0,
+            18,
+            0
+          ],
+          "length_mm": 13111.954266302297,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            2,
+            0,
+            9
+          ],
+          "length_mm": 8271.910527306678,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            2,
+            6,
+            4
+          ],
+          "length_mm": 9301.744816687129,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            4,
+            0,
+            3
+          ],
+          "length_mm": 5324.33488247173,
+          "snapshot": "finish/727",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            8,
+            0,
+            0
+          ],
+          "length_mm": 5720.514828117717,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            9,
+            0,
+            6
+          ],
+          "length_mm": 10828.388425114892,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            9,
+            8,
+            0
+          ],
+          "length_mm": 12085.406854478479,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            10,
+            7,
+            0
+          ],
+          "length_mm": 12090.49767918183,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            11,
+            0,
+            7
+          ],
+          "length_mm": 13223.027865679187,
+          "snapshot": "finish/727",
+          "candidate": 1,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            13,
+            0,
+            0
+          ],
+          "length_mm": 9247.546849125012,
+          "snapshot": "finish/727",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            15,
+            0,
+            0
+          ],
+          "length_mm": 10597.364162092515,
+          "snapshot": "finish/727",
+          "candidate": 2,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            19,
+            0,
+            0
+          ],
+          "length_mm": 13466.257323762185,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            2,
+            4,
+            3,
+            3
+          ],
+          "length_mm": 8491.57859098119,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            2,
+            4,
+            4,
+            2
+          ],
+          "length_mm": 8482.413585667464,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            2,
+            5,
+            3,
+            2
+          ],
+          "length_mm": 8502.967923237604,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            3,
+            0,
+            3,
+            0
+          ],
+          "length_mm": 4489.602921306516,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            3,
+            3,
+            3,
+            0
+          ],
+          "length_mm": 6414.3127831738975,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "length_mm": 8702.588681662384,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            3,
+            3,
+            4,
+            2
+          ],
+          "length_mm": 8489.661362132596,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            3,
+            3,
+            6,
+            0
+          ],
+          "length_mm": 8511.64105932928,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            3,
+            4,
+            2,
+            3
+          ],
+          "length_mm": 8491.680907805126,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            3,
+            4,
+            3,
+            2
+          ],
+          "length_mm": 8388.276606997204,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            3,
+            5,
+            1,
+            3
+          ],
+          "length_mm": 8519.969006900557,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            3,
+            5,
+            2,
+            2
+          ],
+          "length_mm": 8567.16771501561,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            3,
+            5,
+            3,
+            1
+          ],
+          "length_mm": 8464.68622557702,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            4,
+            2,
+            4,
+            2
+          ],
+          "length_mm": 8502.670261763424,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            4,
+            3,
+            3,
+            2
+          ],
+          "length_mm": 8496.002251433258,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            5,
+            0,
+            5,
+            0
+          ],
+          "length_mm": 7101.370187520352,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            6,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 4206.566742747977,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            6,
+            0,
+            0,
+            5
+          ],
+          "length_mm": 7880.686668615455,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            7,
+            0,
+            3,
+            2
+          ],
+          "length_mm": 8623.299407169678,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            8,
+            0,
+            0,
+            6
+          ],
+          "length_mm": 9972.631375783192,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            8,
+            0,
+            0,
+            7
+          ],
+          "length_mm": 10620.023754277381,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            8,
+            0,
+            8,
+            0
+          ],
+          "length_mm": 11084.402626667712,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            8,
+            1,
+            7,
+            0
+          ],
+          "length_mm": 11083.725741112548,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 8
+        },
+        {
+          "mix": [
+            8,
+            9,
+            0,
+            0
+          ],
+          "length_mm": 11656.108029166542,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 6213.989332182059,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            12,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 8162.545805744365,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            13,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 8880.987438604456,
+          "snapshot": "finish/223",
+          "candidate": 2,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            15,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 10184.091024539865,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            16,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 10690.685783781624,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            17,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 11483.444494327328,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            20,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 13379.30505725683,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 6
+        }
+      ],
+      "fixed_template": [
+        "escape/727",
+        0
+      ],
+      "fixed_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            8,
+            7
+          ],
+          "layers": 3,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            2,
+            0,
+            9
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            3,
+            4,
+            3,
+            2
+          ],
+          "layers": 72,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            8,
+            0,
+            0,
+            7
+          ],
+          "layers": 3,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 4
+        }
+      ],
+      "integer_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            8,
+            7
+          ],
+          "layers": 3,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            2,
+            0,
+            9
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            3,
+            4,
+            3,
+            2
+          ],
+          "layers": 72,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            8,
+            0,
+            0,
+            7
+          ],
+          "layers": 3,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 4
+        }
+      ],
+      "length_mm": {
+        "best": 678681.3576811166,
+        "fixed": 677422.5442463438,
+        "integer": 677422.5442463438,
+        "lp_bound": 677377.9968817724
+      },
+      "utilization_pct": {
+        "best": 88.17849535871613,
+        "fixed": 88.34235213549213,
+        "integer": 88.34235213549213,
+        "lp_bound": 88.34816191819218
+      },
+      "replace_saved_m": 1.2588134347727755,
+      "remix_saved_m": 0.0,
+      "remix_upper_m": 0.044547364571364594,
+      "solver": {
+        "status": "Optimal",
+        "optimal": true,
+        "seconds": 0.005125578000047426,
+        "lp_lower_mm": 677377.9968817724,
+        "dual_prices": [
+          "8705413981717009/13194139533312",
+          "17937424608133103/26388279066624",
+          "4758035215063583/6597069766656",
+          "20136789544939325/26388279066624"
+        ]
+      }
+    },
+    {
+      "order": "V3207-BLUE",
+      "input_sha256": "96207ee913b0d4825cc9ad51361398feb7748857aa71017a4a0fc089fdf1d0e6",
+      "width": 1500,
+      "area_mm2": 900717376.99676,
+      "demand": [
+        200,
+        280,
+        320,
+        280
+      ],
+      "snapshots": {
+        "escape/223": {
+          "path": "runs/d120s223/escape/223/finish/V3207-BLUE/120.json",
+          "sha256": "3d62fc3f8b1584f677d4517344648fa482ca0d241d46c680f38777c6513e2205",
+          "best": 0,
+          "length_mm": 706634.2088410796
+        },
+        "escape/317": {
+          "path": "runs/d120s317/escape/317/finish/V3207-BLUE/120.json",
+          "sha256": "b52095196cb644f09ad2409da41b7bc9146c5b374e5ab1be6810e628f44f6610",
+          "best": 0,
+          "length_mm": 709700.9593099823
+        },
+        "escape/727": {
+          "path": "runs/d120s727/escape/727/finish/V3207-BLUE/120.json",
+          "sha256": "10fbadc6bb4f727c2a33811f79dc8665432df81aaf0b1d4c320feaf0e2e3d9ce",
+          "best": 0,
+          "length_mm": 716712.8155516847
+        },
+        "finish/223": {
+          "path": "runs/d120s223/finish/223/finish/V3207-BLUE/120.json",
+          "sha256": "2a2c33b9bcb37bad45fdf3f7e8a30bc0897c3cb677db43924c6d0308047e4828",
+          "best": 0,
+          "length_mm": 724485.6292005741
+        },
+        "finish/317": {
+          "path": "runs/d120s317/finish/317/finish/V3207-BLUE/120.json",
+          "sha256": "c1ce53a36eb15c15c3642bdc7b80cb81e9fe6c12469620d6a4cfcf5c8aa2014d",
+          "best": 0,
+          "length_mm": 719204.9050141892
+        },
+        "finish/727": {
+          "path": "runs/d120s727/finish/727/finish/V3207-BLUE/120.json",
+          "sha256": "26ec011429abc300d191b757976ece50dff199404e9e3845b8342288ac0c692b",
+          "best": 0,
+          "length_mm": 712649.0976666723
+        }
+      },
+      "distinct_mixes": 48,
+      "templates": 18,
+      "columns": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "length_mm": 860.0014313797373,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            7
+          ],
+          "length_mm": 5316.976070683683,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            12
+          ],
+          "length_mm": 8900.551871674594,
+          "snapshot": "finish/223",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            15
+          ],
+          "length_mm": 10764.36448976719,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            2,
+            0
+          ],
+          "length_mm": 1488.6110324996225,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            3,
+            0
+          ],
+          "length_mm": 2100.533060005712,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            5,
+            0
+          ],
+          "length_mm": 3738.46285826269,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            15,
+            0
+          ],
+          "length_mm": 10285.863197182165,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            2,
+            0,
+            0
+          ],
+          "length_mm": 1432.4959425192455,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            4,
+            0,
+            0
+          ],
+          "length_mm": 2731.728350588066,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            5,
+            0,
+            0
+          ],
+          "length_mm": 3473.3395941723084,
+          "snapshot": "finish/727",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            10,
+            0,
+            10
+          ],
+          "length_mm": 13502.793679353073,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            15,
+            0,
+            0
+          ],
+          "length_mm": 9794.647909198853,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            17,
+            0,
+            0
+          ],
+          "length_mm": 11285.289339732397,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            20,
+            0,
+            0
+          ],
+          "length_mm": 13103.021441825387,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            1,
+            0,
+            4,
+            6
+          ],
+          "length_mm": 7740.748060205585,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            1,
+            1,
+            2,
+            1
+          ],
+          "length_mm": 3542.3434701103843,
+          "snapshot": "escape/223",
+          "candidate": 2,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            1,
+            2,
+            4,
+            4
+          ],
+          "length_mm": 7344.272757242901,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            1,
+            2,
+            5,
+            3
+          ],
+          "length_mm": 7394.124136326398,
+          "snapshot": "finish/727",
+          "candidate": 1,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            1,
+            3,
+            3,
+            4
+          ],
+          "length_mm": 7314.631384481692,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            1,
+            3,
+            4,
+            3
+          ],
+          "length_mm": 7279.324287695379,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            1,
+            4,
+            3,
+            3
+          ],
+          "length_mm": 7287.431146110945,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            1,
+            4,
+            4,
+            2
+          ],
+          "length_mm": 7275.389735538155,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 1351.6039647702667,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            2,
+            3,
+            3,
+            3
+          ],
+          "length_mm": 7249.434369656925,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            2,
+            3,
+            3,
+            4
+          ],
+          "length_mm": 8018.709161173983,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            2,
+            3,
+            4,
+            2
+          ],
+          "length_mm": 7292.579758323564,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            2,
+            3,
+            4,
+            3
+          ],
+          "length_mm": 7841.983541217798,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            2,
+            4,
+            2,
+            4
+          ],
+          "length_mm": 8027.423693317757,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            2,
+            4,
+            3,
+            3
+          ],
+          "length_mm": 7839.256310920548,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            2,
+            4,
+            4,
+            2
+          ],
+          "length_mm": 7946.228025426328,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            2,
+            5,
+            2,
+            3
+          ],
+          "length_mm": 7815.301043459877,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            3,
+            2,
+            3,
+            4
+          ],
+          "length_mm": 8115.144515236749,
+          "snapshot": "finish/223",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            3,
+            3,
+            2,
+            4
+          ],
+          "length_mm": 8001.2903323604705,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "length_mm": 7902.869599613701,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            3,
+            4,
+            1,
+            4
+          ],
+          "length_mm": 8011.609888271785,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            3,
+            4,
+            2,
+            3
+          ],
+          "length_mm": 7984.647295970674,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            4,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 2669.377368824105,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            6,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 3921.230619395444,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            8,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 4888.5382712782475,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 5853.6152999588485,
+          "snapshot": "finish/727",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            9,
+            0,
+            0,
+            12
+          ],
+          "length_mm": 14270.19897733312,
+          "snapshot": "escape/223",
+          "candidate": 2,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            9,
+            12,
+            0,
+            0
+          ],
+          "length_mm": 13447.02852334989,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            11,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 6939.353508817967,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            12,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 7448.881638266506,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            15,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 9374.665585625416,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            16,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 9781.813854647728,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            18,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 10925.709708563823,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 6
+        }
+      ],
+      "fixed_template": [
+        "escape/223",
+        0
+      ],
+      "fixed_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            7
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            15
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            2,
+            3,
+            4,
+            3
+          ],
+          "layers": 73,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            2,
+            5,
+            2,
+            3
+          ],
+          "layers": 11,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "layers": 2,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            11,
+            0,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            15,
+            0,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 7
+        }
+      ],
+      "integer_sources": [
+        {
+          "mix": [
+            0,
+            10,
+            0,
+            10
+          ],
+          "layers": 4,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            2,
+            3,
+            4,
+            3
+          ],
+          "layers": 80,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            8,
+            0,
+            0,
+            0
+          ],
+          "layers": 5,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 3
+        }
+      ],
+      "length_mm": {
+        "best": 706634.2088410796,
+        "fixed": 706634.2088410796,
+        "integer": 705812.5493712274,
+        "lp_bound": 705610.3124772132
+      },
+      "utilization_pct": {
+        "best": 84.97724053240952,
+        "fixed": 84.97724053240952,
+        "integer": 85.07616531699655,
+        "lp_bound": 85.10054922851839
+      },
+      "replace_saved_m": 0.0,
+      "remix_saved_m": 0.821659469852224,
+      "remix_upper_m": 1.0238963638663992,
+      "solver": {
+        "status": "Optimal",
+        "optimal": true,
+        "seconds": 0.12235215399999788,
+        "lp_lower_mm": 705610.3124772132,
+        "dual_prices": [
+          "26695433036157899/43980465111040",
+          "13890846340227387/21990232555520",
+          "28368447011313599/43980465111040",
+          "1972590653686349/2748779069440"
+        ]
+      }
+    },
+    {
+      "order": "Z80252",
+      "input_sha256": "acfc13d7c8812f13f6a802e8fa95ea96f603931b72eb101bf92bce28d74b81a0",
+      "width": 1500,
+      "area_mm2": 902631885.3314849,
+      "demand": [
+        370,
+        370,
+        290,
+        200
+      ],
+      "snapshots": {
+        "escape/223": {
+          "path": "runs/d120s223/escape/223/finish/Z80252/120.json",
+          "sha256": "1d9fe0413d68e1bcf640d5ebe4a81fa98afc3624cab5b95c73f4d821f25e448d",
+          "best": 0,
+          "length_mm": 667915.3439275639
+        },
+        "escape/317": {
+          "path": "runs/d120s317/escape/317/finish/Z80252/120.json",
+          "sha256": "806da1d0330bc72298150b7571dd15056e7b6fc7db9bf35134effdbdd59bcd80",
+          "best": 0,
+          "length_mm": 668368.9324564084
+        },
+        "escape/727": {
+          "path": "runs/d120s727/escape/727/finish/Z80252/120.json",
+          "sha256": "ea217ee53ab0724711fc2ee26b5d14ce05fc06ec54b43351eec6c3cb63863a86",
+          "best": 0,
+          "length_mm": 671077.8536164152
+        },
+        "finish/223": {
+          "path": "runs/d120s223/finish/223/finish/Z80252/120.json",
+          "sha256": "6ba4595b025e8ff519b87e62464e1dc2027b9a446cfa2d8149ae685c21671da1",
+          "best": 0,
+          "length_mm": 672276.3259546652
+        },
+        "finish/317": {
+          "path": "runs/d120s317/finish/317/finish/Z80252/120.json",
+          "sha256": "819cf1ee940d8c9462cb9f589e3b9d2fc20e4aabd713c0d06fa499d18e5b3ff5",
+          "best": 0,
+          "length_mm": 670911.8563505383
+        },
+        "finish/727": {
+          "path": "runs/d120s727/finish/727/finish/Z80252/120.json",
+          "sha256": "b7d3a423ef4adbc49e7a1c653898ab22862d4b78d5d939f0564365da97b106be",
+          "best": 0,
+          "length_mm": 669466.7355866481
+        }
+      },
+      "distinct_mixes": 48,
+      "templates": 18,
+      "columns": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            4
+          ],
+          "length_mm": 2608.6790936004695,
+          "snapshot": "finish/223",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            10
+          ],
+          "length_mm": 6128.543278650507,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            14
+          ],
+          "length_mm": 8680.514211202184,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            16
+          ],
+          "length_mm": 9952.066795475039,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            22
+          ],
+          "length_mm": 13662.708474778496,
+          "snapshot": "finish/223",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "length_mm": 690.086,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            2,
+            0
+          ],
+          "length_mm": 1247.22042205507,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            3,
+            0
+          ],
+          "length_mm": 1812.7990856434246,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            10,
+            2
+          ],
+          "length_mm": 7109.047450956207,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            0,
+            16,
+            0
+          ],
+          "length_mm": 9467.611464230102,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            1,
+            7,
+            4
+          ],
+          "length_mm": 7092.063139231474,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            2,
+            0,
+            0
+          ],
+          "length_mm": 1147.2107120903324,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            5,
+            4,
+            0
+          ],
+          "length_mm": 5176.122165923516,
+          "snapshot": "finish/727",
+          "candidate": 2,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            6,
+            0,
+            0
+          ],
+          "length_mm": 3386.064672068012,
+          "snapshot": "finish/727",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            6,
+            5,
+            0
+          ],
+          "length_mm": 6238.178385824697,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            8,
+            0,
+            4
+          ],
+          "length_mm": 6976.119280282415,
+          "snapshot": "escape/727",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            9,
+            0,
+            0
+          ],
+          "length_mm": 4931.827916408166,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            9,
+            0,
+            5
+          ],
+          "length_mm": 8104.981597141201,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            10,
+            8,
+            0
+          ],
+          "length_mm": 10176.772783716015,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            11,
+            0,
+            6
+          ],
+          "length_mm": 9709.089419629963,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            11,
+            9,
+            0
+          ],
+          "length_mm": 11282.938692174743,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            12,
+            0,
+            7
+          ],
+          "length_mm": 10931.3986504089,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            0,
+            13,
+            0,
+            6
+          ],
+          "length_mm": 10880.642134108784,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            0,
+            14,
+            0,
+            7
+          ],
+          "length_mm": 12111.951808231172,
+          "snapshot": "finish/727",
+          "candidate": 2,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            0,
+            16,
+            0,
+            0
+          ],
+          "length_mm": 8709.839550534562,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            0,
+            19,
+            0,
+            0
+          ],
+          "length_mm": 10365.696166791604,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            1,
+            0,
+            7,
+            4
+          ],
+          "length_mm": 7039.958057927253,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "length_mm": 1099.026011038905,
+          "snapshot": "escape/223",
+          "candidate": 2,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            1,
+            1,
+            1,
+            0
+          ],
+          "length_mm": 1645.0227840186315,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "length_mm": 2357.7024941152954,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            1,
+            1,
+            2,
+            2
+          ],
+          "length_mm": 3604.1748616963628,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            1,
+            1,
+            6,
+            4
+          ],
+          "length_mm": 7017.172363805088,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 1018.6079151843138,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            2,
+            1,
+            1,
+            1
+          ],
+          "length_mm": 2765.8472889905406,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            2,
+            2,
+            0,
+            0
+          ],
+          "length_mm": 2079.643287745291,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            3,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 1574.394508473891,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            3,
+            2,
+            2,
+            1
+          ],
+          "length_mm": 4276.931948252152,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            3,
+            2,
+            3,
+            0
+          ],
+          "length_mm": 4317.370324411371,
+          "snapshot": "finish/317",
+          "candidate": 1,
+          "marker_id": 8
+        },
+        {
+          "mix": [
+            3,
+            3,
+            1,
+            1
+          ],
+          "length_mm": 4286.367070809563,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            3,
+            3,
+            2,
+            0
+          ],
+          "length_mm": 4269.349293931537,
+          "snapshot": "finish/317",
+          "candidate": 2,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            3,
+            3,
+            3,
+            2
+          ],
+          "length_mm": 6010.494461284537,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            3,
+            4,
+            2,
+            2
+          ],
+          "length_mm": 5994.874199322569,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            3,
+            4,
+            3,
+            1
+          ],
+          "length_mm": 5989.443068167616,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            4,
+            4,
+            4,
+            0
+          ],
+          "length_mm": 6573.370675910192,
+          "snapshot": "escape/317",
+          "candidate": 2,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            5,
+            5,
+            0,
+            1
+          ],
+          "length_mm": 5921.139811349806,
+          "snapshot": "escape/223",
+          "candidate": 2,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            5,
+            5,
+            2,
+            0
+          ],
+          "length_mm": 6414.175535274568,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            8,
+            9,
+            0,
+            0
+          ],
+          "length_mm": 8810.313344786522,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 4
+        },
+        {
+          "mix": [
+            16,
+            0,
+            0,
+            0
+          ],
+          "length_mm": 7921.290486774879,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 5
+        }
+      ],
+      "fixed_template": [
+        "finish/223",
+        0
+      ],
+      "fixed_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            10
+          ],
+          "layers": 5,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            1,
+            7,
+            4
+          ],
+          "layers": 7,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            19,
+            0,
+            0
+          ],
+          "layers": 6,
+          "snapshot": "finish/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/317",
+          "candidate": 1,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            2,
+            2,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            3,
+            2,
+            2,
+            1
+          ],
+          "layers": 119,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            3,
+            3,
+            1,
+            1
+          ],
+          "layers": 3,
+          "snapshot": "escape/727",
+          "candidate": 1,
+          "marker_id": 7
+        }
+      ],
+      "integer_sources": [
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            10
+          ],
+          "layers": 2,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            0,
+            0,
+            14
+          ],
+          "layers": 1,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            16,
+            0,
+            0
+          ],
+          "layers": 5,
+          "snapshot": "finish/727",
+          "candidate": 0,
+          "marker_id": 5
+        },
+        {
+          "mix": [
+            1,
+            1,
+            1,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 6
+        },
+        {
+          "mix": [
+            3,
+            2,
+            2,
+            1
+          ],
+          "layers": 80,
+          "snapshot": "escape/317",
+          "candidate": 0,
+          "marker_id": 7
+        },
+        {
+          "mix": [
+            3,
+            3,
+            3,
+            2
+          ],
+          "layers": 43,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        }
+      ],
+      "length_mm": {
+        "best": 667915.3439275639,
+        "fixed": 667393.5896259869,
+        "integer": 666737.639000602,
+        "lp_bound": 666586.9911973432
+      },
+      "utilization_pct": {
+        "best": 90.09444021490407,
+        "fixed": 90.16487415742462,
+        "integer": 90.25358027229159,
+        "lp_bound": 90.27397746543188
+      },
+      "replace_saved_m": 0.5217543015769915,
+      "remix_saved_m": 0.6559506253849249,
+      "remix_upper_m": 0.8065984286436578,
+      "solver": {
+        "status": "Optimal",
+        "optimal": true,
+        "seconds": 0.0374086609999722,
+        "lp_lower_mm": 666586.9911973432,
+        "dual_prices": [
+          "11471038970005933/24189255811072",
+          "6583891780039777/12094627905536",
+          "435666044390479/755914244096",
+          "29648980223300601/48378511622144"
+        ]
+      }
+    },
+    {
+      "order": "dev3-105-pcs",
+      "input_sha256": "525d58f723739c8969347b5d718049a4c8f1d5b8679a434d30f5061d7ec18f70",
+      "width": 1500,
+      "area_mm2": 56246224.4548575,
+      "demand": [
+        0,
+        105,
+        0,
+        0
+      ],
+      "snapshots": {
+        "escape/223": {
+          "path": "runs/d120s223/escape/223/finish/dev3-105-pcs/120.json",
+          "sha256": "dee7b215634795e459acfbe344c3f867df0d516a82c58353df2c466d75203b21",
+          "best": 0,
+          "length_mm": 39425.132
+        },
+        "escape/317": {
+          "path": "runs/d120s317/escape/317/finish/dev3-105-pcs/120.json",
+          "sha256": "71a87ed95ef4e803e643fbb525475693810df55a6f0a4b6ec328edc8b1bf0b44",
+          "best": 0,
+          "length_mm": 39445.108
+        },
+        "escape/727": {
+          "path": "runs/d120s727/escape/727/finish/dev3-105-pcs/120.json",
+          "sha256": "dc7c6db60c897b23e4cab05737353ca5e9174994e95ecd4be72027e6f405b632",
+          "best": 0,
+          "length_mm": 39820.12
+        },
+        "finish/223": {
+          "path": "runs/d120s223/finish/223/finish/dev3-105-pcs/120.json",
+          "sha256": "9261391de6aff469440cffe54a4dc0f4ec9b416f9cdfd29202bdbe2029f55375",
+          "best": 0,
+          "length_mm": 39425.132
+        },
+        "finish/317": {
+          "path": "runs/d120s317/finish/317/finish/dev3-105-pcs/120.json",
+          "sha256": "916a0c967e08b50a19e6a2bc11563449767c2ad1859b1346210f55ac1bff8afd",
+          "best": 0,
+          "length_mm": 39425.132000000005
+        },
+        "finish/727": {
+          "path": "runs/d120s727/finish/727/finish/dev3-105-pcs/120.json",
+          "sha256": "a2f48357442b76da34a4e355b4b6719acc4418aabc6bff7b1371c5529b2d41b0",
+          "best": 0,
+          "length_mm": 39445.108
+        }
+      },
+      "distinct_mixes": 7,
+      "templates": 6,
+      "columns": [
+        {
+          "mix": [
+            0,
+            9,
+            0,
+            0
+          ],
+          "length_mm": 4015.0150000000003,
+          "snapshot": "escape/223",
+          "candidate": 1,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            11,
+            0,
+            0
+          ],
+          "length_mm": 4260.012000000001,
+          "snapshot": "finish/317",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            13,
+            0,
+            0
+          ],
+          "length_mm": 4945.018,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            14,
+            0,
+            0
+          ],
+          "length_mm": 5290.015,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            15,
+            0,
+            0
+          ],
+          "length_mm": 5735.021000000001,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            16,
+            0,
+            0
+          ],
+          "length_mm": 5975.021,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        },
+        {
+          "mix": [
+            0,
+            20,
+            0,
+            0
+          ],
+          "length_mm": 7635.024,
+          "snapshot": "escape/727",
+          "candidate": 0,
+          "marker_id": 3
+        }
+      ],
+      "fixed_template": [
+        "escape/223",
+        0
+      ],
+      "fixed_sources": [
+        {
+          "mix": [
+            0,
+            13,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            14,
+            0,
+            0
+          ],
+          "layers": 2,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            16,
+            0,
+            0
+          ],
+          "layers": 4,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        }
+      ],
+      "integer_sources": [
+        {
+          "mix": [
+            0,
+            13,
+            0,
+            0
+          ],
+          "layers": 1,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 1
+        },
+        {
+          "mix": [
+            0,
+            14,
+            0,
+            0
+          ],
+          "layers": 2,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 2
+        },
+        {
+          "mix": [
+            0,
+            16,
+            0,
+            0
+          ],
+          "layers": 4,
+          "snapshot": "escape/223",
+          "candidate": 0,
+          "marker_id": 3
+        }
+      ],
+      "length_mm": {
+        "best": 39425.132,
+        "fixed": 39425.132,
+        "integer": 39425.132,
+        "lp_bound": 39211.0753125
+      },
+      "utilization_pct": {
+        "best": 95.11060855777224,
+        "fixed": 95.11060855777224,
+        "integer": 95.11060855777224,
+        "lp_bound": 95.62982568333513
+      },
+      "replace_saved_m": 0.0,
+      "remix_saved_m": 0.0,
+      "remix_upper_m": 0.2140566875000004,
+      "solver": {
+        "status": "Optimal",
+        "optimal": true,
+        "seconds": 0.007805288000042765,
+        "lp_lower_mm": 39211.0753125,
+        "dual_prices": [
+          "0",
+          "6569605065705783/17592186044416",
+          "0",
+          "0"
+        ]
+      }
+    }
+  ]
+}

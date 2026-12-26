@@ -24,7 +24,7 @@ def score(events):
     return 100 * fsum(e["area_mm2"] for e in events) / fsum(e["fabric_mm2"] for e in events)
 
 
-def summarize(root, check_files):
+def summarize(root, check_files, *, hybrid=False):
     meta, report = load(root/"manifest.json"), load(root/"audit.json")
     limit, names, seed = meta["seconds"], meta["orders"], meta["seed"]
     require(meta["sha256"]["original/checker.py"] == REFERENCE, root)
@@ -51,7 +51,7 @@ def summarize(root, check_files):
             cpus |= physical
             require(tr["search4"] == "finish" and tr["seed"] == seed and tr["order"] == name
                     and tr["input_sha256"] == meta["sha256"]["data/orders/"+name+".json"]
-                    and not tr["stats"].get("gpu_layouts") and int(row["verified"]) == 3, path)
+                    and (hybrid or not tr["stats"].get("gpu_layouts")) and int(row["verified"]) == 3, path)
             if check_files:
                 require(sha256((path/f"{limit}.json").read_bytes()).hexdigest() == row["sha256"], path)
             stream = [e for e in tr["events"] if e["n"] == 3 and e["s"] <= limit]

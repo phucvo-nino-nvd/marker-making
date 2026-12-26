@@ -1,0 +1,1890 @@
+{
+  "settings": {
+    "root": "runs/d45s223/finish/223/finish",
+    "out": "/home/ubuntu/work/langBase",
+    "reps": 7,
+    "pairs": 2000000,
+    "cpu": 21
+  },
+  "builds": {
+    "harness": {
+      "command": [
+        "gcc",
+        "-std=c11",
+        "-O3",
+        "-fPIC",
+        "-shared",
+        "-ffp-contract=off",
+        "-march=x86-64",
+        "/home/ubuntu/work/phase4e/lang/harness.c",
+        "-o",
+        "/home/ubuntu/work/langBase/harness.so"
+      ],
+      "sha256": "7aac6457344fd6f97be8c59784887809229a7671fe6645d4cf8cf3c030fc17c9",
+      "source_sha256": "bfbfee442663fbc80c02c9dd0616d1eb4e5972330421098e6d4c4783bb71fa1e",
+      "compiler": "gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0"
+    },
+    "c_scalar": {
+      "command": [
+        "gcc",
+        "-std=c11",
+        "-O3",
+        "-fPIC",
+        "-shared",
+        "-ffp-contract=off",
+        "-march=x86-64",
+        "/home/ubuntu/work/phase4e/lang/gather.c",
+        "-o",
+        "/home/ubuntu/work/langBase/c_scalar.so"
+      ],
+      "sha256": "c1c177c0f2dd840a2690615dd2f26c4fc3a1e36d6b85c635bfd6ffe07ba31d2e",
+      "source_sha256": "2835e09a13ffc6528d755faab137faa01be7d012eafd0b0d38fdcc22c1bff7d0",
+      "compiler": "gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0"
+    },
+    "cpp_scalar": {
+      "command": [
+        "g++",
+        "-x",
+        "c++",
+        "-std=c++17",
+        "-O3",
+        "-fPIC",
+        "-shared",
+        "-ffp-contract=off",
+        "-march=x86-64",
+        "/home/ubuntu/work/phase4e/lang/gather.c",
+        "-o",
+        "/home/ubuntu/work/langBase/cpp_scalar.so"
+      ],
+      "sha256": "c1c177c0f2dd840a2690615dd2f26c4fc3a1e36d6b85c635bfd6ffe07ba31d2e",
+      "source_sha256": "2835e09a13ffc6528d755faab137faa01be7d012eafd0b0d38fdcc22c1bff7d0",
+      "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0"
+    },
+    "rust_scalar": {
+      "command": [
+        "rustc",
+        "--edition=2021",
+        "--crate-type",
+        "cdylib",
+        "-Copt-level=3",
+        "-Cpanic=abort",
+        "-Ctarget-cpu=x86-64",
+        "/home/ubuntu/work/phase4e/lang/gather.rs",
+        "-o",
+        "/home/ubuntu/work/langBase/rust_scalar.so"
+      ],
+      "sha256": "127872cc873d774cb8ddccfab747b4ea18397116cbfbe5cf3d3678a177d82865",
+      "source_sha256": "a2f4377e6110a685d913a265f66e44d0e42f404bbc9b4c558a62adc1d9e95dc4",
+      "compiler": "rustc 1.101.0 (4fe83d837 2026-12-22)"
+    },
+    "c_avx2": {
+      "command": [
+        "gcc",
+        "-std=c11",
+        "-O3",
+        "-fPIC",
+        "-shared",
+        "-ffp-contract=off",
+        "-march=x86-64",
+        "-mavx2",
+        "-DSIMD",
+        "/home/ubuntu/work/phase4e/lang/gather.c",
+        "-o",
+        "/home/ubuntu/work/langBase/c_avx2.so"
+      ],
+      "sha256": "026957b809a3f20a47a21438bff1bbc6a537b7373c79f4d5651d2b043d292e48",
+      "source_sha256": "2835e09a13ffc6528d755faab137faa01be7d012eafd0b0d38fdcc22c1bff7d0",
+      "compiler": "gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0"
+    },
+    "cpp_avx2": {
+      "command": [
+        "g++",
+        "-x",
+        "c++",
+        "-std=c++17",
+        "-O3",
+        "-fPIC",
+        "-shared",
+        "-ffp-contract=off",
+        "-march=x86-64",
+        "-mavx2",
+        "-DSIMD",
+        "/home/ubuntu/work/phase4e/lang/gather.c",
+        "-o",
+        "/home/ubuntu/work/langBase/cpp_avx2.so"
+      ],
+      "sha256": "e94e056bb7dbc6261a3fb497df0f1f4270ea662fada27b9cc1cc34c4ee76df21",
+      "source_sha256": "2835e09a13ffc6528d755faab137faa01be7d012eafd0b0d38fdcc22c1bff7d0",
+      "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0"
+    },
+    "rust_avx2": {
+      "command": [
+        "rustc",
+        "--edition=2021",
+        "--crate-type",
+        "cdylib",
+        "-Copt-level=3",
+        "-Cpanic=abort",
+        "-Ctarget-cpu=x86-64",
+        "-Ctarget-feature=+avx2",
+        "--cfg",
+        "simd",
+        "/home/ubuntu/work/phase4e/lang/gather.rs",
+        "-o",
+        "/home/ubuntu/work/langBase/rust_avx2.so"
+      ],
+      "sha256": "7a51a84a1289fec86148287dc3cda33302644fcf402b3afe597c7b274a4b9810",
+      "source_sha256": "a2f4377e6110a685d913a265f66e44d0e42f404bbc9b4c558a62adc1d9e95dc4",
+      "compiler": "rustc 1.101.0 (4fe83d837 2026-12-22)"
+    }
+  },
+  "edge": {
+    "n": 49,
+    "pairs": 1176,
+    "hits": 340,
+    "boxes_sha256": "414921ae33b22e2417d2a5dc5ce428ea791ef2264aeac8b8749751ee417d0ba5",
+    "output_sha256": "8c1fdc0010c5a1fea12147e0132d28f09134fdbbc36b4fa22f9cc3da4427df9d",
+    "passes": 9,
+    "sequence": [
+      [
+        "rust_avx2",
+        "cpp_avx2",
+        "c_avx2",
+        "rust_scalar",
+        "cpp_scalar",
+        "c_scalar"
+      ],
+      [
+        "c_scalar",
+        "cpp_scalar",
+        "rust_scalar",
+        "c_avx2",
+        "cpp_avx2",
+        "rust_avx2"
+      ]
+    ],
+    "elapsed_ns": {
+      "c_scalar": [
+        16904
+      ],
+      "cpp_scalar": [
+        17295
+      ],
+      "rust_scalar": [
+        17135
+      ],
+      "c_avx2": [
+        25024
+      ],
+      "cpp_avx2": [
+        23429
+      ],
+      "rust_avx2": [
+        24479
+      ]
+    },
+    "median_ns": {
+      "c_scalar": 1878.2222222222222,
+      "cpp_scalar": 1921.6666666666667,
+      "rust_scalar": 1903.888888888889,
+      "c_avx2": 2780.4444444444443,
+      "cpp_avx2": 2603.222222222222,
+      "rust_avx2": 2719.8888888888887
+    }
+  },
+  "samples": [
+    {
+      "order": "228",
+      "marker_id": 3,
+      "mix": {
+        "S": 0,
+        "M": 0,
+        "L": 10,
+        "XL": 7
+      },
+      "layers": 18,
+      "start_mm": 16405.456060482607,
+      "n_items": 374,
+      "input_sha256": "544add877394caf26a58460c6369c9cd50e2b075afb8c7cd7986ae63d985311e",
+      "checkpoint_sha256": "342b4534b8b15aec367b2f8285e9cb3a5e1de3f33729a1211ec7d75e2dcd24b5",
+      "n": 374,
+      "pairs": 69751,
+      "hits": 828,
+      "boxes_sha256": "3f1d14c7f6915b64f5a374e908b189ff1ae1d68f21c961abceb69d59afbb379e",
+      "output_sha256": "fcea05edb8885e4d37d3effbb5abd906144c1760176299740d30040aa0f66383",
+      "passes": 29,
+      "sequence": [
+        [
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2"
+        ],
+        [
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2"
+        ],
+        [
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2"
+        ],
+        [
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2"
+        ]
+      ],
+      "elapsed_ns": {
+        "c_scalar": [
+          2750193,
+          2835042,
+          2760067,
+          2767449,
+          2669661,
+          2811178,
+          2684473
+        ],
+        "cpp_scalar": [
+          2806459,
+          2780830,
+          2686784,
+          2784765,
+          2750604,
+          2785317,
+          2811108
+        ],
+        "rust_scalar": [
+          2459477,
+          2425758,
+          2439900,
+          2440343,
+          2453708,
+          2450774,
+          2496009
+        ],
+        "c_avx2": [
+          1185276,
+          1118176,
+          1109355,
+          1222538,
+          1119200,
+          1124278,
+          1102525
+        ],
+        "cpp_avx2": [
+          1187899,
+          1090161,
+          1191070,
+          1080204,
+          1147238,
+          1069955,
+          1130562
+        ],
+        "rust_avx2": [
+          1060959,
+          843892,
+          1043663,
+          816251,
+          1207839,
+          840653,
+          1047653
+        ]
+      },
+      "median_ns": {
+        "c_scalar": 95174.72413793103,
+        "cpp_scalar": 96026.37931034483,
+        "rust_scalar": 84509.44827586207,
+        "c_avx2": 38593.10344827586,
+        "cpp_avx2": 38984.89655172414,
+        "rust_avx2": 35988.379310344826
+      }
+    },
+    {
+      "order": "232161",
+      "marker_id": 1,
+      "mix": {
+        "S": 3,
+        "M": 4,
+        "L": 3,
+        "XL": 2
+      },
+      "layers": 76,
+      "start_mm": 6398.145553157237,
+      "n_items": 216,
+      "input_sha256": "844615a1ea6fd9ef5c08dbcf8a39c772f6a828ccb92a3d67ec9fe9ab6b6a7620",
+      "checkpoint_sha256": "e88f877d0966ede859070b43047e10898303b58eccf69821c00c2f4a146c6c4a",
+      "n": 216,
+      "pairs": 23220,
+      "hits": 395,
+      "boxes_sha256": "96cb9d3531ea091b82dceae88be2ae8656edfcc7623848dd38b4f5d22085bb7f",
+      "output_sha256": "3c444fb558d1c271d9c492ad2d5cd71baa0f9a318158e3375e65e54c331720e7",
+      "passes": 87,
+      "sequence": [
+        [
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar"
+        ],
+        [
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar"
+        ],
+        [
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar"
+        ],
+        [
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar"
+        ]
+      ],
+      "elapsed_ns": {
+        "c_scalar": [
+          2697416,
+          2688739,
+          2567010,
+          2972055,
+          2790988,
+          2951366,
+          2732652
+        ],
+        "cpp_scalar": [
+          2649995,
+          2551432,
+          2685464,
+          2594432,
+          2682879,
+          2568594,
+          2856082
+        ],
+        "rust_scalar": [
+          2383717,
+          2385475,
+          2407120,
+          2444411,
+          2378369,
+          2442719,
+          2314865
+        ],
+        "c_avx2": [
+          915911,
+          894698,
+          945859,
+          898812,
+          950233,
+          1031638,
+          936116
+        ],
+        "cpp_avx2": [
+          903304,
+          935503,
+          885845,
+          929831,
+          906178,
+          927018,
+          894208
+        ],
+        "rust_avx2": [
+          975471,
+          1002905,
+          975396,
+          1015032,
+          972591,
+          995496,
+          997071
+        ]
+      },
+      "median_ns": {
+        "c_scalar": 31409.793103448275,
+        "cpp_scalar": 30459.712643678162,
+        "rust_scalar": 27419.25287356322,
+        "c_avx2": 10759.954022988506,
+        "cpp_avx2": 10415.83908045977,
+        "rust_avx2": 11442.48275862069
+      }
+    },
+    {
+      "order": "282626",
+      "marker_id": 4,
+      "mix": {
+        "S": 3,
+        "M": 3,
+        "L": 2,
+        "XL": 1
+      },
+      "layers": 62,
+      "start_mm": 9351.52113551379,
+      "n_items": 198,
+      "input_sha256": "baa7467841479e2677adcfc773c164cb4241fb8b42bc91b9d1513f1eeda2ac2b",
+      "checkpoint_sha256": "738362fff048c0d8283ebfed53b9484342165eba5c8e2ec934bb192be92c0149",
+      "n": 198,
+      "pairs": 19503,
+      "hits": 389,
+      "boxes_sha256": "17c9e0816b283c2529b85b6d70016df991f7c959a75dca42a4950e9326dff339",
+      "output_sha256": "0d347ca3e5b3c998a8374b69fd335c87dfba59449bcc46d7f98b2c2b01029531",
+      "passes": 103,
+      "sequence": [
+        [
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar"
+        ],
+        [
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar"
+        ],
+        [
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar"
+        ],
+        [
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar"
+        ]
+      ],
+      "elapsed_ns": {
+        "c_scalar": [
+          2820331,
+          2798461,
+          2595689,
+          2550661,
+          2637495,
+          2535527,
+          2843649
+        ],
+        "cpp_scalar": [
+          2610777,
+          2514126,
+          2798784,
+          2692566,
+          2759341,
+          2663865,
+          2784218
+        ],
+        "rust_scalar": [
+          2202368,
+          2212825,
+          2163057,
+          2346559,
+          2300916,
+          2294913,
+          2263696
+        ],
+        "c_avx2": [
+          970356,
+          967670,
+          948434,
+          970435,
+          901171,
+          961837,
+          905336
+        ],
+        "cpp_avx2": [
+          983605,
+          945861,
+          969598,
+          946345,
+          1042607,
+          967521,
+          983882
+        ],
+        "rust_avx2": [
+          1066927,
+          1037184,
+          1083177,
+          1025358,
+          1052992,
+          1027137,
+          1057907
+        ]
+      },
+      "median_ns": {
+        "c_scalar": 25606.747572815533,
+        "cpp_scalar": 26141.417475728154,
+        "rust_scalar": 21977.631067961163,
+        "c_avx2": 9338.223300970874,
+        "cpp_avx2": 9413.57281553398,
+        "rust_avx2": 10223.223300970874
+      }
+    },
+    {
+      "order": "44720",
+      "marker_id": 4,
+      "mix": {
+        "S": 4,
+        "M": 3,
+        "L": 3,
+        "XL": 2
+      },
+      "layers": 40,
+      "start_mm": 15483.889010464094,
+      "n_items": 228,
+      "input_sha256": "777e32a27ff2253d96ce96dd5792c890ee5969177f1bd70fd389648b492898bc",
+      "checkpoint_sha256": "1a38674221acd9f332310b5db7477e66852e86c413fb5a3c9a95664e400c1011",
+      "n": 228,
+      "pairs": 25878,
+      "hits": 416,
+      "boxes_sha256": "91e751bc721e2f513e14d0fcfbfea589e4c3566e63c0a8d144661229a48f77d4",
+      "output_sha256": "3f013cc644af67f9d7ab4fc1f7b2a93e455ffa587f23b8d1a6e7dd991a661b96",
+      "passes": 78,
+      "sequence": [
+        [
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2"
+        ],
+        [
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2"
+        ],
+        [
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2"
+        ],
+        [
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2"
+        ]
+      ],
+      "elapsed_ns": {
+        "c_scalar": [
+          2508627,
+          2621834,
+          2522851,
+          2654882,
+          2634152,
+          2632659,
+          2634375
+        ],
+        "cpp_scalar": [
+          2616731,
+          2522516,
+          2542599,
+          2543479,
+          2581564,
+          2528300,
+          2457108
+        ],
+        "rust_scalar": [
+          2248063,
+          2305084,
+          2233005,
+          2297232,
+          2227267,
+          2293160,
+          2256591
+        ],
+        "c_avx2": [
+          793804,
+          769750,
+          788284,
+          731991,
+          845222,
+          741362,
+          894284
+        ],
+        "cpp_avx2": [
+          806735,
+          972930,
+          809875,
+          928738,
+          782954,
+          786926,
+          903093
+        ],
+        "rust_avx2": [
+          838145,
+          830816,
+          822404,
+          827773,
+          827785,
+          825257,
+          827626
+        ]
+      },
+      "median_ns": {
+        "c_scalar": 33752.03846153846,
+        "cpp_scalar": 32597.423076923078,
+        "rust_scalar": 28930.653846153848,
+        "c_avx2": 10106.205128205129,
+        "cpp_avx2": 10383.01282051282,
+        "rust_avx2": 10612.47435897436
+      }
+    },
+    {
+      "order": "54304",
+      "marker_id": 7,
+      "mix": {
+        "S": 13,
+        "M": 0,
+        "L": 9,
+        "XL": 0
+      },
+      "layers": 23,
+      "start_mm": 14591.95763776342,
+      "n_items": 462,
+      "input_sha256": "e8d4e8af7b00fa592f5d812d1a7f565dcc635c2450db93fe25654c41e9c315d9",
+      "checkpoint_sha256": "ddd29b13edab592fadf1b40a91782ce20a388d549b24fc65ab717e291352ee96",
+      "n": 462,
+      "pairs": 106491,
+      "hits": 733,
+      "boxes_sha256": "e48ec159462ae5e5b69609996214125630aafc418daff3a72b3b539c90465add",
+      "output_sha256": "950aa3d38f47886cdd682cd62900c5c9d1c88ee3fcc3ed46fa1d2a66f8c5f922",
+      "passes": 19,
+      "sequence": [
+        [
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2"
+        ],
+        [
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2"
+        ],
+        [
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2"
+        ],
+        [
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2"
+        ],
+        [
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2"
+        ],
+        [
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2"
+        ],
+        [
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2"
+        ],
+        [
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2"
+        ]
+      ],
+      "elapsed_ns": {
+        "c_scalar": [
+          2912750,
+          2840132,
+          2845436,
+          2859582,
+          2890753,
+          2840094,
+          2864698
+        ],
+        "cpp_scalar": [
+          2887608,
+          2921584,
+          2923177,
+          2919194,
+          2931400,
+          2919107,
+          2910562
+        ],
+        "rust_scalar": [
+          2566843,
+          2540212,
+          2558277,
+          2523637,
+          2538050,
+          2525165,
+          2552720
+        ],
+        "c_avx2": [
+          1290677,
+          1079630,
+          1317473,
+          1123585,
+          1327990,
+          1170163,
+          1275080
+        ],
+        "cpp_avx2": [
+          1237848,
+          1295872,
+          1102439,
+          1272124,
+          1115536,
+          1274291,
+          1109544
+        ],
+        "rust_avx2": [
+          1302321,
+          1430816,
+          1510264,
+          1415097,
+          1312536,
+          1416610,
+          1296550
+        ]
+      },
+      "median_ns": {
+        "c_scalar": 150504.31578947368,
+        "cpp_scalar": 153641.7894736842,
+        "rust_scalar": 133695.36842105264,
+        "c_avx2": 67109.47368421052,
+        "cpp_avx2": 65149.89473684211,
+        "rust_avx2": 74478.78947368421
+      }
+    },
+    {
+      "order": "9968",
+      "marker_id": 2,
+      "mix": {
+        "S": 2,
+        "M": 3,
+        "L": 3,
+        "XL": 2
+      },
+      "layers": 80,
+      "start_mm": 9082.872782145265,
+      "n_items": 200,
+      "input_sha256": "36a5807b7ab4a71b3dc03960b2e8c33d329fce12b135687d15ca008c25b2b474",
+      "checkpoint_sha256": "f89c145b2a37cd2fb7ac58f27d4aeed7927dd984652f43b937e4fd6c63faba14",
+      "n": 200,
+      "pairs": 19900,
+      "hits": 399,
+      "boxes_sha256": "a024fd023e2c599d8d7adb65f69f16ed1ccef7a88af759d78209c352d760d41c",
+      "output_sha256": "4d2219e4eb8223dff8b9b140df1aba85ae098eab149c5aa42420026b06ba8519",
+      "passes": 101,
+      "sequence": [
+        [
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2"
+        ],
+        [
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2"
+        ],
+        [
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2"
+        ],
+        [
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2"
+        ],
+        [
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2"
+        ],
+        [
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2"
+        ],
+        [
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2"
+        ],
+        [
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2"
+        ]
+      ],
+      "elapsed_ns": {
+        "c_scalar": [
+          2516042,
+          2459542,
+          2786532,
+          2475192,
+          2540891,
+          2468174,
+          2727809
+        ],
+        "cpp_scalar": [
+          2731974,
+          2724189,
+          2586347,
+          2492685,
+          2792841,
+          2514530,
+          2561237
+        ],
+        "rust_scalar": [
+          2330606,
+          2223330,
+          2260898,
+          2325329,
+          2324142,
+          2308914,
+          2261610
+        ],
+        "c_avx2": [
+          929129,
+          893006,
+          908923,
+          869409,
+          878004,
+          897180,
+          855329
+        ],
+        "cpp_avx2": [
+          873544,
+          903244,
+          849941,
+          902538,
+          874983,
+          905175,
+          823000
+        ],
+        "rust_avx2": [
+          987455,
+          954750,
+          985696,
+          932034,
+          973879,
+          931344,
+          984592
+        ]
+      },
+      "median_ns": {
+        "c_scalar": 24911.30693069307,
+        "cpp_scalar": 25607.396039603962,
+        "rust_scalar": 22860.534653465347,
+        "c_avx2": 8841.643564356436,
+        "cpp_avx2": 8663.198019801981,
+        "rust_avx2": 9642.366336633664
+      }
+    },
+    {
+      "order": "IN51",
+      "marker_id": 3,
+      "mix": {
+        "S": 3,
+        "M": 3,
+        "L": 3,
+        "XL": 2
+      },
+      "layers": 38,
+      "start_mm": 13395.078731025087,
+      "n_items": 253,
+      "input_sha256": "76e38a2f8e67686f5a4d14c18f6ad39b1df0333048d6df8b9053ad3d3f57c2d3",
+      "checkpoint_sha256": "d4f2df9868791178597f88f0767e37fc0e8330a2902d62fccbd44e8460379302",
+      "n": 253,
+      "pairs": 31878,
+      "hits": 373,
+      "boxes_sha256": "d52a58c67ff92057457ee8faf6321f8f19332eb9af13aca574b4ee795c3ea78d",
+      "output_sha256": "376f162b3d99cffb0befb9290ee30b20622378f1a78431e08939fd1c79a5ae34",
+      "passes": 63,
+      "sequence": [
+        [
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2"
+        ],
+        [
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2"
+        ],
+        [
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2"
+        ],
+        [
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2"
+        ]
+      ],
+      "elapsed_ns": {
+        "c_scalar": [
+          2654867,
+          2784343,
+          2677646,
+          2771192,
+          2657963,
+          2656097,
+          2606373
+        ],
+        "cpp_scalar": [
+          2656045,
+          2768008,
+          2613402,
+          2686293,
+          2626300,
+          2750545,
+          2657419
+        ],
+        "rust_scalar": [
+          2407344,
+          2267560,
+          2363638,
+          2423131,
+          2363175,
+          2296361,
+          2387669
+        ],
+        "c_avx2": [
+          921205,
+          939240,
+          863895,
+          855437,
+          875404,
+          1047028,
+          877881
+        ],
+        "cpp_avx2": [
+          909787,
+          780929,
+          903154,
+          798092,
+          869827,
+          788481,
+          894738
+        ],
+        "rust_avx2": [
+          958660,
+          903225,
+          945670,
+          885917,
+          936024,
+          875916,
+          935156
+        ]
+      },
+      "median_ns": {
+        "c_scalar": 42189.88888888889,
+        "cpp_scalar": 42181.25396825397,
+        "rust_scalar": 37518.06349206349,
+        "c_avx2": 13934.619047619048,
+        "cpp_avx2": 13806.777777777777,
+        "rust_avx2": 14843.746031746032
+      }
+    },
+    {
+      "order": "PPJ-QJM-002-100CT",
+      "marker_id": 4,
+      "mix": {
+        "S": 3,
+        "M": 4,
+        "L": 3,
+        "XL": 2
+      },
+      "layers": 71,
+      "start_mm": 8469.28595849939,
+      "n_items": 168,
+      "input_sha256": "833f73a41409a411399f7685b26e4cbe7374fa5bd6170501cb2f1888e4c0bfbe",
+      "checkpoint_sha256": "6abe6cbff05fa216d60a00d8fffbed1a53819462621bf2fe5e4a3cfa8c2d567b",
+      "n": 168,
+      "pairs": 14028,
+      "hits": 283,
+      "boxes_sha256": "3779ee611acf435af7017a6da4a068e9bf78a2c7de5adf0ab4c642be2a6db5ab",
+      "output_sha256": "c1e609fbc0845c077eb4fc8d6306effb483c7acf96a5fee3be317e6395333dc0",
+      "passes": 143,
+      "sequence": [
+        [
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar"
+        ],
+        [
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar"
+        ],
+        [
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar"
+        ],
+        [
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar"
+        ],
+        [
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar"
+        ]
+      ],
+      "elapsed_ns": {
+        "c_scalar": [
+          2455094,
+          2839014,
+          2642677,
+          2611489,
+          2391501,
+          2798151,
+          2460173
+        ],
+        "cpp_scalar": [
+          2548139,
+          2431418,
+          2481420,
+          2453205,
+          2834036,
+          2721030,
+          2859298
+        ],
+        "rust_scalar": [
+          2333524,
+          2219455,
+          2303834,
+          2266339,
+          2221224,
+          2195380,
+          2266762
+        ],
+        "c_avx2": [
+          1198359,
+          1213910,
+          1214988,
+          1233909,
+          1262943,
+          1230066,
+          1275112
+        ],
+        "cpp_avx2": [
+          1194994,
+          1197581,
+          1157293,
+          1184121,
+          1178716,
+          1188672,
+          1175720
+        ],
+        "rust_avx2": [
+          1292123,
+          1307493,
+          1259738,
+          1298034,
+          1272944,
+          1308512,
+          1261525
+        ]
+      },
+      "median_ns": {
+        "c_scalar": 18262.16083916084,
+        "cpp_scalar": 17819.153846153848,
+        "rust_scalar": 15848.524475524475,
+        "c_avx2": 8601.86013986014,
+        "cpp_avx2": 8280.566433566433,
+        "rust_avx2": 9035.825174825175
+      }
+    },
+    {
+      "order": "V3207-BLUE",
+      "marker_id": 4,
+      "mix": {
+        "S": 2,
+        "M": 3,
+        "L": 4,
+        "XL": 3
+      },
+      "layers": 64,
+      "start_mm": 8068.427718080553,
+      "n_items": 216,
+      "input_sha256": "96207ee913b0d4825cc9ad51361398feb7748857aa71017a4a0fc089fdf1d0e6",
+      "checkpoint_sha256": "bdced0b77b8dedc6848cb3ce2e874f1676c500bc31be7e26e5b6588f623f1e69",
+      "n": 216,
+      "pairs": 23220,
+      "hits": 350,
+      "boxes_sha256": "dbbce3eecd44e53b06528b24089ab0ecd37337749ff18398cb3751cb38c6ecdf",
+      "output_sha256": "2e73a64cf5383535b7f00967694951742edaf75728dcbce285238aefe45deb11",
+      "passes": 87,
+      "sequence": [
+        [
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar"
+        ],
+        [
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar"
+        ],
+        [
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar"
+        ],
+        [
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar"
+        ]
+      ],
+      "elapsed_ns": {
+        "c_scalar": [
+          2689816,
+          2798214,
+          2929370,
+          2879168,
+          2914598,
+          2910691,
+          2882850
+        ],
+        "cpp_scalar": [
+          2856684,
+          2762582,
+          2937125,
+          2605246,
+          2697383,
+          2631583,
+          2665825
+        ],
+        "rust_scalar": [
+          2228136,
+          2376368,
+          2312239,
+          2461510,
+          2374927,
+          2450450,
+          2315399
+        ],
+        "c_avx2": [
+          873825,
+          866149,
+          817147,
+          1011753,
+          825762,
+          864332,
+          836531
+        ],
+        "cpp_avx2": [
+          889095,
+          868023,
+          892899,
+          854504,
+          916243,
+          858744,
+          988242
+        ],
+        "rust_avx2": [
+          945289,
+          925683,
+          936622,
+          926038,
+          934926,
+          929092,
+          930037
+        ]
+      },
+      "median_ns": {
+        "c_scalar": 33136.206896551725,
+        "cpp_scalar": 31004.402298850575,
+        "rust_scalar": 27298.011494252874,
+        "c_avx2": 9934.850574712644,
+        "cpp_avx2": 10219.48275862069,
+        "rust_avx2": 10690.080459770115
+      }
+    },
+    {
+      "order": "Z80252",
+      "marker_id": 6,
+      "mix": {
+        "S": 3,
+        "M": 2,
+        "L": 2,
+        "XL": 1
+      },
+      "layers": 122,
+      "start_mm": 4320.632434848692,
+      "n_items": 184,
+      "input_sha256": "acfc13d7c8812f13f6a802e8fa95ea96f603931b72eb101bf92bce28d74b81a0",
+      "checkpoint_sha256": "bd1e610abca4e05330d8f5e5c49f7b7780fe09811ce880594ca48d013a74d046",
+      "n": 184,
+      "pairs": 16836,
+      "hits": 300,
+      "boxes_sha256": "de5addc291064fccb70533a09d56703dfdffbeb09924c0ba727fd73465eab887",
+      "output_sha256": "c398dbe80ab351f896cde085c793105cf1604ec413189dc234b39ca99d6234c2",
+      "passes": 119,
+      "sequence": [
+        [
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2"
+        ],
+        [
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2"
+        ],
+        [
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2"
+        ],
+        [
+          "c_avx2",
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar"
+        ],
+        [
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2",
+          "c_avx2"
+        ]
+      ],
+      "elapsed_ns": {
+        "c_scalar": [
+          2788035,
+          2817238,
+          2545747,
+          2792696,
+          2571957,
+          2822192,
+          2807013
+        ],
+        "cpp_scalar": [
+          2822528,
+          2564998,
+          2711951,
+          2551028,
+          2631817,
+          2559563,
+          2487190
+        ],
+        "rust_scalar": [
+          2219024,
+          2187247,
+          2150025,
+          2233455,
+          2124389,
+          2322639,
+          2278419
+        ],
+        "c_avx2": [
+          1069009,
+          981462,
+          1071728,
+          993251,
+          1075745,
+          990987,
+          1070392
+        ],
+        "cpp_avx2": [
+          1045594,
+          1043212,
+          1104397,
+          1029618,
+          1049908,
+          1027303,
+          1040160
+        ],
+        "rust_avx2": [
+          1152320,
+          1149168,
+          1132420,
+          1131586,
+          1119588,
+          1138560,
+          1132046
+        ]
+      },
+      "median_ns": {
+        "c_scalar": 23468.03361344538,
+        "cpp_scalar": 21554.605042016807,
+        "rust_scalar": 18647.26050420168,
+        "c_avx2": 8983.268907563026,
+        "cpp_avx2": 8766.487394957983,
+        "rust_avx2": 9516.134453781513
+      }
+    },
+    {
+      "order": "dev3-105-pcs",
+      "marker_id": 1,
+      "mix": {
+        "S": 0,
+        "M": 14,
+        "L": 0,
+        "XL": 0
+      },
+      "layers": 5,
+      "start_mm": 5290.015,
+      "n_items": 56,
+      "input_sha256": "525d58f723739c8969347b5d718049a4c8f1d5b8679a434d30f5061d7ec18f70",
+      "checkpoint_sha256": "c0b686db018de9af091cdbd8a5985cb773d554a1b41744b32157710ce1a9f5c7",
+      "n": 56,
+      "pairs": 1540,
+      "hits": 25,
+      "boxes_sha256": "0a62857eafe974626b0d36b8ef998d67ec923304409ce289f2e552280f16ae1b",
+      "output_sha256": "13938920445adc88fa99accf7593180f2d1619d1a4a77ac8ecac2b06480adc9e",
+      "passes": 1299,
+      "sequence": [
+        [
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2"
+        ],
+        [
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2"
+        ],
+        [
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2"
+        ],
+        [
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2"
+        ],
+        [
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2"
+        ],
+        [
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2"
+        ],
+        [
+          "c_avx2",
+          "rust_scalar",
+          "cpp_scalar",
+          "c_scalar",
+          "rust_avx2",
+          "cpp_avx2"
+        ],
+        [
+          "cpp_avx2",
+          "rust_avx2",
+          "c_scalar",
+          "cpp_scalar",
+          "rust_scalar",
+          "c_avx2"
+        ]
+      ],
+      "elapsed_ns": {
+        "c_scalar": [
+          2455712,
+          2400586,
+          2424305,
+          2419927,
+          2417941,
+          2325703,
+          2323846
+        ],
+        "cpp_scalar": [
+          2419204,
+          2338383,
+          2426985,
+          2342958,
+          2416535,
+          2484571,
+          2355245
+        ],
+        "rust_scalar": [
+          2297853,
+          2293061,
+          2297365,
+          2124544,
+          2288011,
+          2070806,
+          2302436
+        ],
+        "c_avx2": [
+          1706126,
+          1698589,
+          1684462,
+          1698641,
+          1681533,
+          1691365,
+          1691929
+        ],
+        "cpp_avx2": [
+          1704188,
+          1689556,
+          1682256,
+          1687842,
+          1684423,
+          1679534,
+          1689394
+        ],
+        "rust_avx2": [
+          1824430,
+          1819779,
+          1825896,
+          1832228,
+          1827421,
+          1830177,
+          1824433
+        ]
+      },
+      "median_ns": {
+        "c_scalar": 1861.3864511162433,
+        "cpp_scalar": 1860.3040800615859,
+        "rust_scalar": 1765.2509622786758,
+        "c_avx2": 1302.4857582755967,
+        "cpp_avx2": 1299.339491916859,
+        "rust_avx2": 1405.6166281755197
+      }
+    }
+  ],
+  "summary": {
+    "c_scalar": {
+      "ns_11": 480276.60268506315,
+      "vs_cpp_scalar": 0.9971208977867475,
+      "vs_cpp_same_isa": 0.9971208977867475
+    },
+    "cpp_scalar": {
+      "ns_11": 478893.8372552992,
+      "vs_cpp_scalar": 1.0,
+      "vs_cpp_same_isa": 1.0
+    },
+    "rust_scalar": {
+      "ns_11": 420470.0000663795,
+      "vs_cpp_scalar": 1.1389488838197646,
+      "vs_cpp_same_isa": 1.1389488838197646
+    },
+    "c_avx2": {
+      "ns_11": 187505.68757703778,
+      "vs_cpp_scalar": 2.554022992281463,
+      "vs_cpp_same_isa": 0.9886797050118752
+    },
+    "cpp_avx2": {
+      "ns_11": 185383.06788171455,
+      "vs_cpp_scalar": 2.5832663291604496,
+      "vs_cpp_same_isa": 1.0
+    },
+    "rust_avx2": {
+      "ns_11": 197879.11828752697,
+      "vs_cpp_scalar": 2.4201332682281596,
+      "vs_cpp_same_isa": 0.9368500804230636
+    }
+  }
+}

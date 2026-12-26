@@ -337,6 +337,24 @@ struct Energy {
         explicit Step(int n):dx(n),dg(n),scale(0),alpha(0){}
     };
 
+#ifdef IU_E_RING
+    // Retain the eight vector pairs across iterations. Discard the oldest
+    // *before* checking curvature, just like pop_front/emplace/pop_back.
+    struct History {
+        vector<Step> pool;
+        int first=0,used=0;
+        History() { pool.reserve(8); }
+        Step& operator[](int i) { return pool[(first+i)&7]; }
+        int size() const { return used; }
+        void pop_front() { first=(first+1)&7; --used; }
+        void pop_back() { --used; }
+        Step& emplace_back(int n) {
+            if (used==int(pool.size())) pool.emplace_back(n);
+            return (*this)[used++];
+        }
+    };
+#endif
+
     // Limited-memory BFGS with a backtracking line search. A nonconvex
     // overlap penalty is deliberately kept separate from the feasibility gate.
     double solve(Layout& out,int iterations) {
@@ -344,16 +362,33 @@ struct Energy {
         for (int i=0;i<n;++i) x[i]=a[i].p;
         double loss=(*this)(x,g), step=.25;
         int flat=0;
+#ifdef IU_E_RING
+        History history;
+#else
         std::deque<Step> history;
+#endif
         for (int iter=0; iter<iterations && loss>1e-12; ++iter) {
             if (iter%8==0 && search.expired()) break;
             d=g;
+#ifdef IU_E_RING
+            for (int j=int(history.size())-1;j>=0;--j) {
+                auto& h=history[j];
+                h.alpha=h.scale*inner(d,h.dx);
+                add(d,h.dg,-h.alpha);
+            }
+            for (V& p:d) p=p*step;
+            for (int j=0;j<int(history.size());++j) {
+                auto& h=history[j];
+                add(d,h.dx,h.alpha-h.scale*inner(d,h.dg));
+            }
+#else
             for (auto it=history.rbegin();it!=history.rend();++it) {
                 it->alpha=it->scale*inner(d,it->dx);
                 add(d,it->dg,-it->alpha);
             }
             for (V& p:d) p=p*step;
             for (auto& h:history) add(d,h.dx,h.alpha-h.scale*inner(d,h.dg));
+#endif
             double descent=inner(d,g);
             if (!(descent>1e-15)) break;
             double next=loss, k=1.;

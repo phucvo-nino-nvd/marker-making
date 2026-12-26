@@ -23,7 +23,7 @@ def pool(points):
                 length_m=math.fsum(p["length_mm"] for p in points)/1000)
 
 
-def inspect(args):
+def inspect(args, *, hybrid=False):
     from order_profile.verify import _case
     root, seed, name, tag, budget, exit_s = args
     path = root / str(seed) / tag / name
@@ -39,7 +39,7 @@ def inspect(args):
     if any(a["u"] > b["u"] + 1.e-8 for a,b in zip(events,events[1:])):
         raise ValueError(f"Non-monotonic result {path}")
     stats = trace["stats"]
-    if stats.get("gpu_layouts",0) and not tag.startswith("gpu-"):
+    if stats.get("gpu_layouts",0) and not (tag.startswith("gpu-") or hybrid):
         raise ValueError(f"Unexpected GPU usage {path}")
     main = trace["timing"]["main"]
     w = trace["timing"]["workers"]

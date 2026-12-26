@@ -29,8 +29,8 @@ def use_reference(path):
     verify.checker=module
 
 
-def check_case(args):
-    row=inspect(args)
+def check_case(args, *, hybrid=False):
+    row=inspect(args, hybrid=hybrid)
     folder,s,n,arm,_,_=args
     tr=load(folder/str(s)/arm/n/"trace.json")
     stats=tr["stats"]

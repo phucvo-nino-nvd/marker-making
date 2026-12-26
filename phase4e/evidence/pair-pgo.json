@@ -1,0 +1,169 @@
+{
+  "mode": "pgo",
+  "source": {
+    "kernel.cpp": "cb75a0cbf612408988d3bd4e08a74ab49c3b955375e456bbfdad83bb0fe9eabe",
+    "alns.hpp": "a346cb46774e09926e523a5e263617ebbab193a15256c95af7d0e2499e74c70b",
+    "assign.hpp": "9cceb87ade02749dc9f0e2a76afb471bd5b647e5e8dc97c8d85f83bde36da127",
+    "compact4.hpp": "400a3f7ba9cda5c30ed2ff3b3c2a806339ae3d239fb24596528091685eaed0c7",
+    "escape4d.hpp": "98478fddc3bbfb8424bca621079d0b09561685ff8f85a5ba604970b28da8a273",
+    "guided.hpp": "40bb55606d59e677aa978225659ac60280c12a1d519db3a56574c6be9f61d619",
+    "improve.hpp": "044f56c54404a7ba42cbc5062474f01c457199ca3ce8e0e84d6a6bc49b31efa4",
+    "place.hpp": "a1179e62894ae439b41550eefae31ea36e2ddbd6e39af1fd528fdc9850692545",
+    "profile.hpp": "a93a688abebd6376d3fb828d8077accea872914eb1cbae769af1dea17d79ef55",
+    "relax.hpp": "0233516cbe74b3203d64ef739c5ab1b3d94c6c19935c526cbe4e4c410cd57497",
+    "rows.hpp": "36bdd5e55090868faeaf0a98bf435f7e7e558b40773e512cc1f8aa6636df147c",
+    "population/grid.hpp": "e54e015eaed6c895e7677ead9f94ea8d348c6b479ded397704243a5e16c20d41",
+    "population/kernel.cpp": "aaa40a5df805b4f370489a2c2f156667ff5b3bc66623d41644f91054346390fd",
+    "population/repair.cpp": "21357fa2ecbca87614f52b46aa1bdfec08e63d7fbe355467444326141c2a3bb7"
+  },
+  "defines": [
+    "-DIU_C_CPU"
+  ],
+  "compiler": "c++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+  "binaries": {
+    "libcutting.so": "b7c01808f4b448a4f14bff3ce951836f7a090ec47912c4789752643faf3a0058",
+    "libpopulation.so": "286daea1554d87811ef0583f0349aeab48a4c2a9d31600274dda02b651e3b813"
+  },
+  "cpu_pair_sha256": "657f93bc323e81565b319c20ed0bdd11a7b1f921aee4b202baca1036d0f2743c",
+  "commands": {
+    "libcutting.so": [
+      "c++",
+      "-std=c++17",
+      "-O3",
+      "-DNDEBUG",
+      "-Wall",
+      "-Wextra",
+      "-fPIC",
+      "-shared",
+      "-pthread",
+      "-DIU_C_CPU",
+      "-fprofile-use=/home/ubuntu/work/pairs4c/pgo/counters",
+      "-Werror=missing-profile",
+      "kernel.cpp",
+      "-o",
+      "/home/ubuntu/work/pairs4c/pgo/libcutting.so"
+    ],
+    "libpopulation.so": [
+      "c++",
+      "-std=c++17",
+      "-O3",
+      "-DNDEBUG",
+      "-Wall",
+      "-Wextra",
+      "-fPIC",
+      "-shared",
+      "-pthread",
+      "-march=native",
+      "-DIU_C_CPU",
+      "population/repair.cpp",
+      "-o",
+      "/home/ubuntu/work/pairs4c/cpu/libpopulation.so"
+    ]
+  },
+  "generate": [
+    "c++",
+    "-std=c++17",
+    "-O3",
+    "-DNDEBUG",
+    "-Wall",
+    "-Wextra",
+    "-fPIC",
+    "-shared",
+    "-pthread",
+    "-DIU_C_CPU",
+    "-fprofile-generate=/home/ubuntu/work/pairs4c/pgo/counters",
+    "kernel.cpp",
+    "-o",
+    "/home/ubuntu/work/pairs4c/pgo/libcutting.so"
+  ],
+  "training_binary_sha256": "72bb6f940bea11cf46c2354e999d04cb8f449d755acf2136fa3b5618a7ec7e92",
+  "counters": {
+    "counters/home/ubuntu/work/pairs4c/pgo/libcutting.so-kernel.gcda": "a0b08b1a8d04052818afc9cb4807fadba10c03781e96b0da0b494cb31fed2182"
+  },
+  "training": {
+    "recipe": {
+      "seed": 941,
+      "style": 14,
+      "levels": 24,
+      "checkpoint": 45,
+      "escape": "on"
+    },
+    "orders": {
+      "228": {
+        "marker_id": 3,
+        "mix": {
+          "S": 0,
+          "M": 0,
+          "L": 10,
+          "XL": 7
+        },
+        "layers": 18,
+        "start_mm": 16405.456060482607,
+        "n_items": 374,
+        "input_sha256": "544add877394caf26a58460c6369c9cd50e2b075afb8c7cd7986ae63d985311e",
+        "checkpoint_sha256": "342b4534b8b15aec367b2f8285e9cb3a5e1de3f33729a1211ec7d75e2dcd24b5",
+        "checker_valid": true,
+        "stats": {
+          "calls": 1,
+          "seconds": 1.3221534029999589,
+          "probes": 29920,
+          "pairs": 1018610,
+          "profiles": 2063,
+          "evals": 3413
+        },
+        "pose_sha256": "fb820b5142401ed45364eb7228f67448ac3876a537146d9250b4eaf4e8be5a5f"
+      },
+      "IN51": {
+        "marker_id": 3,
+        "mix": {
+          "S": 3,
+          "M": 3,
+          "L": 3,
+          "XL": 2
+        },
+        "layers": 38,
+        "start_mm": 13395.078731025087,
+        "n_items": 253,
+        "input_sha256": "76e38a2f8e67686f5a4d14c18f6ad39b1df0333048d6df8b9053ad3d3f57c2d3",
+        "checkpoint_sha256": "d4f2df9868791178597f88f0767e37fc0e8330a2902d62fccbd44e8460379302",
+        "checker_valid": true,
+        "stats": {
+          "calls": 1,
+          "seconds": 1.264614918999996,
+          "probes": 26808,
+          "pairs": 661730,
+          "profiles": 13907,
+          "evals": 3467
+        },
+        "pose_sha256": "e24dd3fb804b2dfc2048a32a896aa34c85840ef7c8485de9503022b0c47cb23b"
+      },
+      "Z80252": {
+        "marker_id": 6,
+        "mix": {
+          "S": 3,
+          "M": 2,
+          "L": 2,
+          "XL": 1
+        },
+        "layers": 122,
+        "start_mm": 4320.632434848692,
+        "n_items": 184,
+        "input_sha256": "acfc13d7c8812f13f6a802e8fa95ea96f603931b72eb101bf92bce28d74b81a0",
+        "checkpoint_sha256": "bd1e610abca4e05330d8f5e5c49f7b7780fe09811ce880594ca48d013a74d046",
+        "checker_valid": true,
+        "stats": {
+          "calls": 1,
+          "seconds": 0.8838429799999972,
+          "probes": 21254,
+          "pairs": 298647,
+          "profiles": 10459,
+          "evals": 4041
+        },
+        "pose_sha256": "d25e4dbdb40ec977fee016ec794dd27be384949ddea8f04b798f1dcfe33563bd"
+      }
+    },
+    "driver_sha256": "2597aa363d2754fc36a7d9c5c83ef8832f9cb0d14a2501c5aaea3cca56e0c51b"
+  },
+  "training_sha256": "0a7bce8dd297aef272ec0d83a77d9bbb099c6d68cffbb3b646b1e8e8667cf25d",
+  "build_seconds": 21.730889289999993
+}

@@ -269,6 +269,9 @@ class Duet:
             child.stdin.close()
             proposal = None
             kind = "native"
+            strategy = getattr(getattr(p, "focus", None), "strategy", None)
+            adaptive = strategy.duet if strategy is not None else None
+            pending = None
             research = getattr(p, "research", None)
             plateau = research.plateau(mix) if research is not None else None
             k = 0
@@ -277,6 +280,9 @@ class Duet:
                 if proposal and len(proposal) == len(items):
                     batch.append((proposal, kind))
                 self._ranked(mix, batch, until)
+                if pending:
+                    adaptive.record(p, mix, *pending, "duet")
+                    pending = None
                 if queue.eof:
                     try:
                         rc = child.wait(timeout=max(0., min(.010, until - time.monotonic())))
@@ -294,11 +300,18 @@ class Duet:
                 use_chain = plateau is not None and plateau.choose(
                     k, p.lengths[mix], time.monotonic(), dt)
                 kind = "pulse" if use_chain else "native"
-                if use_chain:
+                style = 18 if use_chain else (12 if k % 6 == 0 else 14)
+                layers = dict(p.warm).get(mix) if adaptive and not use_chain else None
+                if layers:
+                    style = adaptive.choose(style, stats)
+                    before = p.lengths[mix]
+                if use_chain or layers:
                     started = time.monotonic()
                 proposal = search.workers[0].search(
-                    items, p.rng.getrandbits(63), 18 if use_chain else (12 if k % 6 == 0 else 14),
+                    items, p.rng.getrandbits(63), style,
                     9 if use_chain else 48, dt, p.cols[mix].poses)
+                if layers:
+                    pending = layers, before, proposal, style, time.monotonic() - started
                 if use_chain:
                     stats["extra_pulse_calls"] += 1
                     stats["extra_pulse_s"] += time.monotonic() - started

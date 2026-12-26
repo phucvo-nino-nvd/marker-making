@@ -1,0 +1,1524 @@
+{
+  "escape+pack": {
+    "228": {},
+    "232161": {},
+    "282626": {},
+    "44720": {},
+    "54304": {},
+    "9968": {},
+    "IN51": {},
+    "PPJ-QJM-002-100CT": {},
+    "V3207-BLUE": {},
+    "Z80252": {},
+    "dev3-105-pcs": {}
+  },
+  "escape+place": {
+    "228": {
+      "gpu": {
+        "actual": "placement",
+        "requested_ok": true,
+        "population": {
+          "layouts": 0,
+          "launches": 0,
+          "batch_s": 0,
+          "cpu_layouts": 220,
+          "max_overrun_s": 0,
+          "acquired": 0,
+          "released": 0,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 949,
+          "success": 949,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 1339,
+          "h2d_bytes": 85491080,
+          "d2h_bytes": 12859104,
+          "gpu_us": 1060129
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 103,
+        "acquired": 32
+      }
+    },
+    "232161": {
+      "gpu": {
+        "actual": "placement",
+        "requested_ok": true,
+        "population": {
+          "layouts": 0,
+          "launches": 0,
+          "batch_s": 0,
+          "cpu_layouts": 781,
+          "max_overrun_s": 0,
+          "acquired": 0,
+          "released": 0,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 1160,
+          "success": 1160,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 1646,
+          "h2d_bytes": 109919416,
+          "d2h_bytes": 13704600,
+          "gpu_us": 1382271
+        },
+        "reasons": [],
+        "slot": 0,
+        "busy": 90,
+        "acquired": 34
+      }
+    },
+    "282626": {
+      "gpu": {
+        "actual": "placement",
+        "requested_ok": true,
+        "population": {
+          "layouts": 0,
+          "launches": 0,
+          "batch_s": 0,
+          "cpu_layouts": 396,
+          "max_overrun_s": 0,
+          "acquired": 0,
+          "released": 0,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 1083,
+          "success": 1083,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 4462,
+          "h2d_bytes": 358161888,
+          "d2h_bytes": 13032912,
+          "gpu_us": 1585123
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 113,
+        "acquired": 34
+      }
+    },
+    "44720": {
+      "gpu": {
+        "actual": "placement",
+        "requested_ok": true,
+        "population": {
+          "layouts": 0,
+          "launches": 0,
+          "batch_s": 0,
+          "cpu_layouts": 591,
+          "max_overrun_s": 0,
+          "acquired": 0,
+          "released": 0,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 433,
+          "success": 433,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 2657,
+          "h2d_bytes": 196002248,
+          "d2h_bytes": 3767856,
+          "gpu_us": 827386
+        },
+        "reasons": [],
+        "slot": 0,
+        "busy": 358,
+        "acquired": 90
+      }
+    },
+    "54304": {
+      "gpu": {
+        "actual": "placement",
+        "requested_ok": true,
+        "population": {
+          "layouts": 0,
+          "launches": 0,
+          "batch_s": 0,
+          "cpu_layouts": 377,
+          "max_overrun_s": 0,
+          "acquired": 0,
+          "released": 0,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 533,
+          "success": 533,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 495,
+          "h2d_bytes": 23999432,
+          "d2h_bytes": 4904472,
+          "gpu_us": 646203
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 102,
+        "acquired": 18
+      }
+    },
+    "9968": {
+      "gpu": {
+        "actual": "placement",
+        "requested_ok": true,
+        "population": {
+          "layouts": 0,
+          "launches": 0,
+          "batch_s": 0,
+          "cpu_layouts": 679,
+          "max_overrun_s": 0,
+          "acquired": 0,
+          "released": 0,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 866,
+          "success": 866,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 3113,
+          "h2d_bytes": 494849256,
+          "d2h_bytes": 6439704,
+          "gpu_us": 1400237
+        },
+        "reasons": [],
+        "slot": 0,
+        "busy": 114,
+        "acquired": 26
+      }
+    },
+    "IN51": {
+      "gpu": {
+        "actual": "placement",
+        "requested_ok": true,
+        "population": {
+          "layouts": 0,
+          "launches": 0,
+          "batch_s": 0,
+          "cpu_layouts": 408,
+          "max_overrun_s": 0,
+          "acquired": 0,
+          "released": 0,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 535,
+          "success": 535,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 6574,
+          "h2d_bytes": 302766744,
+          "d2h_bytes": 5645568,
+          "gpu_us": 1028518
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 115,
+        "acquired": 21
+      }
+    },
+    "PPJ-QJM-002-100CT": {
+      "gpu": {
+        "actual": "placement",
+        "requested_ok": true,
+        "population": {
+          "layouts": 0,
+          "launches": 0,
+          "batch_s": 0,
+          "cpu_layouts": 1180,
+          "max_overrun_s": 0,
+          "acquired": 0,
+          "released": 0,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 1678,
+          "success": 1678,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 4719,
+          "h2d_bytes": 312227704,
+          "d2h_bytes": 13130256,
+          "gpu_us": 1634836
+        },
+        "reasons": [],
+        "slot": 0,
+        "busy": 117,
+        "acquired": 34
+      }
+    },
+    "V3207-BLUE": {
+      "gpu": {
+        "actual": "placement",
+        "requested_ok": true,
+        "population": {
+          "layouts": 0,
+          "launches": 0,
+          "batch_s": 0,
+          "cpu_layouts": 486,
+          "max_overrun_s": 0,
+          "acquired": 0,
+          "released": 0,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 968,
+          "success": 968,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 5574,
+          "h2d_bytes": 325643920,
+          "d2h_bytes": 6750000,
+          "gpu_us": 1351036
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 108,
+        "acquired": 23
+      }
+    },
+    "Z80252": {
+      "gpu": {
+        "actual": "placement",
+        "requested_ok": true,
+        "population": {
+          "layouts": 0,
+          "launches": 0,
+          "batch_s": 0,
+          "cpu_layouts": 1058,
+          "max_overrun_s": 0,
+          "acquired": 0,
+          "released": 0,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 1134,
+          "success": 1134,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 8076,
+          "h2d_bytes": 422283920,
+          "d2h_bytes": 9748680,
+          "gpu_us": 1552856
+        },
+        "reasons": [],
+        "slot": 0,
+        "busy": 98,
+        "acquired": 26
+      }
+    },
+    "dev3-105-pcs": {
+      "gpu": {
+        "actual": "placement",
+        "requested_ok": true,
+        "population": {
+          "layouts": 0,
+          "launches": 0,
+          "batch_s": 0,
+          "cpu_layouts": 169348,
+          "max_overrun_s": 0,
+          "acquired": 0,
+          "released": 0,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 9157,
+          "success": 9157,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 72,
+          "h2d_bytes": 55201592,
+          "d2h_bytes": 26537664,
+          "gpu_us": 3903376
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 553,
+        "acquired": 138
+      }
+    }
+  },
+  "escape+pop": {
+    "228": {
+      "gpu": {
+        "actual": "population",
+        "requested_ok": true,
+        "population": {
+          "layouts": 5848,
+          "launches": 99,
+          "batch_s": 1.6865772309997737,
+          "cpu_layouts": 384,
+          "max_overrun_s": 0,
+          "acquired": 11,
+          "released": 11,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 0,
+          "success": 0,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 0,
+          "h2d_bytes": 0,
+          "d2h_bytes": 0,
+          "gpu_us": 0
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 26,
+        "acquired": 12
+      }
+    },
+    "232161": {
+      "gpu": {
+        "actual": "population",
+        "requested_ok": true,
+        "population": {
+          "layouts": 9670,
+          "launches": 117,
+          "batch_s": 1.9612443310004437,
+          "cpu_layouts": 178,
+          "max_overrun_s": 0,
+          "acquired": 14,
+          "released": 14,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 0,
+          "success": 0,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 0,
+          "h2d_bytes": 0,
+          "d2h_bytes": 0,
+          "gpu_us": 0
+        },
+        "reasons": [],
+        "slot": 0,
+        "busy": 9,
+        "acquired": 15
+      }
+    },
+    "282626": {
+      "gpu": {
+        "actual": "population",
+        "requested_ok": true,
+        "population": {
+          "layouts": 697,
+          "launches": 13,
+          "batch_s": 0.4750138130000323,
+          "cpu_layouts": 323,
+          "max_overrun_s": 0.010883099799912088,
+          "acquired": 7,
+          "released": 7,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 0,
+          "success": 0,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 0,
+          "h2d_bytes": 0,
+          "d2h_bytes": 0,
+          "gpu_us": 0
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 17,
+        "acquired": 8
+      }
+    },
+    "44720": {
+      "gpu": {
+        "actual": "population",
+        "requested_ok": true,
+        "population": {
+          "layouts": 4321,
+          "launches": 101,
+          "batch_s": 1.8279950649987313,
+          "cpu_layouts": 393,
+          "max_overrun_s": 0,
+          "acquired": 14,
+          "released": 14,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 0,
+          "success": 0,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 0,
+          "h2d_bytes": 0,
+          "d2h_bytes": 0,
+          "gpu_us": 0
+        },
+        "reasons": [],
+        "slot": 0,
+        "busy": 19,
+        "acquired": 15
+      }
+    },
+    "54304": {
+      "gpu": {
+        "actual": "population",
+        "requested_ok": true,
+        "population": {
+          "layouts": 1239,
+          "launches": 26,
+          "batch_s": 0.6420310270002574,
+          "cpu_layouts": 113,
+          "max_overrun_s": 0,
+          "acquired": 6,
+          "released": 6,
+          "busy": 1,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 0,
+          "success": 0,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 0,
+          "h2d_bytes": 0,
+          "d2h_bytes": 0,
+          "gpu_us": 0
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 7,
+        "acquired": 7
+      }
+    },
+    "9968": {
+      "gpu": {
+        "actual": "population",
+        "requested_ok": true,
+        "population": {
+          "layouts": 4700,
+          "launches": 90,
+          "batch_s": 1.3082039770001757,
+          "cpu_layouts": 526,
+          "max_overrun_s": 0,
+          "acquired": 9,
+          "released": 9,
+          "busy": 1,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 0,
+          "success": 0,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 0,
+          "h2d_bytes": 0,
+          "d2h_bytes": 0,
+          "gpu_us": 0
+        },
+        "reasons": [],
+        "slot": 0,
+        "busy": 15,
+        "acquired": 11
+      }
+    },
+    "IN51": {
+      "gpu": {
+        "actual": "population",
+        "requested_ok": true,
+        "population": {
+          "layouts": 1301,
+          "launches": 30,
+          "batch_s": 0.5374418009989768,
+          "cpu_layouts": 526,
+          "max_overrun_s": 0,
+          "acquired": 4,
+          "released": 4,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 0,
+          "success": 0,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 0,
+          "h2d_bytes": 0,
+          "d2h_bytes": 0,
+          "gpu_us": 0
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 27,
+        "acquired": 4
+      }
+    },
+    "PPJ-QJM-002-100CT": {
+      "gpu": {
+        "actual": "population",
+        "requested_ok": true,
+        "population": {
+          "layouts": 17981,
+          "launches": 176,
+          "batch_s": 1.9968079589982608,
+          "cpu_layouts": 998,
+          "max_overrun_s": 0,
+          "acquired": 16,
+          "released": 16,
+          "busy": 1,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 0,
+          "success": 0,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 0,
+          "h2d_bytes": 0,
+          "d2h_bytes": 0,
+          "gpu_us": 0
+        },
+        "reasons": [],
+        "slot": 0,
+        "busy": 28,
+        "acquired": 17
+      }
+    },
+    "V3207-BLUE": {
+      "gpu": {
+        "actual": "population",
+        "requested_ok": true,
+        "population": {
+          "layouts": 3739,
+          "launches": 75,
+          "batch_s": 1.214682823999965,
+          "cpu_layouts": 617,
+          "max_overrun_s": 0,
+          "acquired": 11,
+          "released": 11,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 0,
+          "success": 0,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 0,
+          "h2d_bytes": 0,
+          "d2h_bytes": 0,
+          "gpu_us": 0
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 25,
+        "acquired": 12
+      }
+    },
+    "Z80252": {
+      "gpu": {
+        "actual": "population",
+        "requested_ok": true,
+        "population": {
+          "layouts": 3099,
+          "launches": 54,
+          "batch_s": 0.8405037329987408,
+          "cpu_layouts": 677,
+          "max_overrun_s": 0,
+          "acquired": 7,
+          "released": 7,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 0,
+          "success": 0,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 0,
+          "h2d_bytes": 0,
+          "d2h_bytes": 0,
+          "gpu_us": 0
+        },
+        "reasons": [],
+        "slot": 0,
+        "busy": 23,
+        "acquired": 7
+      }
+    },
+    "dev3-105-pcs": {
+      "gpu": {
+        "actual": "population",
+        "requested_ok": true,
+        "population": {
+          "layouts": 1433063,
+          "launches": 1805,
+          "batch_s": 12.104337105993864,
+          "cpu_layouts": 80150,
+          "max_overrun_s": 0.0002603049999834184,
+          "acquired": 72,
+          "released": 72,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 0,
+          "success": 0,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 0,
+          "h2d_bytes": 0,
+          "d2h_bytes": 0,
+          "gpu_us": 0
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 50,
+        "acquired": 73
+      }
+    }
+  },
+  "escape+both": {
+    "228": {
+      "gpu": {
+        "actual": "both",
+        "requested_ok": true,
+        "population": {
+          "layouts": 64,
+          "launches": 1,
+          "batch_s": 0.050972000999990996,
+          "cpu_layouts": 371,
+          "max_overrun_s": 0,
+          "acquired": 2,
+          "released": 2,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 734,
+          "success": 734,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 1414,
+          "h2d_bytes": 76900336,
+          "d2h_bytes": 9362016,
+          "gpu_us": 756154
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 139,
+        "acquired": 28
+      }
+    },
+    "232161": {
+      "gpu": {
+        "actual": "placement",
+        "requested_ok": false,
+        "population": {
+          "layouts": 0,
+          "launches": 0,
+          "batch_s": 0,
+          "cpu_layouts": 676,
+          "max_overrun_s": 0,
+          "acquired": 0,
+          "released": 0,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 834,
+          "success": 834,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 264,
+          "h2d_bytes": 59144104,
+          "d2h_bytes": 10303416,
+          "gpu_us": 889496
+        },
+        "reasons": [
+          "population.no_completed_dispatch"
+        ],
+        "slot": 0,
+        "busy": 135,
+        "acquired": 25
+      }
+    },
+    "282626": {
+      "gpu": {
+        "actual": "both",
+        "requested_ok": true,
+        "population": {
+          "layouts": 64,
+          "launches": 1,
+          "batch_s": 0.04526591299986649,
+          "cpu_layouts": 891,
+          "max_overrun_s": 0,
+          "acquired": 1,
+          "released": 1,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 1062,
+          "success": 1062,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 5904,
+          "h2d_bytes": 312022896,
+          "d2h_bytes": 9723792,
+          "gpu_us": 1341981
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 135,
+        "acquired": 23
+      }
+    },
+    "44720": {
+      "gpu": {
+        "actual": "both",
+        "requested_ok": true,
+        "population": {
+          "layouts": 238,
+          "launches": 4,
+          "batch_s": 0.21457486899998912,
+          "cpu_layouts": 806,
+          "max_overrun_s": 0.02812602600010905,
+          "acquired": 3,
+          "released": 3,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 960,
+          "success": 960,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 11373,
+          "h2d_bytes": 443457592,
+          "d2h_bytes": 7359552,
+          "gpu_us": 1515977
+        },
+        "reasons": [],
+        "slot": 0,
+        "busy": 163,
+        "acquired": 33
+      }
+    },
+    "54304": {
+      "gpu": {
+        "actual": "both",
+        "requested_ok": true,
+        "population": {
+          "layouts": 64,
+          "launches": 1,
+          "batch_s": 0.04761457199992947,
+          "cpu_layouts": 311,
+          "max_overrun_s": 0.007989192999957595,
+          "acquired": 1,
+          "released": 1,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 566,
+          "success": 566,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 561,
+          "h2d_bytes": 41586728,
+          "d2h_bytes": 6015456,
+          "gpu_us": 771942
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 119,
+        "acquired": 18
+      }
+    },
+    "9968": {
+      "gpu": {
+        "actual": "both",
+        "requested_ok": true,
+        "population": {
+          "layouts": 64,
+          "launches": 1,
+          "batch_s": 0.0551224739999725,
+          "cpu_layouts": 771,
+          "max_overrun_s": 0,
+          "acquired": 2,
+          "released": 2,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 1439,
+          "success": 1439,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 15921,
+          "h2d_bytes": 814133896,
+          "d2h_bytes": 10819344,
+          "gpu_us": 1872077
+        },
+        "reasons": [],
+        "slot": 0,
+        "busy": 147,
+        "acquired": 41
+      }
+    },
+    "IN51": {
+      "gpu": {
+        "actual": "placement",
+        "requested_ok": false,
+        "population": {
+          "layouts": 0,
+          "launches": 0,
+          "batch_s": 0,
+          "cpu_layouts": 402,
+          "max_overrun_s": 0,
+          "acquired": 0,
+          "released": 0,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 496,
+          "success": 496,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 19789,
+          "h2d_bytes": 307530480,
+          "d2h_bytes": 4608240,
+          "gpu_us": 969248
+        },
+        "reasons": [
+          "population.no_lease"
+        ],
+        "slot": 1,
+        "busy": 143,
+        "acquired": 18
+      }
+    },
+    "PPJ-QJM-002-100CT": {
+      "gpu": {
+        "actual": "both",
+        "requested_ok": true,
+        "population": {
+          "layouts": 110,
+          "launches": 2,
+          "batch_s": 0.055793657999856805,
+          "cpu_layouts": 1118,
+          "max_overrun_s": 0,
+          "acquired": 1,
+          "released": 1,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 1446,
+          "success": 1446,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 5746,
+          "h2d_bytes": 258266968,
+          "d2h_bytes": 11284968,
+          "gpu_us": 1466191
+        },
+        "reasons": [],
+        "slot": 0,
+        "busy": 157,
+        "acquired": 29
+      }
+    },
+    "V3207-BLUE": {
+      "gpu": {
+        "actual": "both",
+        "requested_ok": true,
+        "population": {
+          "layouts": 128,
+          "launches": 2,
+          "batch_s": 0.11857652399999097,
+          "cpu_layouts": 443,
+          "max_overrun_s": 0,
+          "acquired": 2,
+          "released": 2,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 945,
+          "success": 945,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 530,
+          "h2d_bytes": 75163736,
+          "d2h_bytes": 5820768,
+          "gpu_us": 1002551
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 131,
+        "acquired": 26
+      }
+    },
+    "Z80252": {
+      "gpu": {
+        "actual": "placement",
+        "requested_ok": false,
+        "population": {
+          "layouts": 0,
+          "launches": 0,
+          "batch_s": 0,
+          "cpu_layouts": 916,
+          "max_overrun_s": 0,
+          "acquired": 0,
+          "released": 0,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 1079,
+          "success": 1079,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 10611,
+          "h2d_bytes": 403475544,
+          "d2h_bytes": 9628152,
+          "gpu_us": 1456721
+        },
+        "reasons": [
+          "population.no_lease"
+        ],
+        "slot": 0,
+        "busy": 124,
+        "acquired": 27
+      }
+    },
+    "dev3-105-pcs": {
+      "gpu": {
+        "actual": "both",
+        "requested_ok": true,
+        "population": {
+          "layouts": 38020,
+          "launches": 66,
+          "batch_s": 0.32884464300127547,
+          "cpu_layouts": 165323,
+          "max_overrun_s": 3.619399990384409e-05,
+          "acquired": 3,
+          "released": 3,
+          "busy": 0,
+          "unavailable": 0,
+          "errors": 0
+        },
+        "placement": {
+          "attempts": 10360,
+          "success": 10360,
+          "fallback": 0,
+          "errors": 0,
+          "profiles": 72,
+          "h2d_bytes": 61603864,
+          "d2h_bytes": 29616360,
+          "gpu_us": 4478896
+        },
+        "reasons": [],
+        "slot": 1,
+        "busy": 654,
+        "acquired": 147
+      }
+    }
+  },
+  "escape+fused": {
+    "228": {},
+    "232161": {},
+    "282626": {},
+    "44720": {},
+    "54304": {},
+    "9968": {},
+    "IN51": {},
+    "PPJ-QJM-002-100CT": {},
+    "V3207-BLUE": {},
+    "Z80252": {},
+    "dev3-105-pcs": {}
+  },
+  "escape": {
+    "228": {},
+    "232161": {},
+    "282626": {},
+    "44720": {},
+    "54304": {},
+    "9968": {},
+    "IN51": {},
+    "PPJ-QJM-002-100CT": {},
+    "V3207-BLUE": {},
+    "Z80252": {},
+    "dev3-105-pcs": {}
+  },
+  "finish": {
+    "228": {},
+    "232161": {},
+    "282626": {},
+    "44720": {},
+    "54304": {},
+    "9968": {},
+    "IN51": {},
+    "PPJ-QJM-002-100CT": {},
+    "V3207-BLUE": {},
+    "Z80252": {},
+    "dev3-105-pcs": {}
+  },
+  "pgo": {
+    "228": {},
+    "232161": {},
+    "282626": {},
+    "44720": {},
+    "54304": {},
+    "9968": {},
+    "IN51": {},
+    "PPJ-QJM-002-100CT": {},
+    "V3207-BLUE": {},
+    "Z80252": {},
+    "dev3-105-pcs": {}
+  },
+  "escape+pgo": {
+    "228": {},
+    "232161": {},
+    "282626": {},
+    "44720": {},
+    "54304": {},
+    "9968": {},
+    "IN51": {},
+    "PPJ-QJM-002-100CT": {},
+    "V3207-BLUE": {},
+    "Z80252": {},
+    "dev3-105-pcs": {}
+  },
+  "escape+adapt": {
+    "228": {
+      "e_adapt_calls": 135,
+      "e_adapt_changed": 27,
+      "e_adapt_focus_14_calls": 34,
+      "e_adapt_focus_14_s": 6.511697261999416,
+      "e_adapt_focus_14_layer_mm": 9039.030413769122,
+      "e_adapt_productive": 21,
+      "e_adapt_layer_mm": 12289.363465166578,
+      "e_adapt_probes": 10,
+      "e_adapt_focus_12_calls": 4,
+      "e_adapt_focus_12_s": 0.8398753809999562,
+      "e_adapt_focus_12_layer_mm": 0.0,
+      "e_adapt_ranked": 75,
+      "e_adapt_duet_14_calls": 67,
+      "e_adapt_duet_14_s": 11.390539578999551,
+      "e_adapt_duet_14_layer_mm": 2606.4595202849796,
+      "e_adapt_duet_12_calls": 30,
+      "e_adapt_duet_12_s": 5.139368932001162,
+      "e_adapt_duet_12_layer_mm": 643.8735311124765
+    },
+    "232161": {
+      "e_adapt_calls": 130,
+      "e_adapt_changed": 29,
+      "e_adapt_focus_14_calls": 20,
+      "e_adapt_focus_14_s": 4.566602027000272,
+      "e_adapt_focus_14_layer_mm": 4965.295619696415,
+      "e_adapt_productive": 16,
+      "e_adapt_layer_mm": 9762.914707796,
+      "e_adapt_probes": 5,
+      "e_adapt_focus_12_calls": 16,
+      "e_adapt_focus_12_s": 3.3129746600004637,
+      "e_adapt_focus_12_layer_mm": 904.9335072147369,
+      "e_adapt_ranked": 57,
+      "e_adapt_duet_14_calls": 74,
+      "e_adapt_duet_14_s": 12.58057464000035,
+      "e_adapt_duet_14_layer_mm": 2963.6566944120723,
+      "e_adapt_duet_12_calls": 20,
+      "e_adapt_duet_12_s": 3.2839616029998524,
+      "e_adapt_duet_12_layer_mm": 929.0288864727745
+    },
+    "282626": {
+      "e_adapt_calls": 111,
+      "e_adapt_changed": 19,
+      "e_adapt_focus_14_calls": 25,
+      "e_adapt_focus_14_s": 5.220142443000668,
+      "e_adapt_focus_14_layer_mm": 2426.701988430561,
+      "e_adapt_productive": 19,
+      "e_adapt_layer_mm": 7883.080560800019,
+      "e_adapt_probes": 8,
+      "e_adapt_focus_12_calls": 3,
+      "e_adapt_focus_12_s": 0.5867126680000183,
+      "e_adapt_focus_12_layer_mm": 0.0,
+      "e_adapt_ranked": 64,
+      "e_adapt_duet_14_calls": 68,
+      "e_adapt_duet_14_s": 11.58973783600004,
+      "e_adapt_duet_14_layer_mm": 5148.269875770948,
+      "e_adapt_duet_12_calls": 15,
+      "e_adapt_duet_12_s": 2.5861076030003005,
+      "e_adapt_duet_12_layer_mm": 308.1086965985105
+    },
+    "44720": {
+      "e_adapt_calls": 282,
+      "e_adapt_changed": 5,
+      "e_adapt_focus_14_calls": 36,
+      "e_adapt_focus_14_s": 7.630506750999757,
+      "e_adapt_focus_14_layer_mm": 10188.528528080256,
+      "e_adapt_productive": 18,
+      "e_adapt_layer_mm": 10188.528528080256,
+      "e_adapt_probes": 5,
+      "e_adapt_focus_12_calls": 5,
+      "e_adapt_focus_12_s": 1.2281862000002093,
+      "e_adapt_focus_12_layer_mm": 0.0,
+      "e_adapt_ranked": 29,
+      "e_adapt_duet_14_calls": 201,
+      "e_adapt_duet_14_s": 13.697427011000173,
+      "e_adapt_duet_14_layer_mm": 0.0,
+      "e_adapt_duet_12_calls": 40,
+      "e_adapt_duet_12_s": 2.39298778499915,
+      "e_adapt_duet_12_layer_mm": 0.0
+    },
+    "54304": {
+      "e_adapt_calls": 125,
+      "e_adapt_changed": 13,
+      "e_adapt_focus_14_calls": 29,
+      "e_adapt_focus_14_s": 5.782360811999297,
+      "e_adapt_focus_14_layer_mm": 1317.4935580835117,
+      "e_adapt_productive": 7,
+      "e_adapt_layer_mm": 2372.659747590543,
+      "e_adapt_probes": 9,
+      "e_adapt_focus_12_calls": 4,
+      "e_adapt_focus_12_s": 0.9644336250000833,
+      "e_adapt_focus_12_layer_mm": 0.0,
+      "e_adapt_ranked": 56,
+      "e_adapt_duet_14_calls": 79,
+      "e_adapt_duet_14_s": 13.601504535000458,
+      "e_adapt_duet_14_layer_mm": 1055.166189507031,
+      "e_adapt_duet_12_calls": 13,
+      "e_adapt_duet_12_s": 2.248772525999584,
+      "e_adapt_duet_12_layer_mm": 0.0
+    },
+    "9968": {
+      "e_adapt_calls": 111,
+      "e_adapt_changed": 28,
+      "e_adapt_focus_14_calls": 31,
+      "e_adapt_focus_14_s": 6.502260247999629,
+      "e_adapt_focus_14_layer_mm": 3727.076348685252,
+      "e_adapt_productive": 41,
+      "e_adapt_layer_mm": 8352.524731868813,
+      "e_adapt_probes": 8,
+      "e_adapt_focus_12_calls": 13,
+      "e_adapt_focus_12_s": 3.1381120379999174,
+      "e_adapt_focus_12_layer_mm": 1905.0242157082757,
+      "e_adapt_ranked": 73,
+      "e_adapt_duet_14_calls": 55,
+      "e_adapt_duet_14_s": 9.44363408299887,
+      "e_adapt_duet_14_layer_mm": 2690.606997973082,
+      "e_adapt_duet_12_calls": 12,
+      "e_adapt_duet_12_s": 1.9826233739995587,
+      "e_adapt_duet_12_layer_mm": 29.817169502202887
+    },
+    "IN51": {
+      "e_adapt_calls": 119,
+      "e_adapt_changed": 32,
+      "e_adapt_focus_14_calls": 23,
+      "e_adapt_focus_14_s": 5.112441091000164,
+      "e_adapt_focus_14_layer_mm": 3069.1995209791967,
+      "e_adapt_productive": 18,
+      "e_adapt_layer_mm": 7241.356874803638,
+      "e_adapt_probes": 9,
+      "e_adapt_focus_12_calls": 6,
+      "e_adapt_focus_12_s": 1.309120220000068,
+      "e_adapt_focus_12_layer_mm": 406.0719005431747,
+      "e_adapt_ranked": 83,
+      "e_adapt_duet_14_calls": 62,
+      "e_adapt_duet_14_s": 10.519187111000065,
+      "e_adapt_duet_14_layer_mm": 1021.5888027884066,
+      "e_adapt_duet_12_calls": 28,
+      "e_adapt_duet_12_s": 4.830144390999521,
+      "e_adapt_duet_12_layer_mm": 2744.4966504928598
+    },
+    "PPJ-QJM-002-100CT": {
+      "e_adapt_calls": 129,
+      "e_adapt_changed": 31,
+      "e_adapt_focus_14_calls": 49,
+      "e_adapt_focus_14_s": 9.110861815000362,
+      "e_adapt_focus_14_layer_mm": 11893.092302865776,
+      "e_adapt_productive": 16,
+      "e_adapt_layer_mm": 12266.273601106912,
+      "e_adapt_probes": 13,
+      "e_adapt_focus_12_calls": 7,
+      "e_adapt_focus_12_s": 1.4367546879993824,
+      "e_adapt_focus_12_layer_mm": 0.0,
+      "e_adapt_ranked": 62,
+      "e_adapt_duet_14_calls": 43,
+      "e_adapt_duet_14_s": 7.337176296000507,
+      "e_adapt_duet_14_layer_mm": 118.25832347935648,
+      "e_adapt_duet_12_calls": 30,
+      "e_adapt_duet_12_s": 5.120420772000671,
+      "e_adapt_duet_12_layer_mm": 254.9229747617792
+    },
+    "V3207-BLUE": {
+      "e_adapt_calls": 119,
+      "e_adapt_changed": 25,
+      "e_adapt_focus_14_calls": 28,
+      "e_adapt_focus_14_s": 5.329439891999755,
+      "e_adapt_focus_14_layer_mm": 3279.022892654324,
+      "e_adapt_productive": 23,
+      "e_adapt_layer_mm": 8333.22278649146,
+      "e_adapt_probes": 9,
+      "e_adapt_focus_12_calls": 4,
+      "e_adapt_focus_12_s": 0.8273341760000221,
+      "e_adapt_focus_12_layer_mm": 201.30871889874106,
+      "e_adapt_ranked": 61,
+      "e_adapt_duet_14_calls": 62,
+      "e_adapt_duet_14_s": 10.574031265000258,
+      "e_adapt_duet_14_layer_mm": 3374.705208545235,
+      "e_adapt_duet_12_calls": 25,
+      "e_adapt_duet_12_s": 4.1527234499999395,
+      "e_adapt_duet_12_layer_mm": 1478.185966393161
+    },
+    "Z80252": {
+      "e_adapt_calls": 96,
+      "e_adapt_changed": 22,
+      "e_adapt_focus_14_calls": 27,
+      "e_adapt_focus_14_s": 5.7659552660004465,
+      "e_adapt_focus_14_layer_mm": 2732.558786582589,
+      "e_adapt_productive": 11,
+      "e_adapt_layer_mm": 5255.453799969468,
+      "e_adapt_probes": 7,
+      "e_adapt_focus_12_calls": 4,
+      "e_adapt_focus_12_s": 0.8691441379996832,
+      "e_adapt_focus_12_layer_mm": 102.32035252243622,
+      "e_adapt_ranked": 48,
+      "e_adapt_duet_14_calls": 41,
+      "e_adapt_duet_14_s": 6.957368307000252,
+      "e_adapt_duet_14_layer_mm": 280.000118892116,
+      "e_adapt_duet_12_calls": 24,
+      "e_adapt_duet_12_s": 4.1087975359992015,
+      "e_adapt_duet_12_layer_mm": 2140.574541972326
+    },
+    "dev3-105-pcs": {
+      "e_adapt_calls": 525,
+      "e_adapt_changed": 25,
+      "e_adapt_focus_14_calls": 176,
+      "e_adapt_focus_14_s": 5.673126687000604,
+      "e_adapt_focus_14_layer_mm": 9.996999999999389,
+      "e_adapt_productive": 1,
+      "e_adapt_layer_mm": 9.996999999999389,
+      "e_adapt_probes": 25,
+      "e_adapt_focus_12_calls": 25,
+      "e_adapt_focus_12_s": 0.8472987379998358,
+      "e_adapt_focus_12_layer_mm": 0.0,
+      "e_adapt_ranked": 14,
+      "e_adapt_duet_14_calls": 270,
+      "e_adapt_duet_14_s": 9.197580452000238,
+      "e_adapt_duet_14_layer_mm": 0.0,
+      "e_adapt_duet_12_calls": 54,
+      "e_adapt_duet_12_s": 1.8781764729997121,
+      "e_adapt_duet_12_layer_mm": 0.0
+    }
+  },
+  "escape+arch3": {
+    "228": {
+      "e_archive_compared": 98,
+      "e_archive_overlap_sum": 66.93082930141755,
+      "e_archive_near_incumbent": 44,
+      "e_archive_retained": 37,
+      "e_archive_from_population": 20,
+      "e_archive_peak": 3,
+      "e_archive_from_peer": 2,
+      "e_archive_from_previous": 4,
+      "e_archive_from_native": 2,
+      "e_archive_near_rival": 8,
+      "e_archive_reused": 8,
+      "e_archive_nonbest": 3,
+      "e_archive_from_reuse": 8,
+      "e_archive_from_extra": 1
+    },
+    "232161": {
+      "e_archive_compared": 54,
+      "e_archive_overlap_sum": 42.912878787878796,
+      "e_archive_near_incumbent": 27,
+      "e_archive_retained": 24,
+      "e_archive_from_population": 18,
+      "e_archive_peak": 3,
+      "e_archive_from_native": 1,
+      "e_archive_near_rival": 4,
+      "e_archive_from_previous": 1,
+      "e_archive_reused": 4,
+      "e_archive_nonbest": 2,
+      "e_archive_from_reuse": 4
+    },
+    "282626": {
+      "e_archive_compared": 54,
+      "e_archive_overlap_sum": 41.13515840220386,
+      "e_archive_retained": 20,
+      "e_archive_from_native": 4,
+      "e_archive_peak": 3,
+      "e_archive_near_rival": 5,
+      "e_archive_from_population": 15,
+      "e_archive_near_incumbent": 28,
+      "e_archive_from_previous": 1
+    },
+    "44720": {
+      "e_archive_compared": 71,
+      "e_archive_overlap_sum": 41.417671894126165,
+      "e_archive_retained": 25,
+      "e_archive_from_population": 11,
+      "e_archive_peak": 3,
+      "e_archive_near_incumbent": 27,
+      "e_archive_from_previous": 8,
+      "e_archive_reused": 3,
+      "e_archive_nonbest": 1,
+      "e_archive_from_reuse": 3,
+      "e_archive_from_native": 3,
+      "e_archive_near_rival": 2
+    },
+    "54304": {
+      "e_archive_compared": 44,
+      "e_archive_overlap_sum": 31.29864976293546,
+      "e_archive_retained": 19,
+      "e_archive_from_native": 5,
+      "e_archive_peak": 3,
+      "e_archive_from_population": 13,
+      "e_archive_near_rival": 6,
+      "e_archive_near_incumbent": 19,
+      "e_archive_reused": 1,
+      "e_archive_nonbest": 0,
+      "e_archive_from_reuse": 1
+    },
+    "9968": {
+      "e_archive_compared": 58,
+      "e_archive_overlap_sum": 47.94,
+      "e_archive_retained": 11,
+      "e_archive_from_previous": 1,
+      "e_archive_peak": 3,
+      "e_archive_from_native": 1,
+      "e_archive_near_rival": 1,
+      "e_archive_near_incumbent": 29,
+      "e_archive_from_population": 3,
+      "e_archive_reused": 6,
+      "e_archive_nonbest": 3,
+      "e_archive_from_reuse": 6
+    },
+    "IN51": {
+      "e_archive_compared": 85,
+      "e_archive_overlap_sum": 60.32773980405558,
+      "e_archive_near_incumbent": 38,
+      "e_archive_retained": 29,
+      "e_archive_from_population": 15,
+      "e_archive_peak": 3,
+      "e_archive_from_native": 5,
+      "e_archive_near_rival": 4,
+      "e_archive_from_previous": 2,
+      "e_archive_reused": 7,
+      "e_archive_nonbest": 4,
+      "e_archive_from_reuse": 7
+    },
+    "PPJ-QJM-002-100CT": {
+      "e_archive_compared": 82,
+      "e_archive_overlap_sum": 48.261904761904745,
+      "e_archive_retained": 22,
+      "e_archive_from_native": 2,
+      "e_archive_peak": 3,
+      "e_archive_from_population": 5,
+      "e_archive_near_rival": 4,
+      "e_archive_from_peer": 3,
+      "e_archive_from_previous": 2,
+      "e_archive_near_incumbent": 29,
+      "e_archive_reused": 10,
+      "e_archive_nonbest": 4,
+      "e_archive_from_reuse": 10
+    },
+    "V3207-BLUE": {
+      "e_archive_compared": 71,
+      "e_archive_overlap_sum": 48.62980399230399,
+      "e_archive_retained": 28,
+      "e_archive_from_population": 18,
+      "e_archive_peak": 3,
+      "e_archive_reused": 1,
+      "e_archive_nonbest": 0,
+      "e_archive_from_reuse": 1,
+      "e_archive_from_previous": 5,
+      "e_archive_from_native": 4,
+      "e_archive_near_rival": 3,
+      "e_archive_near_incumbent": 36
+    },
+    "Z80252": {
+      "e_archive_compared": 50,
+      "e_archive_overlap_sum": 34.806324110671945,
+      "e_archive_retained": 16,
+      "e_archive_from_population": 11,
+      "e_archive_peak": 3,
+      "e_archive_near_incumbent": 26,
+      "e_archive_near_rival": 1,
+      "e_archive_reused": 5,
+      "e_archive_nonbest": 3,
+      "e_archive_from_reuse": 5
+    },
+    "dev3-105-pcs": {
+      "e_archive_compared": 168,
+      "e_archive_overlap_sum": 75.84093406593409,
+      "e_archive_near_incumbent": 3,
+      "e_archive_retained": 121,
+      "e_archive_from_population": 31,
+      "e_archive_peak": 3,
+      "e_archive_reused": 102,
+      "e_archive_nonbest": 39,
+      "e_archive_from_reuse": 89,
+      "e_archive_productive": 1,
+      "e_archive_layer_mm": 34.958000000004176,
+      "e_archive_from_native": 1,
+      "e_archive_near_rival": 2
+    }
+  }
+}

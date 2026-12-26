@@ -22,6 +22,7 @@ class Portfolio:
         self.request_cuda = False
         self.scratch = {}
         self.polished = {}
+        self.strategy = None
         if native_available():
             try:
                 self.workers = [Native(self.order) for _ in range(2)]
@@ -157,21 +158,43 @@ class Portfolio:
         first_mode,second_mode = pair
         candidate = None
         alternative=initial
+        archive = adaptive = rival = extra = None
+        if self.strategy and initial and active and attempt >= 2:
+            pick = self.strategy.active(items)
+            if pick:
+                mix, layers = pick
+                p = self.strategy.p
+                adaptive = self.strategy.focus
+                if len(items) <= 768:
+                    archive = self.strategy.archive
+                previous = p.cols[mix].poses
+                before = p.lengths[mix]
         if use_population:
             dt=min(dt,.10 if attempt<5 else .24)
             first_mode=(14,40) if initial and attempt>=4 else first_mode
             stop=time.monotonic()+dt
             task=self.pool.submit(self.evolve,items,seed+1,dt,initial)
         else:
-            if pressure and items in self.scratch and attempt%6 in (1,3,5):
-                candidate=self.scratch.pop(items)
-                alternative=candidate[0]
-                second_mode=(14,44)
-                self.s.stats["revisits"]+=1
+            if pressure and attempt%6 in (1,3,5):
+                if archive:
+                    rival = archive.take(p, mix)
+                else:
+                    candidate = self.scratch.pop(items, None)
+                if rival or candidate:
+                    alternative = rival.poses if rival else candidate[0]
+                    second_mode=(14,44)
+                    self.s.stats["revisits"]+=1
             self.s.stats[f"style_{second_mode[0]}"]+=1
             task=self.pool.submit(self.workers[1].search,items,seed+1,*second_mode,dt,alternative)
+        if adaptive and first_mode[0] in (12, 14):
+            first_mode = (adaptive.choose(first_mode[0], p.stats), first_mode[1])
+            started = time.monotonic()
+        else:
+            adaptive = None
         self.s.stats[f"style_{first_mode[0]}"]+=1
         first=self.workers[0].search(items,seed,*first_mode,dt,initial)
+        if adaptive:
+            elapsed = time.monotonic() - started
         if (first and attempt in (0, 1) and not pressure
                 and self.s.req.get("profile_pair") is True and not self.s.single
                 and self.s.initial is None and len(self.s.accepted) >= 3):
@@ -184,6 +207,8 @@ class Portfolio:
                 return
         if first:
             yield first
+        if adaptive:
+            adaptive.record(p, mix, layers, before, first, first_mode[0], elapsed, "focus")
         if use_population and initial and not task.done() and stop-time.monotonic()>.012:
             extra=self.workers[0].search(items,seed+2,14,40,stop-time.monotonic(),initial)
             self.s.stats["parallel_neighborhoods"]+=1
@@ -191,17 +216,27 @@ class Portfolio:
                 yield extra
         other=task.result()
         if other:
-            if initial and active and (candidate or use_population):
+            if not archive and initial and active and (candidate or use_population):
                 # Retain a rival topology for a few local moves, even when
                 # it loses now. The checked incumbent stays in the planner.
                 trial=self.length(items,other)
                 incumbent=self.length(items,initial)
                 age=candidate[1]+1 if candidate else 0
-                rival=self.scratch.get(items)
+                scratch_peer=self.scratch.get(items)
                 if (incumbent+1.e-6<trial<incumbent*1.065 and age<5
-                        and (rival is None or trial<rival[2])):
+                        and (scratch_peer is None or trial<scratch_peer[2])):
                     self.scratch[items]=(other,age,trial)
+            if rival:
+                prior = p.lengths[mix]
             yield other
+            if rival and p.cols[mix].poses is other and p.lengths[mix] < prior:
+                p.stats["e_archive_productive"] += 1
+                p.stats["e_archive_layer_mm"] += (prior - p.lengths[mix]) * layers
+        if archive and self.s.left() > .30 and not self.s.stop():
+            source = "reuse" if rival else "population" if use_population else "peer"
+            archive.collect(p, mix, previous, [
+                (first, 0, "native"), (extra, 0, "extra"),
+                (other, rival.age + 1 if rival else 0, source)])
         if pressure and stall%15==5 and self.s.left()>.35:
             from . import strip
             before=self.length(items,initial)
