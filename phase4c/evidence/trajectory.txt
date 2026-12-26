@@ -1,0 +1,31 @@
++ taskset -c 10-15 cargo test --manifest-path solver/Cargo.toml --release --locked --bin strip --no-run
+   Compiling nest v0.1.0 (/home/ubuntu/lab/solver)
+    Finished `release` profile [optimized] target(s) in 23.59s
+  Executable unittests src/bin/strip.rs (solver/target/release/build/nest/7697155965743876/out/strip-7697155965743876)
++ taskset -c 21 cargo test --manifest-path solver/Cargo.toml --release --locked --bin strip phase4c_worker_trajectory -- --ignored --nocapture --test-threads=1
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running unittests src/bin/strip.rs (solver/target/release/build/nest/7697155965743876/out/strip-7697155965743876)
+
+running 1 test
+test search::phase4c::trajectory::phase4c_worker_trajectory ...
+4c_worker seed=223 sweeps=16 solved=false moves=183 evals=34746 samples=feb7d6007cf917a6 states=e52db5b1f7f9fdf3
+4c_worker_ns seed=223 round=1 stock=36534514 rust=34936864
+4c_worker_ns seed=223 round=2 stock=36511542 rust=34975282
+4c_worker_ns seed=223 round=3 stock=36473783 rust=34905611
+4c_worker_ns seed=223 round=4 stock=36516571 rust=34933420
+4c_worker_ns seed=223 round=5 stock=36682463 rust=34992298
+4c_worker_ns seed=223 round=6 stock=38530297 rust=34911280
+
+4c_worker seed=317 sweeps=16 solved=false moves=185 evals=34472 samples=72b7d2b0c68cf87f states=efe6b613584569dd
+4c_worker_ns seed=317 round=1 stock=36900190 rust=35719181
+4c_worker_ns seed=317 round=2 stock=36457903 rust=34852417
+4c_worker_ns seed=317 round=3 stock=36480638 rust=34954757
+4c_worker_ns seed=317 round=4 stock=36680644 rust=35144498
+4c_worker_ns seed=317 round=5 stock=36720213 rust=35181994
+4c_worker_ns seed=317 round=6 stock=36616600 rust=35136880
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 2.02s
+
++ echo DONE
+DONE

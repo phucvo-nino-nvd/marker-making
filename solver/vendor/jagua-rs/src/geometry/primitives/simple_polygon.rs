@@ -316,6 +316,17 @@ impl Transformable for SPolygon {
 
 impl TransformableFrom for SPolygon {
     fn transform_from(&mut self, reference: &Self, t: &Transformation) -> &mut Self {
+        self.transform_from_impl::<false>(reference, t)
+    }
+}
+
+impl SPolygon {
+    /// Opt-in 4C path. Only the vertex transform and bbox reduction differ.
+    pub fn transform_from_avx(&mut self, reference: &Self, t: &Transformation) -> &mut Self {
+        self.transform_from_impl::<true>(reference, t)
+    }
+
+    fn transform_from_impl<const AVX: bool>(&mut self, reference: &Self, t: &Transformation) -> &mut Self {
         let reflected = t.is_reflected();
         assert_eq!(self.vertices.len(), reference.vertices.len());
         //destructuring pattern to ensure that the code is updated when the struct changes
@@ -328,10 +339,13 @@ impl TransformableFrom for SPolygon {
             surrogate,
         } = self;
 
+        let mut fused = None;
         if reflected {
             for (p, ref_p) in points.iter_mut().zip(reference.vertices.iter().rev()) {
                 p.transform_from(ref_p, t);
             }
+        } else if AVX {
+            fused = Some(Self::transform_vertices_avx(points, &reference.vertices, t));
         } else {
             for (p, ref_p) in points.iter_mut().zip(&reference.vertices) {
                 p.transform_from(ref_p, t);
@@ -356,8 +370,7 @@ impl TransformableFrom for SPolygon {
                 points.len()
             ));
         }
-        //regenerate bounding box
-        *bbox = SPolygon::generate_bounding_box(points);
+        *bbox = fused.unwrap_or_else(|| SPolygon::generate_bounding_box(points));
 
         self
     }

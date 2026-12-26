@@ -1,0 +1,35 @@
++ set -e
++ for k in cpu next
++ flags=-DIU_C_CPU
++ '[' cpu = next ']'
++ g++ -std=c++17 -O3 -DNDEBUG -Wall -Wextra -fPIC -shared -pthread -march=native -DIU_C_CPU solver/cutting/native/population/repair.cpp -o build4c/cpu/libpopulation.so
++ for k in cpu next
++ flags=-DIU_C_CPU
++ '[' next = next ']'
++ flags='-DIU_C_CPU -DIU_C_PACK'
++ g++ -std=c++17 -O3 -DNDEBUG -Wall -Wextra -fPIC -shared -pthread -march=native -DIU_C_CPU -DIU_C_PACK solver/cutting/native/population/repair.cpp -o build4c/next/libpopulation.so
++ sha256sum build4c/cpu/libcutting.so build4c/cpu/libpopulation.so build4c/next/libcutting.so build4c/next/libpopulation.so
+68aea6ff35eaaf49e2ded85bc14c0ea5fa9edc6335bb214dbd923ba3f38f1102  build4c/cpu/libcutting.so
+286daea1554d87811ef0583f0349aeab48a4c2a9d31600274dda02b651e3b813  build4c/cpu/libpopulation.so
+845b6c127b62d4a1ccba1780a7dd94cfa42ef555dffe640e6562f5fb718a7768  build4c/next/libcutting.so
+6881be28a888c939711ffbca071f324fb2952e367138d8f9d60ecc22597c7133  build4c/next/libpopulation.so
++ for k in next cpu
++ CUTTING_LIB_DIR=/home/ubuntu/lab/build4c/next
++ IU_C_RUST=1
++ taskset -c 0,1 python -X faulthandler -m unittest discover -s test -p 'test_cutting*.py'
+....................................
+----------------------------------------------------------------------
+Ran 36 tests in 3.612s
+
+OK
++ for k in next cpu
++ CUTTING_LIB_DIR=/home/ubuntu/lab/build4c/cpu
++ IU_C_RUST=1
++ taskset -c 0,1 python -X faulthandler -m unittest discover -s test -p 'test_cutting*.py'
+....................................
+----------------------------------------------------------------------
+Ran 36 tests in 3.642s
+
+OK
++ echo DONE
+DONE

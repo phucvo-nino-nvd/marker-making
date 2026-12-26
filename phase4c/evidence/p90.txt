@@ -1,0 +1,33 @@
++ cp /home/ubuntu/next/solver/cutting/native/profile.hpp solver/cutting/native/
++ cp /home/ubuntu/next/phase4c/replay.py /home/ubuntu/next/phase4c/test_cpu.py phase4c/
++ python -m phase4c.campaign runs/p90 --seconds 90 --seed 223 --arms finish cpu+rust next+rust
+finish 11 max exit 88.45281861699993
+cpu+rust 11 max exit 88.43254058399998
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/ubuntu/lab/phase4c/campaign.py", line 179, in <module>
+    main()
+  File "/home/ubuntu/lab/phase4c/campaign.py", line 169, in main
+    rows = launch(args, wave, tag)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/lab/phase4c/campaign.py", line 53, in launch
+    rows = list(workers.map(trial.launch, jobs))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 619, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 317, in _result_or_cancel
+    return fut.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/usr/lib/python3.12/concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/lab/phase3b/trial.py", line 46, in launch
+    raise RuntimeError(f"{target}: "+(target/"stderr.log").read_text()[-1400:])
+RuntimeError: runs/p90/next+rust/223/finish/228:

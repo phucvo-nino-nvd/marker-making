@@ -92,7 +92,11 @@ struct Neighborhood {
             insert.prepare(a,ids,h,id);
             auto sweep=[&](double y) {
                 spans.clear();
+#if defined(IU_C_SCAN) || defined(IU_C_CPU)
+                for (const auto& o:insert.scanline(y)) {
+#else
                 for (const auto& o:insert.obs) {
+#endif
                     double d=y-o.y;
                     if (std::abs(d)>=o.hh-EPS) continue;
                     double l=o.x+o.band.lo(d),r=o.x+o.band.hi(d);

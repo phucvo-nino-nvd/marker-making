@@ -1,0 +1,52 @@
++ g++ -O3 -std=c++17 -mavx -ffp-contract=off -fPIC -shared phase4c/rust/avx.cpp -o /tmp/iu4c_avx.so
++ taskset -c 11-17 cargo test --manifest-path solver/Cargo.toml --release --locked --bin strip -- --test-threads=1
+   Compiling jagua-rs v2.0.0 (/home/ubuntu/lab/solver/vendor/jagua-rs)
+   Compiling sparrow v0.3.0 (/home/ubuntu/lab/solver/vendor/sparrow)
+   Compiling nest v0.1.0 (/home/ubuntu/lab/solver)
+    Finished `release` profile [optimized] target(s) in 27.78s
+     Running unittests src/bin/strip.rs (solver/target/release/build/nest/7697155965743876/out/strip-7697155965743876)
+
+running 15 tests
+test search::phase4c::linux::phase4c_bench ... ignored, requires IU_C_AVX_LIB built from phase4c/rust/avx.cpp
+test search::phase4c::phase4c_bits_tails_and_signed_zero ... ok
+test search::phase4c::phase4c_near_contact_and_early_exit ... ok
+test search::phase4c::phase4c_reflection_reuse_and_surrogate ... ok
+test tests::all_copies_and_directions_survive_search_and_reimport ... ok
+test tests::boundary_contact_and_exact_pair_compaction ... ok
+test tests::concave_multi_interval_touch_and_containment ... ok
+test tests::exact_lp_slides_a_pair_along_their_common_diagonal ... ok
+test tests::f32_import_opens_a_flat_seam_without_charging_the_answer ... ok
+test tests::incumbent_preserved_without_budget ... ok
+test tests::polish_alone_preserves_a_zero_budget_complete_marker ... ok
+test tests::polish_only_requires_a_usable_layout ... ok
+test tests::rectangle_stack_first_checkpoint_is_fully_valid ... ok
+test tests::rejects_wrong_inventory_angle_and_height ... ok
+test tests::seam_perturbation_keeps_orientation_and_inventory ... ok
+
+test result: ok. 14 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
++ IU_C_AVX_LIB=/tmp/iu4c_avx.so
++ taskset -c 20 cargo test --manifest-path solver/Cargo.toml --release --locked --bin strip phase4c_bench -- --ignored --nocapture --test-threads=1
+    Finished `release` profile [optimized] target(s) in 0.04s
+     Running unittests src/bin/strip.rs (solver/target/release/build/nest/7697155965743876/out/strip-7697155965743876)
+
+running 1 test
+test search::phase4c::linux::phase4c_bench ...
+4c corpus orders=11 polygons=704 vertices=20884 extra=17 transforms=30 kernel_calls=225280 sample_calls=192000
+4c_ns round=1 stock=54.090 rust=24.074 cpp_ffi=24.444 empty_ffi=8.683 eval_stock=359.997 eval_rust=293.134
+4c_ns round=2 stock=54.132 rust=23.967 cpp_ffi=24.513 empty_ffi=8.692 eval_stock=331.339 eval_rust=294.751
+4c_ns round=3 stock=54.333 rust=23.923 cpp_ffi=24.442 empty_ffi=8.686 eval_stock=331.237 eval_rust=295.524
+4c_ns round=4 stock=54.232 rust=24.051 cpp_ffi=24.492 empty_ffi=8.713 eval_stock=330.819 eval_rust=292.789
+4c_ns round=5 stock=54.057 rust=23.985 cpp_ffi=24.437 empty_ffi=8.647 eval_stock=327.393 eval_rust=292.601
+4c_ns round=6 stock=54.033 rust=23.952 cpp_ffi=24.417 empty_ffi=8.674 eval_stock=327.535 eval_rust=303.570
+4c_ns round=7 stock=54.350 rust=23.937 cpp_ffi=24.468 empty_ffi=8.675 eval_stock=330.180 eval_rust=294.629
+4c_ns round=8 stock=54.247 rust=23.957 cpp_ffi=24.466 empty_ffi=8.667 eval_stock=330.543 eval_rust=294.451
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 14 filtered out; finished in 1.34s
+
++ taskset -c 11-17 cargo build --manifest-path solver/Cargo.toml --release --locked --bin strip
+   Compiling nest v0.1.0 (/home/ubuntu/lab/solver)
+    Finished `release` profile [optimized] target(s) in 17.30s
++ echo RUST_OK
+RUST_OK

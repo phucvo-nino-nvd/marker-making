@@ -89,9 +89,15 @@ struct Projection {
         cap(-l.segments.front().x0,r.segments.back().x1,{p.x,p.y-r.half});
         if (p.x>=0) {
             side(r,p,ir,1.);
+#if defined(IU_C_PROJ) || defined(IU_C_CPU)
+            if (!l.may_improve(-p.x,best)) return true;
+#endif
             side(l,-p,il,-1.);
         } else {
             side(l,-p,il,-1.);
+#if defined(IU_C_PROJ) || defined(IU_C_CPU)
+            if (!r.may_improve(p.x,best)) return true;
+#endif
             side(r,p,ir,1.);
         }
         return true;

@@ -1,0 +1,7 @@
+test_crossed_population_is_rejected_before_loading (phase4c.cli.test_pair.PairTest.test_crossed_population_is_rejected_before_loading) ... ok
+test_stale_source_and_flags (phase4c.cli.test_pair.PairTest.test_stale_source_and_flags) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.009s
+
+OK

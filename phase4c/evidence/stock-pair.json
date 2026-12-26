@@ -1,0 +1,55 @@
+{
+  "mode": "stock",
+  "defines": [],
+  "source": {
+    "kernel.cpp": "cb75a0cbf612408988d3bd4e08a74ab49c3b955375e456bbfdad83bb0fe9eabe",
+    "alns.hpp": "a346cb46774e09926e523a5e263617ebbab193a15256c95af7d0e2499e74c70b",
+    "assign.hpp": "9cceb87ade02749dc9f0e2a76afb471bd5b647e5e8dc97c8d85f83bde36da127",
+    "compact4.hpp": "400a3f7ba9cda5c30ed2ff3b3c2a806339ae3d239fb24596528091685eaed0c7",
+    "guided.hpp": "40bb55606d59e677aa978225659ac60280c12a1d519db3a56574c6be9f61d619",
+    "improve.hpp": "08db73b0b68265b39da7e2a38173b119dc3d5235a160a903a2bf4d892b0e2e31",
+    "place.hpp": "f92dec5246aa4b861651b70da64ec1497fdf1ec504aed9ae2a150e9357e3de3e",
+    "profile.hpp": "c13322ee78c01d0169d2b2d759f057b2ed603eb350a1f0a57bb46f6160c01212",
+    "relax.hpp": "8b7b521b4d620d776cb0d8c72b0709389af7402d9de555d171e9cdbe05b1409a",
+    "rows.hpp": "36bdd5e55090868faeaf0a98bf435f7e7e558b40773e512cc1f8aa6636df147c",
+    "population/grid.hpp": "e54e015eaed6c895e7677ead9f94ea8d348c6b479ded397704243a5e16c20d41",
+    "population/kernel.cpp": "aaa40a5df805b4f370489a2c2f156667ff5b3bc66623d41644f91054346390fd",
+    "population/repair.cpp": "21357fa2ecbca87614f52b46aa1bdfec08e63d7fbe355467444326141c2a3bb7"
+  },
+  "commands": {
+    "libcutting.so": [
+      "c++",
+      "-std=c++17",
+      "-O3",
+      "-DNDEBUG",
+      "-Wall",
+      "-Wextra",
+      "-fPIC",
+      "-shared",
+      "-pthread",
+      "kernel.cpp",
+      "-o",
+      "/home/ubuntu/final/pairs4c/stock/libcutting.so"
+    ],
+    "libpopulation.so": [
+      "c++",
+      "-std=c++17",
+      "-O3",
+      "-DNDEBUG",
+      "-Wall",
+      "-Wextra",
+      "-fPIC",
+      "-shared",
+      "-pthread",
+      "-march=native",
+      "population/repair.cpp",
+      "-o",
+      "/home/ubuntu/final/pairs4c/stock/libpopulation.so"
+    ]
+  },
+  "compiler": "c++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+  "binaries": {
+    "libcutting.so": "e7105b3cc6ede3e81e133137a8314cd48a56a107dbe6e19912bdb2aeac0f7cd7",
+    "libpopulation.so": "5ff8d87fd7ef3f367ee82d460bb605cc9887956b78fa81e85218fd2aa744078f"
+  }
+}

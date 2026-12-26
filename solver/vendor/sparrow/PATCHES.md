@@ -34,3 +34,7 @@
    verification observe the current growth-attempt deadline.
 6. Expose `optimizer::explore::practically_contained_items` so the nesting engine
    and Sparrow use the same containment test when swapping pieces.
+7. `SeparationEvaluator` selects Jagua's 4C vertex transform when
+   `IU_C_RUST=1`. The default uses the existing two-pass transform. The
+   [differential tests](../../../phase4c/rust/tests.rs) select both paths
+   in the same process using `with_vertex_avx`.
