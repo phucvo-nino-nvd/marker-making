@@ -6,6 +6,7 @@ mod error;
 mod point;
 mod rect;
 mod simple_polygon;
+mod vertex_avx;
 
 #[doc(inline)]
 pub use circle::Circle;

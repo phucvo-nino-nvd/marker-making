@@ -1,0 +1,5 @@
++ taskset -c 22,23 python -m phase4c.cli data/orders/228.json runcli/out.json --report runcli/triple.json --native isa --rust-avx --seconds 30 --seed 223
+4C native=isa rust_avx_requested=True
+{"mode":"finish","seed":223,"valid":true,"alternatives":3,"u":84.25457198950718,"length_m":711.6962181140315,"write_s":28.778276722000015,"warnings":[]}
++ echo DONE
+DONE

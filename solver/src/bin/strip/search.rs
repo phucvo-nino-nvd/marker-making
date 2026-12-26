@@ -19,6 +19,10 @@ use sparrow::util::terminator::BasicTerminator;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+#[cfg(test)]
+#[path = "../../../../phase4c/rust/tests.rs"]
+mod phase4c;
+
 // Extra border only for f32 contact with the wall. There is no pairwise gap.
 const BORDER: f64 = 0.002;
 

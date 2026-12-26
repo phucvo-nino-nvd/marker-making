@@ -1,0 +1,21 @@
++ python -m phase4c.build
+cpu {'libcutting.so': '68aea6ff35eaaf49e2ded85bc14c0ea5fa9edc6335bb214dbd923ba3f38f1102', 'libpopulation.so': '286daea1554d87811ef0583f0349aeab48a4c2a9d31600274dda02b651e3b813'}
+next {'libcutting.so': '845b6c127b62d4a1ccba1780a7dd94cfa42ef555dffe640e6562f5fb718a7768', 'libpopulation.so': '6881be28a888c939711ffbca071f324fb2952e367138d8f9d60ecc22597c7133'}
++ export PYTHONFAULTHANDLER=1
++ PYTHONFAULTHANDLER=1
++ python -m phase4c.campaign runs/f45 --seconds 45 --orders 9968 V3207-BLUE 228 IN51 --arms next+rust finish cpu+rust next
+next+rust 4 max exit 43.85497257899999
+finish 4 max exit 43.84944784600009
+cpu+rust 4 max exit 43.85167836300002
+next 4 max exit 43.8958876129999
+next+rust {"u": 84.53804401431445, "length_m": 2908.0264794327413, "delta90_m2": 259.50178351224184, "verified": 12, "on_time": 4, "latest_exit": 43.85497257899999, "latest_write": 43.64998549200004, "hit_s": {"85": null, "86": null, "87": null}, "at_s": {"10": 83.11901276372573, "30": 84.21884646623039}, "duet_orders": 4, "duet_failure": 0, "search14_calls": 531, "search14_s": 90.790401043, "first3_max": 0.5207583610000484, "master_share": 0.047875783294444446, "delta_pp": 0.36281005673683353, "saved_m": 12.611507149912086}
+finish {"u": 84.17523395757762, "length_m": 2920.6379865826534, "delta90_m2": 277.93196640442847, "verified": 12, "on_time": 4, "latest_exit": 43.84944784600009, "latest_write": 43.659657894999896, "hit_s": {"85": null, "86": null, "87": null}, "at_s": {"10": 82.96058200962625, "30": 83.80073069039516}, "duet_orders": 4, "duet_failure": 0, "search14_calls": 517, "search14_s": 90.36006809, "first3_max": 0.5033674649999966, "master_share": 0.038203400150000004, "delta_pp": 0.0, "saved_m": 0.0}
+cpu+rust {"u": 84.59181880205966, "length_m": 2906.373474161007, "delta90_m2": 256.78356101600804, "verified": 12, "on_time": 4, "latest_exit": 43.85167836300002, "latest_write": 43.643909097999995, "hit_s": {"85": null, "86": null, "87": null}, "at_s": {"10": 83.39879237853876, "30": 84.4629291963459}, "duet_orders": 4, "duet_failure": 0, "search14_calls": 532, "search14_s": 91.188738544, "first3_max": 0.5208373359999996, "master_share": 0.04733559133888889, "delta_pp": 0.41658484448204547, "saved_m": 14.264512421646486}
+next {"u": 84.3328267876648, "length_m": 2915.298708857335, "delta90_m2": 269.90701668007983, "verified": 12, "on_time": 4, "latest_exit": 43.8958876129999, "latest_write": 43.663212587999965, "hit_s": {"85": null, "86": null, "87": null}, "at_s": {"10": 83.06252849344597, "30": 84.16947536822403}, "duet_orders": 4, "duet_failure": 0, "search14_calls": 538, "search14_s": 91.513415906, "first3_max": 0.5697675500000514, "master_share": 0.05128143157222222, "delta_pp": 0.15759283008718228, "saved_m": 5.339277725318425}
++ python -m phase4c.campaign runs/f90 --seconds 90 --seed 223 --arms finish next+rust
+finish 11 max exit 88.44307670700016
+next+rust 11 max exit 88.44237601299983
+finish {"u": 86.6714814598548, "length_m": 7036.231360772826, "delta90_m2": 387.1403486193052, "verified": 33, "on_time": 11, "latest_exit": 88.44307670700016, "latest_write": 88.17616306299988, "hit_s": {"85": 8.645446025999945, "86": 26.533948826000028, "87": null}, "at_s": {"10": 85.17254105283592, "30": 86.11011942543387, "60": 86.40286612049687, "90": 86.6714814598548}, "duet_orders": 11, "duet_failure": 0, "search14_calls": 4559, "search14_s": 575.411637642, "first3_max": 0.609090239000011, "master_share": 0.04204576664848485, "delta_pp": 0.0, "saved_m": 0.0}
+next+rust {"u": 86.95353362213139, "length_m": 7013.106113202681, "delta90_m2": 353.18547144779376, "verified": 33, "on_time": 11, "latest_exit": 88.44237601299983, "latest_write": 88.17553360000011, "hit_s": {"85": 9.300048595999897, "86": 20.736875419999933, "87": null}, "at_s": {"10": 85.04612729073844, "30": 86.42254648944413, "60": 86.77807646737885, "90": 86.95353362213139}, "duet_orders": 11, "duet_failure": 0, "search14_calls": 5860, "search14_s": 556.281977952, "first3_max": 0.6048773360000723, "master_share": 0.05644255811717172, "delta_pp": 0.28205216227658525, "saved_m": 23.125247570144893}
++ echo DONE
+DONE

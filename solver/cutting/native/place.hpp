@@ -121,6 +121,35 @@ struct Insertion {
     vector<Obstacle> obs;
     vector<std::pair<double,double>> pending;
     vector<double> events;
+#if defined(IU_C_SCAN) || defined(IU_C_CPU)
+    // Every probe in a placement uses the same obstacles. Retain only those
+    // whose vertical exclusion interval can meet the chosen strip. This is
+    // a stable filter, not a reorder: free_x relies on the left-edge order.
+    static constexpr int strips=8;
+    std::array<double,strips-1> cuts;
+    std::array<vector<Obstacle>,strips> rows;
+    void partition() {
+        if (obs.size()<24) return;
+        for (int k=1;k<strips;++k) cuts[k-1]=search.W*(double(k)/strips);
+        for (auto& row:rows) row.clear();
+        for (const Obstacle& o:obs) {
+            const double r=o.hh-EPS;
+            int k=0;
+            // Evaluate the original subtraction at each cut. Rearranging it
+            // to y < o.y+r can round differently at exact tangencies.
+            while (k<strips-1 && cuts[k]-o.y<=-r) ++k;
+            for (;;) {
+                rows[k].push_back(o);
+                if (k==strips-1 || cuts[k]-o.y>=r) break;
+                ++k;
+            }
+        }
+    }
+    const vector<Obstacle>& scanline(double y) const {
+        if (obs.size()<24) return obs;
+        return rows[std::upper_bound(cuts.begin(),cuts.end(),y)-cuts.begin()];
+    }
+#endif
     explicit Insertion(Search& s):search(s) {
         obs.reserve(s.n); pending.reserve(s.n); events.reserve(2*s.n);
     }
@@ -129,9 +158,19 @@ struct Insertion {
     // of each forbidden interval can only move right of this value. A new
     // contact may march into an earlier non-blocking interval, so revisit it.
     double free_x(double x, double y, double cutoff) {
+#if defined(IU_C_SCAN) || defined(IU_C_CPU)
+        // AdaptiveRepair constructs obs itself and does not call prepare.
+        return free_in(obs,x,y,cutoff);
+    }
+    double free_in(const vector<Obstacle>& obstacles,double x,double y,double cutoff) {
+#endif
         ++search.probes;
         pending.clear();
+#if defined(IU_C_SCAN) || defined(IU_C_CPU)
+        for (const Obstacle& o:obstacles) {
+#else
         for (const Obstacle& o:obs) {
+#endif
             if (o.first >= x-EPS) break;
             double d=y-o.y;
             if (o.last<=x+EPS || std::abs(d)>=o.hh-EPS) continue;
@@ -165,6 +204,9 @@ struct Insertion {
             obs.push_back({p.x,p.y,p.x-v.x-h.x,p.x+v.x+h.x,v.y+h.y,
                            search.table.get(q.id,shape,vertical)});
         }
+#if defined(IU_C_SCAN) || defined(IU_C_CPU)
+        partition();
+#endif
     }
 
     // Minimize the horizontal footprint and optionally bias towards a fabric
@@ -189,7 +231,11 @@ struct Insertion {
             auto probe=[&](double y) {
                 double penalty = weight*(top? W-h.y-y : y-h.y);
                 if (cost<=h.x+penalty+EPS) return;
+#if defined(IU_C_SCAN) || defined(IU_C_CPU)
+                double x=free_in(scanline(y),h.x,y,cost-penalty);
+#else
                 double x=free_x(h.x,y,cost-penalty);
+#endif
                 if (x+penalty<cost-EPS) {
                     cost=x+penalty;
                     best={{x,y},h,shape};

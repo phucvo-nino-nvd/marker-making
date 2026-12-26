@@ -1,0 +1,6 @@
+test_exact_fixed_work (phase4c.test_cpu.CpuTest.test_exact_fixed_work) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 19.456s
+
+OK

@@ -96,11 +96,38 @@ inline void candidates(const Shape& a, const Shape& b, vector<Segment>& segments
     }
 }
 
+// The older hint experiment reads first[] directly rather than via index().
+// Keep its full-width table if the flags are combined.
+#if defined(IU_C_PACK) && !defined(IU_ENERGY_HINT)
+struct alignas(64) Profile {
+#else
 struct Profile {
+#endif
     static constexpr int BINS = 64;
     vector<Segment> segments;
+#if !defined(IU_C_PACK) || defined(IU_ENERGY_HINT)
     std::array<unsigned, BINS> first{};
+#endif
     double half = 0, scale = 0;
+#if defined(IU_C_PROJ) || defined(IU_C_CPU)
+    // Bounds for the residual of the projection, not the interpolated
+    // profile used to decide whether the point is inside.
+    double min_endpoint=INF, min_dx=0.;
+    bool may_improve(double x,double best) const {
+        // Match edge()'s operation order. For any t in [0,1],
+        // (x-x0)-(x1-x0)*t <= (x-min_endpoint)-min_dx, also in f64.
+        // A ledge's clamped x is >= min_endpoint. Equality cannot win.
+        const double upper=(x-min_endpoint)-min_dx;
+        return !(upper<0. && upper*upper>=best);
+    }
+#endif
+#if defined(IU_C_PACK) && !defined(IU_ENERGY_HINT)
+    // With the two projection bounds, the vector header, geometry and last
+    // index occupy one 64-byte line on x86-64. The bin table occupies another.
+    size_t last_segment=0;
+    static constexpr unsigned wide=255;
+    alignas(64) std::array<std::uint8_t,BINS> first{};
+#endif
     // This graph fills horizontal cavities of the Minkowski sum. The
     // omitted feasible placements cannot introduce false feasible ones.
     Profile(const Shape& a, const Shape& b) {
@@ -174,18 +201,42 @@ struct Profile {
             }
         }
         if (segments.empty()) throw std::invalid_argument("narrow profile");
+#if defined(IU_C_PROJ) || defined(IU_C_CPU)
+        for (const auto& s:segments) {
+            min_endpoint=std::min(min_endpoint,std::min(s.x0,s.x1));
+            min_dx=std::min(min_dx,s.x1-s.x0);
+        }
+#endif
+#if defined(IU_C_PACK) && !defined(IU_ENERGY_HINT)
+        last_segment=segments.size()-1;
+#endif
         unsigned j = 0;
         for (int i=0; i<BINS; ++i) {
             double y = i/scale - half;
             while (j+1 < segments.size() && segments[j].hi < y) ++j;
+#if defined(IU_C_PACK) && !defined(IU_ENERGY_HINT)
+            first[i]=static_cast<std::uint8_t>(std::min(j,wide));
+#else
             first[i] = j;
+#endif
         }
     }
 
     unsigned index(double y) const {
         int cell = std::clamp(int((y+half)*scale), 0, BINS-1);
         unsigned i = first[cell];
+#if defined(IU_C_PACK) && !defined(IU_ENERGY_HINT)
+        if (i==wide) {
+            // Restore the uncompressed bin's starting index, even if rounding
+            // placed y just below its cell boundary. Construction uses <,
+            // whereas the subsequent point query must use <= at ledges.
+            const double cut=cell/scale-half;
+            while (i<last_segment && segments[i].hi<cut) ++i;
+        }
+        while (i<last_segment && segments[i].hi<=y) ++i;
+#else
         while (i+1 < segments.size() && segments[i].hi <= y) ++i;
+#endif
         return i;
     }
     double x(double y) const {

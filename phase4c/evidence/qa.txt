@@ -1,0 +1,192 @@
++ export PYTHONPATH=/home/ubuntu/lab/test:/home/ubuntu/lab PYTHONFAULTHANDLER=1
++ PYTHONPATH=/home/ubuntu/lab/test:/home/ubuntu/lab
++ PYTHONFAULTHANDLER=1
++ for m in base next
++ '[' base = next ']'
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3a/test_pair
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3b/test_audit
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3b/test_budget
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3b/test_check
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3b/test_duet
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3b/test_geometry
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3c/test_independent
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3c/test_measure
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3c/test_overlap
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3c/test_schedule
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_alns
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_compact
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_control
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_duo
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_evidence
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_fleet
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_joint
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_joint_refine
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_pulse
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4c/test_cpu
+++ tr / .
++ taskset -c 12-15 python -m unittest phase3a.test_pair phase3b.test_audit phase3b.test_budget phase3b.test_check phase3b.test_duet phase3b.test_geometry phase3c.test_independent phase3c.test_measure phase3c.test_overlap phase3c.test_schedule phase4a.test_alns phase4a.test_compact phase4a.test_control phase4a.test_duo phase4a.test_evidence phase4a.test_fleet phase4a.test_joint phase4a.test_joint_refine phase4a.test_pulse phase4c.test_cpu test_cutting test_cutting_checker
+.................................................................................................................................................
+----------------------------------------------------------------------
+Ran 145 tests in 23.511s
+
+OK
++ taskset -c 16-17 cargo test --manifest-path solver/Cargo.toml --release --locked --bin strip -- --test-threads=1
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running unittests src/bin/strip.rs (solver/target/release/build/nest/7697155965743876/out/strip-7697155965743876)
+
+running 16 tests
+test search::phase4c::linux::phase4c_bench ... ignored, requires IU_C_AVX_LIB built from phase4c/rust/avx.cpp
+test search::phase4c::phase4c_bits_tails_and_signed_zero ... ok
+test search::phase4c::phase4c_near_contact_and_early_exit ... ok
+test search::phase4c::phase4c_reflection_reuse_and_surrogate ... ok
+test search::phase4c::trajectory::phase4c_worker_trajectory ... ignored, paired, fixed-work Sparrow worker replay on an AVX CPU
+test tests::all_copies_and_directions_survive_search_and_reimport ... ok
+test tests::boundary_contact_and_exact_pair_compaction ... ok
+test tests::concave_multi_interval_touch_and_containment ... ok
+test tests::exact_lp_slides_a_pair_along_their_common_diagonal ... ok
+test tests::f32_import_opens_a_flat_seam_without_charging_the_answer ... ok
+test tests::incumbent_preserved_without_budget ... ok
+test tests::polish_alone_preserves_a_zero_budget_complete_marker ... ok
+test tests::polish_only_requires_a_usable_layout ... ok
+test tests::rectangle_stack_first_checkpoint_is_fully_valid ... ok
+test tests::rejects_wrong_inventory_angle_and_height ... ok
+test tests::seam_perturbation_keeps_orientation_and_inventory ... ok
+
+test result: ok. 14 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
++ for m in base next
++ '[' next = next ']'
++ export CUTTING_LIB_DIR=/home/ubuntu/lab/pairs4c/next IU_C_RUST=1
++ CUTTING_LIB_DIR=/home/ubuntu/lab/pairs4c/next
++ IU_C_RUST=1
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3a/test_pair
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3b/test_audit
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3b/test_budget
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3b/test_check
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3b/test_duet
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3b/test_geometry
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3c/test_independent
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3c/test_measure
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3c/test_overlap
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase3c/test_schedule
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_alns
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_compact
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_control
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_duo
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_evidence
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_fleet
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_joint
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_joint_refine
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4a/test_pulse
+++ tr / .
+++ for f in phase{3a,3b,3c,4a,4c}/test_*.py
+++ echo phase4c/test_cpu
+++ tr / .
++ taskset -c 12-15 python -m unittest phase3a.test_pair phase3b.test_audit phase3b.test_budget phase3b.test_check phase3b.test_duet phase3b.test_geometry phase3c.test_independent phase3c.test_measure phase3c.test_overlap phase3c.test_schedule phase4a.test_alns phase4a.test_compact phase4a.test_control phase4a.test_duo phase4a.test_evidence phase4a.test_fleet phase4a.test_joint phase4a.test_joint_refine phase4a.test_pulse phase4c.test_cpu test_cutting test_cutting_checker
+.................................................................................................................................................
+----------------------------------------------------------------------
+Ran 145 tests in 23.593s
+
+OK
++ taskset -c 16-17 cargo test --manifest-path solver/Cargo.toml --release --locked --bin strip -- --test-threads=1
+    Finished `release` profile [optimized] target(s) in 0.04s
+     Running unittests src/bin/strip.rs (solver/target/release/build/nest/7697155965743876/out/strip-7697155965743876)
+
+running 16 tests
+test search::phase4c::linux::phase4c_bench ... ignored, requires IU_C_AVX_LIB built from phase4c/rust/avx.cpp
+test search::phase4c::phase4c_bits_tails_and_signed_zero ... ok
+test search::phase4c::phase4c_near_contact_and_early_exit ... ok
+test search::phase4c::phase4c_reflection_reuse_and_surrogate ... ok
+test search::phase4c::trajectory::phase4c_worker_trajectory ... ignored, paired, fixed-work Sparrow worker replay on an AVX CPU
+test tests::all_copies_and_directions_survive_search_and_reimport ... ok
+test tests::boundary_contact_and_exact_pair_compaction ... ok
+test tests::concave_multi_interval_touch_and_containment ... ok
+test tests::exact_lp_slides_a_pair_along_their_common_diagonal ... ok
+test tests::f32_import_opens_a_flat_seam_without_charging_the_answer ... ok
+test tests::incumbent_preserved_without_budget ... ok
+test tests::polish_alone_preserves_a_zero_budget_complete_marker ... ok
+test tests::polish_only_requires_a_usable_layout ... ok
+test tests::rectangle_stack_first_checkpoint_is_fully_valid ... ok
+test tests::rejects_wrong_inventory_angle_and_height ... ok
+test tests::seam_perturbation_keeps_orientation_and_inventory ... ok
+
+test result: ok. 14 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
++ echo DONE
+DONE
