@@ -1,6 +1,6 @@
 # Resonance · Cutting Plan
 
-Web app lập kế hoạch cắt theo đơn và xếp rập trên khổ vải lấy từ JSON. Tất cả phép tính chạy cục bộ. [Giấy phép bộ giải](solver/LICENSE)
+Web app lập kế hoạch cắt theo đơn và xếp rập trên khổ vải lấy từ JSON. Tất cả phép tính chạy cục bộ. [Kịch bản demo](autoresearch/DEMO.md) · [API và JSON](autoresearch/API.md) · [Kiểm tra độc lập](autoresearch/checker.md) · [Nguồn, giấy phép và hỗ trợ AI](autoresearch/PROVENANCE.md)
 
 ## Chạy trên Linux
 
@@ -17,17 +17,6 @@ Mở [Cutting Plan](http://127.0.0.1:8000) trên cùng máy. Máy chủ chỉ l�
 
 - Lệnh `./build-finals.sh` tạo `solver/target/release/marker-nest`. Để đổi thư mục xuất, đặt `FINAL_LIB_DIR` thành cùng một đường dẫn tuyệt đối khi biên dịch và khi chạy. Trang sơ loại dùng chương trình riêng `solver/target/release/nest`.
 - Chọn **Mở tệp** hoặc kéo thả JSON. Các tệp trong `data/final/*.json` hiện thành mẫu khi khởi động lại máy chủ. Có thể lấy tệp từ [kho dữ liệu BTC](https://github.com/miqua2308/dataset-FinalHackathon/tree/988dae4f34e2b957d261f9e8d6a05b55343dd400) theo quyền được cấp. Không cần có sẵn dữ liệu mẫu để giải đơn tải lên.
-
-## Nén theo hàng
-
-Cài Rust và Cargo để biên dịch phần nén. Chạy hai lệnh sau từ thư mục gốc với tệp JSON của đơn cần giải.
-
-```bash
-./build-finals.sh --large-sets
-.venv/bin/python -m solver input.json order.json --report report.json --large-sets --seed 1 --seconds 300
-```
-
-Khi còn ít nhất 30 giây, chế độ này dành 55% thời gian còn lại để tạo và nén sơ đồ theo hàng. Bộ giải kiểm tra các phương án trước khi chọn kết quả. Dùng `--max-length-mm` để giới hạn chiều dài bàn.
 
 ## Thao tác
 
@@ -60,7 +49,7 @@ Dùng tệp đầu vào, tệp kết quả và tệp báo cáo khác nhau. Có t
   --mix '{"S":2,"M":1,"L":1}' --rotation free
 ```
 
-Bỏ `--mix` và dùng `--task marker` cùng `--report` để xem phối cỡ đề xuất. Kết quả nguyên bản chỉ gồm `markers` và `placements`, mỗi chi tiết mỗi bản sao một dòng trên sơ đồ, không nhân tọa độ theo số lớp. Báo cáo riêng giữ phương án, giới hạn và số đo. Mã thoát 0 của checker xác nhận tệp hợp lệ theo quy ước của `final_checker.py`. Cần đối chiếu nếu BTC công bố bộ kiểm riêng.
+Bỏ `--mix` và dùng `--task marker` cùng `--report` để xem phối cỡ đề xuất. Kết quả nguyên bản chỉ gồm `markers` và `placements`, mỗi chi tiết mỗi bản sao một dòng trên sơ đồ, không nhân tọa độ theo số lớp. Báo cáo riêng giữ phương án, giới hạn và số đo. Mã thoát 0 của checker xác nhận tệp hợp lệ theo các quy ước [đã ghi rõ](autoresearch/checker.md). Cần đối chiếu nếu BTC công bố bộ kiểm riêng.
 
 ## Kiểm thử cục bộ
 
@@ -70,4 +59,4 @@ export CUDA_VISIBLE_DEVICES="" PYTHONPATH="$PWD" OPENBLAS_NUM_THREADS=1 OMP_NUM_
 .venv/bin/python -m unittest discover -s test -p 'test_final*.py' -v
 ```
 
-Kiểm thử trình duyệt cần Playwright và Chromium.
+Kiểm thử trình duyệt cần Playwright và Chromium riêng, xem [bằng chứng giao diện](autoresearch/web.md). Giữ các phép đo, dữ liệu chi tiết, notebook và nhật ký mới trong `autoresearch/`. Các script đọc lại kết quả trong đó không phải một phần của luồng giải đơn.

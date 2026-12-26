@@ -1,5 +1,9 @@
 # Resonance
 
+**Finals integration** · [Handoff](autoresearch/HANDOFF.md) · [Rules](autoresearch/program-final.md) · [Pilot results](autoresearch/BENCHMARK_FINAL.md) · [Session prompts](autoresearch/PROMPTS.md)
+
+The following instructions and scores describe the preliminary round. See [FINALS.md](FINALS.md) for the finals build, CLI and web interface.
+
 A solver for garment marker making, built by the Resonance team for the IU IT Hackathon 2026. It fits as many complete sets of pattern pieces as possible onto one sheet of fabric, so less cloth goes to waste.
 
 The solver is written in Rust and runs on an ordinary CPU, with optional CUDA acceleration. The repository also includes an independent Python checker, a benchmark runner and a web interface.
@@ -52,7 +56,7 @@ The commands below use the solver and Python environment that `host.sh` sets up.
 ### Command line
 
 ```bash
-./solver/target/release/nest data/train/set_000068.json solution.json --time-limit 10
+./prelim/target/release/nest data/train/set_000068.json solution.json --time-limit 10
 python checker.py data/train/set_000068.json solution.json
 ```
 
@@ -113,7 +117,8 @@ The search builds on [Sparrow](https://arxiv.org/abs/2509.13329) and the jagua-r
 ## Project structure
 
 ```text
-solver/        Rust solver, CUDA kernels and vendored libraries
+solver/        Finals order planning and C++ nesting
+prelim/        Preliminary Rust solver, CUDA kernels and vendored libraries
 frontend/      Web interface and local server
 checker.py     Independent layout checker
 bench.py       Benchmark runner
@@ -128,11 +133,11 @@ docs/          Proposal, results and GPU benchmark guide
 ```bash
 PYTHONPATH=. python test/test_checker.py
 PYTHONPATH=. python test/test_solver.py
-cargo test --locked --release --manifest-path solver/Cargo.toml
+cargo test --locked --release --manifest-path prelim/Cargo.toml
 ```
 
 ## License
 
 The team's original code and documentation are covered by the [Resonance Proprietary License](LICENSE). All rights reserved. For commercial use or redistribution, contact the copyright holders for written permission.
 
-Third-party software and datasets retain their own terms. The solver includes [Sparrow](solver/vendor/sparrow/LICENSE) (MIT) and [jagua-rs](solver/vendor/jagua-rs/LICENSE) (MPL-2.0). The [jagua-rs source](solver/vendor/jagua-rs/) includes the team's [modifications](solver/vendor/jagua-rs/PATCHES.md).
+Third-party software and datasets retain their own terms. The solver includes [Sparrow](prelim/vendor/sparrow/LICENSE) (MIT) and [jagua-rs](prelim/vendor/jagua-rs/LICENSE) (MPL-2.0). The [jagua-rs source](prelim/vendor/jagua-rs/) includes the team's [modifications](prelim/vendor/jagua-rs/PATCHES.md).

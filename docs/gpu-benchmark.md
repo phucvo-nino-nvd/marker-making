@@ -14,7 +14,7 @@ The GPU tries many ways to place and compress the pieces. Before saving an impro
 
 Run all steps in the same Bash session on Linux x86-64. On macOS, connect over SSH to a Linux machine with an A100 to run the GPU build.
 
-Go to the project directory containing `solver/build.rs`, `solver/cuda/slots.cu`, `checker.py` and `data/train/`. You need Rust/Cargo, a C++17 compiler, `ar`, `taskset`, GNU `timeout` and [uv](https://docs.astral.sh/uv/). The GPU build also needs the CUDA Toolkit and an NVIDIA driver.
+Go to the project directory containing `prelim/build.rs`, `prelim/cuda/slots.cu`, `checker.py` and `data/train/`. You need Rust/Cargo, a C++17 compiler, `ar`, `taskset`, GNU `timeout` and [uv](https://docs.astral.sh/uv/). The GPU build also needs the CUDA Toolkit and an NVIDIA driver.
 
 The measured environment used Rust 1.100.1, Python 3.14, CUDA 12.8 and NVIDIA driver 580.82.07. The first setup may need network access to download packages.
 
@@ -23,7 +23,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 test -x .venv/bin/python || uv venv --python 3.14 .venv
 source .venv/bin/activate
 uv pip install --python .venv/bin/python -r requirements.txt
-cargo fetch --locked --manifest-path solver/Cargo.toml --target x86_64-unknown-linux-gnu
+cargo fetch --locked --manifest-path prelim/Cargo.toml --target x86_64-unknown-linux-gnu
 export IU_CUDA_GATES="$PWD/runs/gpu-gates"
 ```
 
@@ -35,8 +35,8 @@ If the machine only has a CPU, skip to [Running on CPU only](#running-on-cpu-onl
 export PATH="$HOME/.cargo/bin:$PATH"
 export CUDA_HOME=/usr/local/cuda-12.8 IU_CUDA=1 CARGO_NET_OFFLINE=true
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-ls solver/build.rs solver/cuda/slots.cu "$CUDA_HOME/bin/nvcc" &&
-  cargo build --locked --offline --release --manifest-path solver/Cargo.toml --target-dir solver/target
+ls prelim/build.rs prelim/cuda/slots.cu "$CUDA_HOME/bin/nvcc" &&
+  cargo build --locked --offline --release --manifest-path prelim/Cargo.toml --target-dir prelim/target
 ```
 
 ## 3. Select a GPU and test CUDA
@@ -49,7 +49,7 @@ nvidia-smi -i "$gpu_id" --query-gpu=index,name,uuid,memory.free,utilization.gpu 
 uuid=$(nvidia-smi -i "$gpu_id" --query-gpu=uuid --format=csv,noheader)
 export CUDA_VISIBLE_DEVICES="$uuid" IU_CUDA_UUID="$uuid" CUDA_DEVICE_ORDER=PCI_BUS_ID
 mkdir -p "${IU_CUDA_GATES:?Run step 1 first}" && touch "$IU_CUDA_GATES/0"
-cargo test --locked --offline --release --manifest-path solver/Cargo.toml \
+cargo test --locked --offline --release --manifest-path prelim/Cargo.toml \
   -- --ignored --test-threads=1 device_
 ```
 
@@ -64,7 +64,7 @@ input=data/train/set_000068.json
 mkdir -p runs
 out=$(mktemp -d runs/example.XXXXXXXX)
 echo "$out"
-timeout 300s solver/target/release/nest --time-limit 290 --seed 223 --threads 2 -v \
+timeout 300s prelim/target/release/nest --time-limit 290 --seed 223 --threads 2 -v \
   "$input" "$out/solution.json" 2>"$out/solver.log" &&
   python checker.py "$input" "$out/solution.json"
 ```
@@ -96,12 +96,12 @@ Verify that there are **1,000 `SUCCESS` rows** and no `TIMEOUT`, `CRASH` or `INV
 
 The current CPU build also evaluates batched placements, compression and repair. Look for `[SLOT-CPU]` and `[CPU]` in verbose logs. These trials run only when a suitable layout and enough time remain. The A100 results above were measured on commit `7a55fff` and do not measure this CPU implementation.
 
-After step 1, run the block below and go straight to step 4. You can also run step 5 to benchmark the CPU version under the same time limit. Both modes use the same path, `solver/target/release/nest`. To switch back to the GPU, repeat steps 2 and 3.
+After step 1, run the block below and go straight to step 4. You can also run step 5 to benchmark the CPU version under the same time limit. Both modes use the same path, `prelim/target/release/nest`. To switch back to the GPU, repeat steps 2 and 3.
 
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH" CARGO_NET_OFFLINE=true
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 unset IU_CUDA IU_CUDA_UUID
 export CUDA_VISIBLE_DEVICES=""
-cargo build --locked --offline --release --manifest-path solver/Cargo.toml --target-dir solver/target
+cargo build --locked --offline --release --manifest-path prelim/Cargo.toml --target-dir prelim/target
 ```

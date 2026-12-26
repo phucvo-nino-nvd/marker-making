@@ -25,6 +25,7 @@ float-cmp = "0.10"
 getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [features]
+vacancy = []
 live_svg = []
 only_final_svg = []
 simd = []

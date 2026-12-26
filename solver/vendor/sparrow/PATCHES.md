@@ -34,3 +34,7 @@
    verification observe the current growth-attempt deadline.
 6. Expose `optimizer::explore::practically_contained_items` so the nesting engine
    and Sparrow use the same containment test when swapping pieces.
+7. The optional `vacancy` feature in `src/sample/search.rs` uses recent
+   vacated boxes as relocation proposals during sampling. The current
+   evaluator checks every proposal. The ten-core strip server runs each
+   request in a fresh thread so its vacancy history is request-local.

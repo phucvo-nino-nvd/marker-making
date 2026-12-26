@@ -10,8 +10,8 @@ From the project root, with the Python environment activated and Rust installed,
 run these commands to build, solve, check and benchmark.
 
 ```sh
-cargo build --locked --release --manifest-path solver/Cargo.toml
-./solver/target/release/nest data/train/set_000068.json /tmp/iu-68.json --time-limit 110 --threads 2 --seed 223
+cargo build --locked --release --manifest-path prelim/Cargo.toml
+./prelim/target/release/nest data/train/set_000068.json /tmp/iu-68.json --time-limit 110 --threads 2 --seed 223
 python checker.py data/train/set_000068.json /tmp/iu-68.json
 python bench.py 20 2 --time-limit 110 --seed 223
 ```
@@ -26,11 +26,11 @@ incur full-sheet waste even if an earlier checkpoint is valid.
 
 Edit [src/engine.rs](src/engine.rs) for placement, growth and compression,
 and [src/main.rs](src/main.rs) for search defaults. Run
-`cargo test --locked --release --manifest-path solver/Cargo.toml` and
+`cargo test --locked --release --manifest-path prelim/Cargo.toml` and
 `PYTHONPATH=. python test/test_solver.py` after changes. Run
 `PYTHONPATH=. python test/test_checker.py` for the scoring rules.
 
-From the project root, run `./build.sh` to create `solver/bin/nest`.
-On Linux x86-64 the script builds `solver/bin/nest-static` with musl and
-mimalloc and installs a copy as `solver/bin/nest`. This build requires rustup,
+From the project root, run `./build.sh` to create `prelim/bin/nest`.
+On Linux x86-64 the script builds `prelim/bin/nest-static` with musl and
+mimalloc and installs a copy as `prelim/bin/nest`. This build requires rustup,
 a musl compiler, CMake, curl and binutils.
