@@ -78,6 +78,8 @@ The team evaluated [11 sample orders](data/orders), including `dev3-105-pcs`, wi
 
 For orders outside periodic search, the [order planner](solver/cutting/planner.py) runs B3 alone for budgets up to 600 seconds. Longer runs start with B3, then use the remaining budget for an independent B2 search and recombination. The recorded 88.170844% result used both full source runs and 12.32 seconds of post-processing across all 11 orders. The two source runs had different concurrency levels. Use equal budgets and hardware for a direct speed comparison.
 
+The [Phase 5C report (Vietnamese)](docs/results/phase-5c/README.md) compares layer selection and layout diversity on 12 simulated orders. At 120 seconds per order, the stock solver had the highest pooled utilization among the six configurations tested on all 12 orders. A separate analysis combines layouts from three searches per order.
+
 ## Fixed-sheet results
 
 On the 1,000 training cases, Resonance produced **1,000 valid layouts** with **85.70% mean fabric utilization**. Each case had a 290-second budget and two CPU threads, with one NVIDIA A100 shared across cases.
