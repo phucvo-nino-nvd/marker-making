@@ -8,7 +8,8 @@ from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
-LIB = Path(os.getenv("CUTTING_LIB_DIR", Path(__file__).resolve().parent)) / "libcutting.so"
+LIB_DIR = Path(os.getenv("CUTTING_LIB_DIR", Path(__file__).resolve().parent)).resolve()
+LIB = LIB_DIR / "libcutting.so"
 
 
 @lru_cache(maxsize=2)

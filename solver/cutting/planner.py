@@ -3,14 +3,17 @@ from __future__ import annotations
 
 import math
 import random
+import time
+from .focus import Focus
+from .cooperate import Duet
 from collections import Counter
 from dataclasses import dataclass
 
-from . import master
-from .model import Mix, by_size
+from . import master, transfer
+from .model import Mix, SIZES, by_size
 from .quick import pack
 from .explore import Portfolio
-from .solver import simple_marker, unit_mixes
+from .solver import Session, simple_marker, unit_mixes
 
 
 @dataclass
@@ -22,8 +25,10 @@ class Layout:
 
 
 class Planner:
-    def __init__(self, session):
+    def __init__(self, session, *, cooperative=True):
         self.s = session
+        self.focus=Focus(self)
+        self.duet = Duet(self) if cooperative else None
         self.order = session.order
         self.target = self.order.demand
         self.units = unit_mixes(self.target)
@@ -33,6 +38,7 @@ class Planner:
         self.plan_set = {master.complete_with_units(self.target, [])}
         self.warm = ()
         self.prices = None
+        self.pricing = None
         self.rng = random.Random(session.seed)
         self.touched = set()
         self.cap = self.order.limits.get("max_layers")
@@ -50,7 +56,8 @@ class Planner:
             spreads = master.split(layers, self.cap, variant)
             markers.append(dict(marker_id=mid, spreads=spreads))
         result = dict(markers=markers, placements=rows)
-        key = (signature, tuple(tuple(m["spreads"]) for m in markers), bool(alt))
+        key = (signature, tuple(tuple(m["spreads"]) for m in markers),
+               (alt.mix,tuple(alt.poses)) if alt else None)
         return self.s.accept(name, result, key)
 
     def refresh(self, integer=False):
@@ -101,6 +108,24 @@ class Planner:
                 self.emit(self.warm, "Cách giác khác", alt=alt)
                 if len(self.s.accepted) >= 3:
                     return
+            # Under a one-set, one-layer restriction, the only remaining
+            # production choice may be which selvage to cut along. Keep the
+            # uncut width contiguous on either edge or divide it equally.
+            lo=min(y for x,y,a in old.poses)
+            hi=max(y+self.order.shapes[it.shape].height
+                   for it,(x,y,a) in zip(items,old.poses))
+            slack=self.order.width-(hi-lo)
+            if slack>1.e-6:
+                for name,amount in (("Sát biên dưới",0.),("Sát biên trên",slack),
+                                    ("Căn giữa khổ",slack*.5)):
+                    dy=amount-lo
+                    if abs(dy)<1.e-7:
+                        continue
+                    poses=[(x,y+dy,a) for x,y,a in old.poses]
+                    alt=Layout(mix,poses,self.order.placements(1,items,poses),old.length)
+                    self.emit(self.warm,name,alt=alt)
+                    if len(self.s.accepted)>=3:
+                        return
 
     def update(self, mix, poses):
         items = self.items[mix]
@@ -126,6 +151,10 @@ class Planner:
         self.stats["improved"] += 1
         if fresh and sum(mix) > 1:
             self.add_plans(mix)
+            if self.pricing:
+                for h,b,g in self.pricing.complements.get(mix,()):
+                    if b in self.cols:
+                        self.plan_set.add(tuple(sorted(((mix,h),(b,g)))))
         return True
 
     def add_plans(self, mix):
@@ -146,7 +175,37 @@ class Planner:
         for v in variants:
             poses = pack(self.order, self.items[mix], v, self.s.seed+v)
             if self.update(mix, poses):
+                self.best_unconstrained[mix]=self.lengths[mix],poses
                 self.refresh()
+
+    def transfer_from(self, search, mix, items, attempt):
+        # Retain direct construction as a control. A donor is a verified
+        # marker, and can be regraded or repeated before f64 reconciliation.
+        if not search.workers or self.s.left()<.04 or sum(mix)<2:
+            return
+        if attempt and (self.stall[mix]<4 or attempt%12!=7):
+            return
+        donor=transfer.nearest_donor(self.order,mix,self.lengths)
+        if donor is None:
+            return
+        src,copies=donor
+        changed=sum(abs(a-copies*b) for a,b in zip(mix,src))//2
+        if not attempt and (copies>1 or changed>1):
+            return
+        if attempt and self.lengths.get(mix) and (
+              self.order.ideal(src)/self.lengths[src] < self.order.ideal(mix)/self.lengths[mix]-.012):
+            return
+        start=transfer.substitute(self.order,src,self.cols[src].poses,items,self.rng,
+            copies=copies,alternating=bool(copies>1 and self.order.rotation!="fixed" and self.rng.randrange(2)))
+        if start is None:
+            return
+        self.stats["regrade_calls"]+=1
+        trial=search.workers[0].search(items,self.rng.getrandbits(63),11,5,min(.14,self.s.left()),start)
+        if trial is not None and self.update(mix,trial):
+            self.best_unconstrained[mix]=self.lengths[mix],trial
+            self.stall[mix]=0
+            self.stats["regrade_gain"]+=1
+            self.refresh()
 
     def geometry(self, search, mix):
         if mix not in self.items:
@@ -155,10 +214,8 @@ class Planner:
         attempt = self.attempts[mix]
         self.attempts[mix] += 1
         prior = self.best_unconstrained.get(mix)
-        if attempt%7==3 and prior and search.workers:
-            stream = (search.polish(items,prior[1]),)
-        else:
-            stream = search.batch(items,attempt,prior[1] if prior else None)
+        stream = search.batch(items,attempt,prior[1] if prior else None,stall=self.stall[mix],
+                              active=any(m==mix for m,h in self.warm))
         self.stall[mix] += 1
         for poses in stream:
             if poses is None:
@@ -172,6 +229,7 @@ class Planner:
                 self.stall[mix] = 0
                 if length <= self.order.max_length+1e-8:
                     self.refresh()
+        self.transfer_from(search,mix,items,attempt)
 
     def select(self):
         # Price saved material in mm summed over all layers. A plateau reduces
@@ -179,7 +237,12 @@ class Planner:
         if not self.warm:
             return self.rng.choice([m for m in self.units if m not in self.cols] or self.units)
         active = list(self.warm)
-        if self.rng.random() < .24:
+        if self.pricing and self.rng.random()<.083 and self.s.left()>.08:
+            proposal=self.pricing.offer(self)
+            if proposal:
+                self.stats["new_columns"]+=1
+                return proposal
+        if self.rng.random() < .2:
             trial = self.rng.sample(list(self.cols),min(15,len(self.cols)))
             def priority(m):
                 h = master.max_layers(m,self.target)
@@ -195,6 +258,13 @@ class Planner:
             self.order.validate_mix(m)
             self.quick(m,[0])
         mixes = master.proposed_mixes(self.order,12,self.rng)
+        if self.s.left()>.15 and self.order.max_sets>1:
+            from .pricing import Pricing
+            self.pricing=Pricing(self.order)
+            for p in self.pricing.pairs:
+                self.plan_set.add(p)
+            primary=self.pricing.prime()
+            mixes=list(dict.fromkeys(mixes[:6]+primary+mixes[6:]))
         initial = self.units + mixes
         since_ip = 0
         last_solve = 0.
@@ -212,15 +282,26 @@ class Planner:
                 elif k<len(initial):
                     mix = initial[k]
                 else:
-                    mix = self.select()
+                    before = self.stats["improved"]
+                    if self.duet:
+                        self.duet.advance(search)
+                        if self.s.left()<.015 or self.s.stop():
+                            break
+                    mix = self.focus.select(search)
+                    since_ip += self.stats["improved"]-before
                 before = self.stats["improved"]
+                start=time.monotonic()
+                original=self.lengths.get(mix)
                 self.geometry(search,mix)
+                self.focus.track(mix,original,time.monotonic()-start)
                 since_ip += self.stats["improved"]-before
                 if since_ip and (since_ip>=6 or self.s.elapsed()-last_solve>.35):
                     self.refresh(integer=True)
                     since_ip = 0
                     last_solve = self.s.elapsed()
                 k += 1
+                if k==len(self.units)+2 and self.warm:
+                    self.alternatives()
                 if k==len(initial):
                     self.refresh(integer=True)
                     self.alternatives()
@@ -231,5 +312,67 @@ class Planner:
         self.alternatives()
 
 
+    def collect(self, candidates):
+        """Keep the shortest checked layout for each size mix across runs."""
+        for candidate in candidates:
+            layers = Counter()
+            for marker in candidate["score"]["markers"]:
+                mix = tuple(marker["mix"][size] for size in SIZES)
+                layers[mix] += marker["layers"]
+                length = marker["length_mm"]
+                if length < self.lengths.get(mix, math.inf):
+                    rows = [row for row in candidate["result"]["placements"]
+                            if row["marker_id"] == marker["marker_id"]]
+                    self.cols[mix] = Layout(mix, [], rows, length)
+                    self.lengths[mix] = length
+            self.plan_set.add(tuple(sorted(layers.items())))
+
+    def combine(self):
+        plans = [p for p in self.plan_set if all(m in self.cols for m, _ in p)]
+        if not plans:
+            return
+        best = min(plans, key=lambda p: master.cost(p, self.lengths))
+        improved, _ = master.optimize(self.target, self.lengths, min(1.5, self.s.left()), best)
+        if improved:
+            plans.append(improved)
+        for plan in sorted(set(plans), key=lambda p: (master.cost(p, self.lengths), len(p), p))[:3]:
+            self.emit(plan, "Phối lại sơ đồ")
+
+
 def plan(session):
-    Planner(session).run()
+    # B3 alone for short jobs. Longer orders also get an independent B2
+    # search, followed by the same integer recombination as the pooled run.
+    if session.duration <= 600:
+        Planner(session).run()
+        return
+    pool = Planner(session)
+    pool.plan_set.clear()
+    for cooperative in (True, False):
+        budget = min(600, session.left()) if cooperative else session.left() - 1.5
+        if budget <= 0 or session.stop():
+            break
+        stage = Session(dict(session.req, seconds=budget), stop=session.stop)
+        checkpoints = iter((10, 30, 60, 120, 300, 600, 900, 1200, 1800, 2700, 3600))
+        checkpoint = next(checkpoints)
+        previous = []
+
+        def record(response):
+            nonlocal checkpoint, previous
+            elapsed = stage.elapsed()
+            if elapsed > checkpoint:
+                pool.collect(previous)
+                while elapsed > checkpoint:
+                    checkpoint = next(checkpoints, math.inf)
+            candidates = response["candidates"]
+            for _, key, row in stage.accepted:
+                if not any(row["result"] is c["result"] for c in previous):
+                    session.accept(row["name"], row["result"], key)
+            previous = candidates
+
+        stage.publish = record
+        Planner(stage, cooperative=cooperative).run()
+        pool.collect(previous)
+        session.stats.update(stage.stats)
+        session.failures.update(stage.failures)
+    if not session.stop():
+        pool.combine()

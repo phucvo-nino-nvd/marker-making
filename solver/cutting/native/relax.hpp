@@ -147,6 +147,32 @@ struct Energy {
     int n;
     double L,W,skin;
     vector<Near> near;
+    const double* weights=nullptr;
+    double pressure=0., lower=0.;
+    vector<double> front;
+    // Minimize pressure * length + sum(max(0, end_i-length)^2)
+    // analytically at every step. The envelope gradient is the gradient at
+    // the minimizing length, including when several pieces share the edge.
+    double moving_edge(const Field& x) {
+        double hi=lower;
+        for (int i=0;i<n;++i) hi=std::max(hi,x[i].x+a[i].half.x);
+        double limit=hi-pressure*.5;
+        if (limit<lower && hi<=lower) return lower;
+        front.clear();
+        for (int i=0;i<n;++i) {
+            double e=x[i].x+a[i].half.x;
+            if (e>limit) front.push_back(e);
+        }
+        std::sort(front.begin(),front.end(),std::greater<double>());
+        double total=-.5*pressure;
+        int m=0;
+        for (double v:front) {
+            if (m && v<=limit) break;
+            total+=v;
+            limit=total/++m;
+        }
+        return std::max(limit,lower);
+    }
     Field reference;
     vector<int> order;
     // Tiny extra space is only for the numerical optimizer, never a cutting
@@ -181,6 +207,10 @@ struct Energy {
     double operator()(const Field& x, Field& g) {
         ++search.evals;
         double sum=0;
+        if (pressure>0) {
+            L=moving_edge(x);
+            sum=2.*pressure*(L-lower);
+        }
         if (reference.empty()) rebuild(x);
         for (int i=0;i<n;++i) {
             if ((x[i]-reference[i]).norm2()>skin*skin*0.249) {
@@ -192,8 +222,9 @@ struct Energy {
             V p=x[i], h=a[i].half;
             V t{std::min(0.,p.x-h.x)+std::max(0.,p.x+h.x-L),
                 std::min(0.,p.y-h.y)+std::max(0.,p.y+h.y-W)};
-            g[i]=t*2.;
-            sum+=2.*t.norm2();
+            double mult=weights ? 2.*weights[i*n+i] : 2.;
+            g[i]=t*mult;
+            sum+=mult*t.norm2();
         }
         for (auto& k:near) {
             V d=x[k.j]-x[k.i];
@@ -201,7 +232,9 @@ struct Energy {
             Projection proj;
             if (proj.inside(k.band,d*(1./factor))) {
                 V diff=proj.d*factor;
-                sum+=diff.norm2();
+                double mult=weights ? weights[k.i*n+k.j] : 1.;
+                sum+=diff.norm2()*mult;
+                diff=diff*mult;
                 g[k.i]=g[k.i]-diff;
                 g[k.j]=g[k.j]+diff;
             }
@@ -277,6 +310,37 @@ inline double lower_bound(const Search& s, const Layout& a) {
         lower=std::max(lower,s.spec[i].locked ? a[i].end() : 2*a[i].half.x);
     }
     return std::max(lower, area/s.W);
+}
+
+// Reconcile an initially infeasible layout, e.g. after a mixed-size
+// substitution or a CUDA batch. Let the length grow when that is cheaper
+// than moving obstructed pieces. Return only checked feasible arrangements.
+inline Layout reconcile(Search& s,Layout a,int passes) {
+    const double lower=lower_bound(s,a);
+    double best=INF;
+    Layout saved;
+    auto record=[&](const Layout& b) {
+        double len=Search::length(b);
+        if (len+1e-8<best && s.feasible(b)) {
+            best=len;
+            saved=b;
+        }
+    };
+    record(a);
+    double force=s.W*(.002+.005*s.random());
+    int stages=std::clamp(passes,3,8);
+    const double ratio=std::pow(.00004,1./(stages-1));
+    for (int i=0; i<stages && !s.expired(); ++i) {
+        Energy f(s,a,Search::length(a));
+        f.lower=lower;
+        f.pressure=force;
+        f.solve(a,i==0?140:90);
+        if (i+1>=stages) record(a);
+        Layout b=a;
+        if (compress_axis(s,b)) record(b);
+        force*=ratio;
+    }
+    return saved;
 }
 
 inline Layout polish(Search& s,Layout a,int passes) {

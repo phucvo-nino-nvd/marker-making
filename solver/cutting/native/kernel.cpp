@@ -1,4 +1,5 @@
-#include "relax.hpp"
+#include "guided.hpp"
+#include "rows.hpp"
 
 using namespace iu;
 
@@ -28,7 +29,22 @@ int iu_search(void *ptr, int n, const int *data, const double *initial,
         Search s(table,n,data,initial,seed,seconds);
         Insertion insert(s);
         Layout a;
-        if (style == 10) {
+        if (style == 16) {
+            if (initial || n>600) return -1;
+            a=row_layout(s,levels);
+        } else if (style == 13) {
+            if (!initial || n>2048) return -1;
+            a=Guide(s).run(s.input,levels);
+        } else if (style == 14) {
+            if (!initial) return -1;
+            a=Neighborhood(s).run(s.input,levels,true);
+        } else if (style == 12) {
+            if (!initial) return -1;
+            a=Neighborhood(s).run(s.input,levels);
+        } else if (style == 11) {
+            if (!initial) return -1;
+            a=reconcile(s,s.input,levels);
+        } else if (style == 10) {
             if (!initial) return -1;
             a=polish(s,s.input,levels);
         } else {

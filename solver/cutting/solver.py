@@ -1,4 +1,4 @@
-"""Application entry point. Every published candidate has passed the cutting plan checker."""
+"""Application entry point. Every published candidate has passed the independent checker."""
 from __future__ import annotations
 
 import math
@@ -92,6 +92,9 @@ class Session:
         value = -score["utilization_pct"]
         if any(k == key and v <= value + 1e-11 for v, k, _ in self.accepted):
             return False
+        # Different generation paths can return exactly the same layout.
+        if any(abs(value-v)<1e-11 and result==row["result"] for v,k,row in self.accepted):
+            return False
         keep = [(v, k, row) for v, k, row in self.accepted if key != k]
         if len(keep) >= self.limit and value >= keep[-1][0] - 1e-11:
             return False
@@ -106,7 +109,7 @@ class Session:
             self.publish(self.response())
         return True
 
-    def response(self):
+    def response(self,final=False):
         if not self.accepted:
             detail = self.failures.most_common(1)
             message = detail[0][0] if detail else "Thử tăng thời gian hoặc kiểm tra giới hạn bàn cắt."
@@ -120,6 +123,8 @@ class Session:
                                  math.ceil(max(m["length_mm"] for m in markers)))))
         limits.update(self.order.limits)
         warnings = []
+        if self.req.get("device")=="gpu" and not self.stats["gpu_layouts"] and final:
+            warnings.append("CPU đã xử lý đơn này. Chưa có lô CUDA nào hoàn tất trong thời gian đã chọn.")
         if len(candidates) < self.limit:
             warnings.append(f"Đã tìm được {len(candidates)}/3 phương án khác nhau trong điều kiện hiện tại.")
         return dict(task="marker" if self.single else "order", rotation=self.order.rotation,
@@ -180,7 +185,7 @@ class Session:
                 else:
                     m=min(choices,key=lambda r: states[r][2]/order.ideal(r))
                 current, previous, length, attempt=states[m]
-                if attempt%5==2 and previous is not None and search.workers:
+                if attempt%13==11 and previous is not None and search.workers:
                     offer(m, search.polish(current,previous), "Nén sơ đồ")
                 else:
                     for p in search.batch(current,attempt,previous):
@@ -216,7 +221,7 @@ class Session:
         else:
             from .planner import plan
             plan(self)
-        return self.response()
+        return self.response(final=True)
 
 
 def solve(request, **kwargs):

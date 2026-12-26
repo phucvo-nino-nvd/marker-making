@@ -72,6 +72,33 @@ class CheckCase(unittest.TestCase):
 
 
 class ReportTests(CheckCase):
+    def test_almost_parallel_contact_in_both_orders(self):
+        # Reduced from two numerically touching placements. On GEOS 3.14
+        # the DE-9IM and triangulation predicates disagree in one direction.
+        left = pattern(pid='A', vertices=[
+            [8914.504884220905,573.0626368582591], [8911.755884220906,555.4076368582591],
+            [8905.057884220905,512.3646368582592], [8956.754884220905,553.9826368582592],
+            [8956.754884220905,1454.0616368582591], [8955.875884220904,1459.7156368582591],
+            [8955.128884220905,1464.5036368582591], [8911.011884220905,1457.4246368582592],
+            [8914.504884220905,1434.9816368582592]])
+        right = pattern(pid='B', vertices=[
+            [8873.638308076119,601.7256368582591], [8859.83630807612,512.364636858259],
+            [8903.95630807612,505.2856368582591], [8910.654308076118,548.3286368582592],
+            [8911.53330807612,553.9826368582592], [8913.415308076119,566.0696368582592],
+            [8913.415308076119,1441.9736368582592], [8911.53330807612,1454.0616368582591],
+            [8910.654308076118,1459.7156368582591]])
+        inp = dict(pieces=[left,right], order={'M':1}, W=1500)
+        rows = [dict(marker_id=1, set_id=1, piece_id=p['id'], size='M', vertices=p['vertices'])
+                for p in inp['pieces']]
+        for order in [rows, rows[::-1]]:
+            self.good(inp, plan(order))
+            moved = copy.deepcopy(order)
+            for r in moved:
+                if r["piece_id"] == 'B':
+                    for v in r["vertices"]:
+                        v[0] += .05
+            self.bad(inp, plan(moved))
+
     def test_example_1(self):
         inp, res = example_one()
         self.assertEqual(res["placements"][1]["vertices"], [[120, 80], [60, 80], [60, 0], [120, 0]])

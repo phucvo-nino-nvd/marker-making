@@ -164,7 +164,22 @@ def _too_deep(a, b):
     diff = (va[:, :, None] - vb[:, None, :]).reshape(-1, 9, 2)
     obstacle = shapely.union_all(shapely.convex_hull(shapely.multipoints(diff)))
     origin = shapely.Point(0, 0)
-    return not (obstacle.contains(origin) and origin.distance(obstacle.boundary) <= _TOL)
+    if obstacle.contains(origin) and origin.distance(obstacle.boundary) <= _TOL:
+        return False
+    # Two near-parallel edges can yield a positive DE-9IM interior test
+    # while the Minkowski obstacle rounds *away* from the origin. Never
+    # infer validity from tiny intersection area (a sliver can be contained).
+    # Require a positive distance after an explicit rigid translation. The
+    # clearance must dominate rounding error in the translated coordinates.
+    guard = 32 * math.ulp(max(map(abs, (*a.bounds, *b.bounds, 1.))))
+    shift = 1e-7
+    if guard < shift:
+        coords = shapely.get_coordinates(b)
+        for v in ((shift, 0), (-shift, 0), (0, shift), (0, -shift)):
+            moved = shapely.Polygon(coords + v)
+            if moved.is_valid and a.distance(moved) > guard:
+                return False
+    return True
 
 
 def _check_overlap(polygons, labels):
