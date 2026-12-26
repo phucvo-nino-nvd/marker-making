@@ -1,6 +1,12 @@
 #pragma once
 #include "assign.hpp"
 #include "escape4d.hpp"
+#ifdef IU_E_LOAD_AVX2
+#ifndef __AVX2__
+#error "IU_E_LOAD_AVX2 requires an AVX2 target"
+#endif
+#include <immintrin.h>
+#endif
 
 namespace iu {
 
@@ -15,6 +21,9 @@ struct Neighborhood {
     Layout saved;
     vector<int> ids;
     vector<double> stress;
+#ifdef IU_E_LOAD_AVX2
+    vector<double> centres,radii;
+#endif
     vector<Obstacle> nearby;
     vector<std::pair<double,double>> spans;
     explicit Neighborhood(Search& ss):s(ss),insert(ss),n(ss.n),stress(n) {
@@ -32,21 +41,49 @@ struct Neighborhood {
     double load(const Layout& a) {
         std::fill(stress.begin(),stress.end(),0.);
         double sum=0.;
+#ifdef IU_E_LOAD_AVX2
+        centres.resize(n);
+        radii.resize(n);
+#endif
         for (int i=0;i<n;++i) {
             V p=a[i].p,h=a[i].half;
             double wall=std::max(0.,a[i].end()-limit);
             sum+=wall*wall;
             stress[i]+=wall*wall;
+#ifdef IU_E_LOAD_AVX2
+            auto visit=[&](int j) {
+                V d=p-a[j].p, q=h+a[j].half;
+                if (std::abs(d.x)>=q.x || std::abs(d.y)>=q.y) return;
+#else
             for (int j=0;j<i;++j) {
                 V d=p-a[j].p, q=h+a[j].half;
                 if (std::abs(d.x)>=q.x || std::abs(d.y)>=q.y) continue;
+#endif
                 Projection pr;
                 if (pr.inside(s.table.get(a[j].id,a[i].id),d)) {
                     stress[i]+=pr.best;
                     stress[j]+=pr.best;
                     sum+=pr.best;
                 }
+#ifdef IU_E_LOAD_AVX2
+            };
+            int j=0;
+            // The strip is long in x. Reject four disjoint boxes at once,
+            // keeping exact scalar geometry, cache access and addition order.
+            centres[i]=p.x;
+            radii[i]=h.x;
+            const auto px=_mm256_set1_pd(p.x),hx=_mm256_set1_pd(h.x);
+            for (;j+3<i;j+=4) {
+                auto dx=_mm256_sub_pd(px,_mm256_loadu_pd(centres.data()+j));
+                auto ax=_mm256_andnot_pd(_mm256_set1_pd(-0.),dx);
+                auto r=_mm256_add_pd(hx,_mm256_loadu_pd(radii.data()+j));
+                int mask=15^_mm256_movemask_pd(_mm256_cmp_pd(ax,r,_CMP_GE_OQ));
+                for (;mask;mask&=mask-1) visit(j+__builtin_ctz(unsigned(mask)));
             }
+            for (;j<i;++j) visit(j);
+#else
+            }
+#endif
         }
         return sum;
     }
@@ -197,7 +234,12 @@ struct Neighborhood {
             if (trial.empty() || !record(trial)) return {};
         }
         int stall=0;
-        const bool escape=assignment && escape4d::enabled() && n>=2 && n<=256;
+        const bool active=assignment && escape4d::enabled() && n>=2;
+        const auto policy=active ? escape4d::mode() : escape4d::Mode::original;
+        const bool escape=active && n<=(policy==escape4d::Mode::large ? 640 : 256);
+#ifdef IU_E_STRESS
+        vector<double> prior(n);
+#endif
         double scale=.006+.025*s.random(),score=INF;
         Layout working;
         for (int t=0;t<iterations && !s.expired() && best>lower+EPS;++t) {
@@ -226,7 +268,7 @@ struct Neighborhood {
             if (i<0) break;
             bool pivot=false;
             if (escape && stall==4) {
-                pivot=escape4d::pivot(s,trial,i,limit);
+                pivot=escape4d::pivot(s,trial,i,limit,policy,stress[i]);
                 if (s.expired()) break;
 #ifdef IU_D_ESCAPE_TRACE
                 if (pivot) ++escape4d::pivots;
@@ -244,6 +286,11 @@ struct Neighborhood {
             }
             Energy(s,trial,limit).solve(trial,120);
             if (pivot && s.expired()) break;
+#ifdef IU_E_STRESS
+            // working and limit have not changed. Keep the last stress
+            // vector until the trial has actually been accepted.
+            prior.swap(stress);
+#endif
             double val=load(trial);
             if (val<score+1.e-9 || val<.01 || stall>=4) {
                 if (extract(trial)) {
@@ -259,7 +306,11 @@ struct Neighborhood {
                 working=std::move(trial);
                 score=val;
             } else {
+#ifdef IU_E_STRESS
+                prior.swap(stress);
+#else
                 load(working);
+#endif
                 ++stall;
             }
         }

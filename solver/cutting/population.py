@@ -72,8 +72,8 @@ class _Activity(ct.Structure):
 
 class _Accelerator:
     """One lease, one low priority stream and the device copy of the grid."""
-    def __init__(self, stack, plugin):
-        state = stack.enter_context(device.lease(max_util=20))
+    def __init__(self, stack, plugin, *, lease=None):
+        state = stack.enter_context((lease or device.lease)(max_util=20))
         self.uuid = state["uuid"]
         self.pid = os.getpid()
         self.lib, self.gpu, _ = device._identity(self.pid, self.uuid)
@@ -376,16 +376,16 @@ class _BasePopulation:
         return self._accelerator is not None
 
     @contextmanager
-    def _device(self, deadline):
+    def _device(self, deadline, *, plugin=None, lease=None):
         # Do not risk a cold CUDA driver initialization on short web budgets.
         eligible = self.cuda is not False and device.configured()
-        plugin = LIB_DIR/"libpopulation_cuda.so"
+        plugin = plugin or LIB_DIR/"libpopulation_cuda.so"
         if (not self._accelerator and eligible and plugin.is_file() and
                 self.cooldown <= time.monotonic() < deadline and
                 (self.cuda is True or self._groups or deadline-time.monotonic() >= 2.)):
             with ExitStack() as stack:
                 try:
-                    self._accelerator = _Accelerator(stack, plugin)
+                    self._accelerator = _Accelerator(stack, plugin, lease=lease)
                     self.stats["acquired"] += 1
                 except (device.DeviceUnavailable, OSError, AttributeError) as exc:
                     self.cooldown = time.monotonic()+10.

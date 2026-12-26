@@ -22,7 +22,7 @@ def launch(job):
     target.mkdir(parents=True,exist_ok=False)
     env = child_env(variant,target,None)
     pair = ",".join(map(str,cpus))
-    cmd = ["taskset","-c",pair,sys.executable,"-B","-m","phase3b.case",
+    cmd = ["taskset","-c",pair,sys.executable,"-B","-m",getattr(args,"case_module","phase3b.case"),
            str(target),variant,order,str(seed),str(args.seconds)]
     with (target/"stderr.log").open("w") as log:
         start = time.monotonic()

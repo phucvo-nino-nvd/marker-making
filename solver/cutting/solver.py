@@ -52,7 +52,7 @@ def simple_marker(mix, order, items, poses):
 
 class Session:
     def __init__(self, req, publish: Callable | None = None, stop: Callable | None = None,
-                 start=None):
+                 start=None, *, research_population=False):
         self.start = time.monotonic() if start is None else start
         self.stats = Counter()
         self.profile_check = (isinstance(req, dict) and req.get("profile_check") is True
@@ -64,9 +64,10 @@ class Session:
         self.deadline = self.start + self.duration
         self.profile_duet = (req.get("profile_duet") is True and req.get("task","order")=="order"
                              and req.get("initial") is None and self.duration <= 600)
-        # 3C is measured against the full 3B path on cold CPU orders only.
+        # The private 4E launcher may keep the CPU strategy while decoding
+        # Population on CUDA. An HTTP request cannot enable this override.
         eligible = (self.profile_duet and self.profile_check and req.get("profile_pair") is True
-                    and req.get("device", "cpu") == "cpu")
+                    and (req.get("device", "cpu") == "cpu" or research_population is True))
         self.profile_overlap = eligible and req.get("profile_overlap") is True
         self.profile_schedule = eligible and req.get("profile_schedule") is True
         self.search4 = None

@@ -18,6 +18,10 @@ class Focus:
         self.used=Counter()
         self.elapsed=Counter()
         self.region=None
+        self.strategy=None
+        if os.getenv("IU_E_ARCHIVE") or os.getenv("IU_E_ADAPT") == "1":
+            from .search4e import Strategy
+            self.strategy=Strategy.configured(planner)
         if os.getenv("IU_D_REGION") == "1":
             from .region4d import Region
             self.region=Region(planner)
@@ -151,6 +155,8 @@ class Focus:
 
     def select(self,search):
         p=self.p
+        if self.strategy is not None:
+            search.strategy=self.strategy
         if not p.warm or not search.workers:
             return p.select()
         if self.queue:

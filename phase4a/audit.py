@@ -16,12 +16,12 @@ from phase3b.audit_results import pooled_hit, require, close
 from phase3b.review import check_case, use_reference, REFERENCE
 
 
-def inspect(task):
+def inspect(task, *, hybrid=False):
     folder, job, budget = task
     s, n, tag = job["seed"], job["order"], job["variant"]
     path = folder/str(s)/tag/n
     tr = load(path/"trace.json")
-    r = check_case((folder,s,n,tag,budget,job["exit_s"]))
+    r = check_case((folder,s,n,tag,budget,job["exit_s"]), hybrid=hybrid)
     c = r["check"]
     order = Path("data/orders")/(n+".json")
     width = load(order)["W"]
@@ -32,8 +32,9 @@ def inspect(task):
     require(tr["variant"]==tag and tr["order"]==n and tr["seed"]==s
             and tr.get("search4")== (None if tag=="overlap" else tag),path)
     require(all(tr[key] is True for key in ("profile_pair","profile_check","profile_duet","profile_overlap"))
-            and tr["profile_schedule"] is False and tr["rotation"]=="free" and tr["device"]=="cpu"
-            and stats["native_calls"]>0 and not stats.get("gpu_layouts") and not job["gpu"]
+            and tr["profile_schedule"] is False and tr["rotation"]=="free"
+            and (hybrid or (tr["device"]=="cpu" and not stats.get("gpu_layouts") and not job["gpu"]))
+            and stats["native_calls"]>0
             and tr["cpu"]==sorted(map(int,job["cores"].split(","))),path)
     require(0<=tr["startup_s"]<=job["first3"]==tr["first3_wall_s"]<=c["ready_s"]<=budget
             and tr["last_write_s"]==job["last"]<=job["exit_s"]<math.inf
