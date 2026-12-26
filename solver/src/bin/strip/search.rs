@@ -20,15 +20,15 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 // Extra border only for f32 contact with the wall. There is no pairwise gap.
-const BORDER: f64 = 0.002;
+pub(super) const BORDER: f64 = 0.002;
 
-struct Model {
-    instance: SPInstance,
-    slots: Vec<Vec<usize>>,
+pub(super) struct Model {
+    pub(super) instance: SPInstance,
+    pub(super) slots: Vec<Vec<usize>>,
 }
 
 impl Model {
-    fn new(layout: &Layout, deadline: Instant, strict: bool) -> Result<Self> {
+    pub(super) fn new(layout: &Layout, deadline: Instant, strict: bool) -> Result<Self> {
         let mut cfg = DEFAULT_SPARROW_CONFIG;
         // Additional surrogate circles are expensive to compute for narrow
         // curved pieces. Exact polygons still determine legal placements.
@@ -48,6 +48,9 @@ impl Model {
             },
             None,
         );
+        // The full-height divider of a tile must keep its exact outline: 0.1 % of its large area is a whole millimetre of border.
+        let periodic = jagua_rs::probs::spp::entities::ring();
+        let exact = Importer::new(cfg.cde_config, None, None);
         let mut items = Vec::new();
         let mut slots = Vec::new();
         let mut width = 0.;
@@ -63,13 +66,17 @@ impl Model {
             } else {
                 vec![angle as f32]
             };
+            let inner;
+            let points = if periodic && strict && s.h < layout.req.width - 1. {
+                inner = super::price::shrink(&s.points, 0.0015);
+                &inner
+            } else {
+                &s.points
+            };
             let ext = ExtItem {
                 id: idx as u64,
                 shape: ExtShape::SimplePolygon(ExtSPolygon(
-                    s.points
-                        .iter()
-                        .map(|&[x, y]| (x as f32, y as f32))
-                        .collect(),
+                    points.iter().map(|&[x, y]| (x as f32, y as f32)).collect(),
                 )),
                 orientation: ExtOrientation {
                     rotation: ExtRotation::Discrete { angles },
@@ -78,7 +85,12 @@ impl Model {
                 min_quality: None,
             };
             ensure!(Instant::now() < deadline, "import budget exhausted");
-            let item = importer.import_item(&ext, idx)?;
+            let item = if periodic && s.h > layout.req.width - 1. {
+                &exact
+            } else {
+                &importer
+            }
+            .import_item(&ext, idx)?;
             width = f64::max(width, s.w);
             area += s.area * copies.len() as f64;
             items.push((item, copies.len()));
@@ -97,7 +109,7 @@ impl Model {
         })
     }
 
-    fn extract(&self, layout: &Layout, sol: &SPSolution) -> Option<Vec<Pose>> {
+    pub(super) fn extract(&self, layout: &Layout, sol: &SPSolution) -> Option<Vec<Pose>> {
         let mut cursor = vec![0; self.slots.len()];
         let mut p = vec![(0., 0., -1); layout.req.items.len()];
         for placed in sol.layout_snapshot().placed_items().values() {

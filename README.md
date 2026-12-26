@@ -39,7 +39,34 @@ mkdir -p runs
 
 The first JSON file contains the best plan. The report includes up to three alternatives and their scores. Free rotation allows each piece to use 0° or 180°. The [checker](solver/cutting/checker.py) uses a 0.01 mm tolerance.
 
-### Recorded order benchmarks
+### Periodic cutting for large orders
+
+The [periodic planner](solver/cutting/periodic/) can make a single long marker spread once. It runs automatically on CPU orders with free rotation, at least 500 physical pieces, at least 60 seconds, an available `strip` binary and no layer, set or table-length limit. It first publishes checked B3 candidates, then uses the remaining budget to improve them. Enter a table limit if a single long marker would be impractical. Editing, locked pieces, individual markers and constrained orders retain their existing solvers.
+
+To continue from the report above, use a new output path. The offline solver checks starter layouts against the current order, ignores stored scores and keeps the best valid plan even if a search fails to improve it.
+
+```bash
+.venv/bin/python -m solver.cutting data/orders/IN51.json runs/IN51-long.json \
+  --seed-report runs/IN51-report.json --seconds 900 --workers 8 \
+  --save-bands runs/IN51-bands.jsonl --report runs/IN51-long-report.json
+.venv/bin/python -m solver.cutting.checker data/orders/IN51.json runs/IN51-long.json
+```
+
+* `--seconds` budgets the current invocation. Include earlier computation separately when comparing runs. `--workers` controls periodic searches only, defaults to two and accepts 1–32 within the CPU allocation.
+* `--seed-report` accepts a report or an exported plan, including a compatible Ten06 report. Without it the starter uses up to a quarter of the budget, capped at 60 seconds.
+* `--save-bands` writes proposals to a new JSONL file. Repeat `--bands PATH` to pool files from previous runs on the same order. New archives record the order fingerprint. Older unsigned files require identical geometry and piece ordering. Proposals must still pass geometry checks.
+* The R6 seam estimate uses the contour at the best cut of each band. Use `--uniform-seams` for the R5 estimate. Both modes price repeated pieces, choose integer copies, pack the remaining demand, then tighten the seams. Parallel runs can vary with scheduling.
+
+### Verified historical layouts
+
+The [per-order audit](docs/results/orders/periodic.json) records the archived source of each layout and its score on the original polygons. These runs reused prior markers and bands and had different time budgets. The solver ships without their cached layouts. A single 60-second run has no established score at these levels.
+
+| Archived selection | Valid orders | Pooled utilization | Total fabric |
+|---|---:|---:|---:|
+| R5, excluding `dev3-105-pcs` | 10/10 | 90.727617% | 6,680.382 m |
+| Best per order, seven R5, two R6, one R3 and Ten06 seed 911 on `dev3-105-pcs` | 11/11 | 90.780606% | 6,717.820 m |
+
+### Earlier order benchmarks
 
 The team evaluated [11 sample orders](data/orders), including `dev3-105-pcs`, with seed 223. Pooled utilization is total piece area divided by total fabric area across orders.
 
@@ -49,7 +76,7 @@ The team evaluated [11 sample orders](data/orders), including `dev3-105-pcs`, wi
 | [B2](docs/results/orders/b2-3600.json) | 3,600 s | 11/11 | 33/33 | 87.608204% | 6,961.233 m |
 | [Recombined plans](docs/results/orders/summary.json) | 600 + 3,600 s plus recombination | 11/11 | 33/33 | 88.170844% | 6,916.805 m |
 
-The [order planner](solver/cutting/planner.py) runs B3 alone for budgets up to 600 seconds. Longer runs start with B3, then use the remaining budget for an independent B2 search and recombination. The recorded 88.170844% result used both full source runs and 12.32 seconds of post-processing across all 11 orders. The two source runs had different concurrency levels. Use equal budgets and hardware for a direct speed comparison.
+For orders outside periodic search, the [order planner](solver/cutting/planner.py) runs B3 alone for budgets up to 600 seconds. Longer runs start with B3, then use the remaining budget for an independent B2 search and recombination. The recorded 88.170844% result used both full source runs and 12.32 seconds of post-processing across all 11 orders. The two source runs had different concurrency levels. Use equal budgets and hardware for a direct speed comparison.
 
 ## Fixed-sheet results
 
@@ -61,7 +88,7 @@ See the [per-case results](docs/results/results.csv), [run summary](docs/results
 
 ```text
 solver/cutting/   Order planning, checker and native C++ geometry
-solver/src/       Fixed-sheet solver in Rust
+solver/src/       Fixed-sheet and periodic strip solvers in Rust
 solver/cuda/      CUDA acceleration for fixed sheets
 frontend/         Web interface and local server
 checker.py        Independent layout checker

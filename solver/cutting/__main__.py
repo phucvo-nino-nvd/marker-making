@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 import orjson
 from pathlib import Path
 
@@ -10,13 +11,20 @@ for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEX
     os.environ[key] = "1"
 os.environ["RAYON_NUM_THREADS"] = "2"
 
+from .periodic import Options
 from .solver import solve
 
 
 def dump(path, value):
-    tmp = path.with_suffix(path.suffix+".part")
-    tmp.write_bytes(orjson.dumps(value))
-    tmp.replace(path)
+    # A fixed ".part" name could overwrite another CLI input or an archive.
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        tmp = Path(stream.name)
+        try:
+            stream.write(orjson.dumps(value))
+            stream.close()
+            tmp.replace(path)
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 def run():
@@ -24,6 +32,12 @@ def run():
     p.add_argument("input", type=Path)
     p.add_argument("output", type=Path)
     p.add_argument("--report", type=Path, help="Full candidates, proposed limits and metrics")
+    p.add_argument("--seed-report", type=Path, help="Checked starter report for a free CPU order")
+    p.add_argument("--bands", type=Path, action="append", default=[],
+                   help="Reuse proposals for this order from JSONL (repeatable)")
+    p.add_argument("--save-bands", type=Path, help="Save proposals to a new JSONL file")
+    p.add_argument("--uniform-seams", action="store_true", help="Use the R5 uniform seam cost")
+    p.add_argument("--workers", type=int, default=2, help="Periodic search workers (1 to 32)")
     p.add_argument("--task", choices=["order", "marker"], default="order")
     p.add_argument("--mix", type=json.loads, help='One marker, e.g. \'{"S":1,"L":2}\'')
     p.add_argument("--rotation", choices=["free", "fixed", "set"], default="free")
@@ -35,13 +49,23 @@ def run():
     p.add_argument("--max-length-mm", type=float)
     p.add_argument("--request", action="store_true", help="Read web request, write full response")
     args = p.parse_args()
-    paths = [q.resolve() for q in (args.input, args.output, args.report) if q]
+    files = (args.input, args.output, args.report, args.seed_report, args.save_bands, *args.bands)
+    paths = [q.resolve() for q in files if q]
     if len(paths) != len(set(paths)):
-        p.error("Choose distinct paths for input, output and report")
+        p.error("Choose distinct input and output paths")
+    if args.save_bands and args.save_bands.exists():
+        p.error("--save-bands must be a new file")
     data = json.loads(args.input.read_text(encoding="utf-8-sig"))
+    seed_report = None
     if args.request:
+        if args.seed_report or args.workers != 2 or args.bands or args.save_bands or args.uniform_seams:
+            p.error("Periodic search options are for offline use")
         req = data
     else:
+        if args.seed_report:
+            seed_report = json.loads(args.seed_report.read_text(encoding="utf-8-sig"))
+            if not isinstance(seed_report, dict):
+                p.error("Expected a JSON object in the seed report")
         req = dict(input=data, task="marker" if args.mix is not None else args.task, mix=args.mix,
                    seconds=args.seconds, rotation=args.rotation, device=args.device, seed=args.seed,
                    limits=dict(max_sets=args.max_sets, max_layers=args.max_layers,
@@ -55,7 +79,9 @@ def run():
         if args.report:
             dump(args.report, response)
 
-    result = solve(req, publish=write)
+    options = Options(seed_report=seed_report, workers=args.workers, bands=tuple(args.bands),
+                      save_bands=args.save_bands, uniform_seams=args.uniform_seams)
+    result = solve(req, publish=write, options=options)
     write(result)
     if not args.request:
         s = result["candidates"][0]["score"]

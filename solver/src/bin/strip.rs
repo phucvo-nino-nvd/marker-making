@@ -6,6 +6,10 @@
 mod outline;
 #[path = "strip/polish.rs"]
 mod polish;
+#[path = "strip/price.rs"]
+mod price;
+#[path = "strip/ring.rs"]
+mod ring;
 #[path = "strip/search.rs"]
 mod search;
 #[cfg(test)]
@@ -143,11 +147,14 @@ fn run(req: &Request, sink: &mut dyn Write, polish_only: bool) -> Result<()> {
 fn main() -> Result<()> {
     let mut line = String::new();
     io::stdin().lock().read_line(&mut line)?;
-    let req = serde_json::from_str(&line)?;
-    let polish_only = match std::env::args().nth(1).as_deref() {
-        None => false,
-        Some("--polish") => true,
-        Some(_) => anyhow::bail!("usage: strip [--polish]"),
-    };
-    run(&req, &mut io::stdout().lock(), polish_only)
+    let mut out = io::stdout().lock();
+    let mut args = std::env::args().skip(1);
+    let mode = args.next();
+    ensure!(args.next().is_none(), "expected a single strip mode");
+    match mode.as_deref() {
+        Some("--price") => price::run(&line, &mut out),
+        Some("--ring") => ring::run(&serde_json::from_str(&line)?, &mut out),
+        None | Some("--polish") => run(&serde_json::from_str(&line)?, &mut out, mode.is_some()),
+        _ => anyhow::bail!("usage: strip [--polish | --ring | --price]"),
+    }
 }

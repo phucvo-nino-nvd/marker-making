@@ -31,7 +31,7 @@ impl Plane {
 // A closed edge of a CCW polygon. The displacement vectors making it
 // intersect another edge form a parallelogram. Its face normals come from
 // the two edges. Bounding-box axes also handle disjoint collinear segments.
-struct Cell {
+pub(super) struct Cell {
     a: Point,
     b: Point,
     n: Point,
@@ -40,7 +40,7 @@ struct Cell {
     max_x: f64,
 }
 impl Cell {
-    fn edges(s: &super::outline::Shape, turn: bool) -> Vec<Self> {
+    pub(super) fn edges(s: &super::outline::Shape, turn: bool) -> Vec<Self> {
         let rotate = |[x, y]: Point| if turn { [s.w - x, s.h - y] } else { [x, y] };
         let mut v = Vec::new();
         for (&a, &b) in s.points.iter().zip(s.points.iter().cycle().skip(1)) {
@@ -464,4 +464,109 @@ pub fn reopen(layout: &Layout, p: &[Pose], end: Instant, precision: f64) -> Opti
         return None;
     }
     Some(q)
+}
+
+// Linear motion of each image is shared with its representative cell.
+// Relative horizontal motion includes the unknown change in the period.
+pub(super) fn circle_step(
+    base: &Layout,
+    p: &[Pose],
+    cells: &[[Vec<Cell>; 2]],
+    period: f64,
+    tau: f64,
+    limit: f64,
+    end: Instant,
+) -> Option<(Vec<Pose>, f64)> {
+    let wall = 2 * p.len();
+    let mut rows = Rows::default();
+    let mut win = Window::default();
+    rows.le([(wall, -1.)], 0.);
+    rows.le([(wall, 1.)], limit / tau);
+    for (i, &(x, y, d)) in p.iter().enumerate() {
+        if Instant::now() >= end {
+            return None;
+        }
+        let a = base.shape(i);
+        let u = 2 * i;
+        let v = u + 1;
+        rows.le([(u, -1.)], 1.);
+        rows.le([(u, 1.)], 1.);
+        rows.le([(v, -1.)], (y / tau).min(1.));
+        rows.le(
+            [(v, 1.)],
+            ((base.req.width - y - a.h).max(0.) / tau).min(1.),
+        );
+        // Self-images cannot intersect. Images at distance >=2 periods
+        // stay separated because P_new >= max width + 2*tau.
+        for (j, &(z, t, r)) in p[..i].iter().enumerate() {
+            let b = base.shape(j);
+            if t >= y + a.h + 2. * tau || y >= t + b.h + 2. * tau {
+                continue;
+            }
+            let first = &cells[base.req.items[i].0][(d == 180) as usize];
+            let second = &cells[base.req.items[j].0][(r == 180) as usize];
+            for k in [-1., 0., 1.] {
+                let dx = z - x + k * period;
+                let da = dx / period;
+                let range = [2. * tau + da.abs() * limit, 2. * tau];
+                if dx >= a.w + range[0] || -dx >= b.w + range[0] {
+                    continue;
+                }
+                for plane in win.for_pair(first, second, [dx, t - y], range, false, [0., 0.])? {
+                    let [nx, ny] = plane.n;
+                    rows.le(
+                        [
+                            (u, nx),
+                            (v, ny),
+                            (2 * j, -nx),
+                            (2 * j + 1, -ny),
+                            (wall, da * nx),
+                        ],
+                        plane.gap / tau,
+                    );
+                }
+            }
+        }
+    }
+    let step = rows.solve(end, wall, 0)?;
+    if step[wall] <= 1e-9 || step.iter().any(|v| !v.is_finite()) {
+        return None;
+    }
+    let new_period = period - step[wall] * tau;
+    let mut q = p.to_vec();
+    for (i, (x, y, _d)) in q.iter_mut().enumerate() {
+        *x = (*x * (new_period / period) + step[2 * i] * tau).rem_euclid(new_period);
+        *y = (*y + step[2 * i + 1] * tau).clamp(0., (base.req.width - base.shape(i).h).max(0.));
+    }
+    Some((q, new_period))
+}
+
+// Exact best phase over the finite collection of bounding-box starts.
+// For a cut at sorted position i, earlier starts move one period right.
+pub(super) fn unroll(base: &Layout, p: &[Pose], period: f64, copies: usize) -> Vec<Pose> {
+    let mut order: Vec<_> = (0..p.len()).collect();
+    order.sort_unstable_by(|&i, &j| p[i].0.total_cmp(&p[j].0));
+    let mut best = f64::INFINITY;
+    let mut left = 0.;
+    let mut right = base.length(p);
+    for i in order {
+        let x = p[i].0;
+        if right - x < best {
+            left = x;
+            best = right - x;
+        }
+        right = right.max(x + base.shape(i).w + period);
+    }
+    let mut ans = Vec::with_capacity(p.len() * copies);
+    for k in 0..copies {
+        for &(x, y, d) in p {
+            let q = if x < left {
+                x - left + period
+            } else {
+                x - left
+            };
+            ans.push((q + k as f64 * period, y, d));
+        }
+    }
+    ans
 }

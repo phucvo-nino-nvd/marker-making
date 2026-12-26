@@ -8,8 +8,8 @@ pub use instance::SPInstance;
 #[doc(inline)]
 pub use problem::SPPlacement;
 #[doc(inline)]
-pub use problem::SPProblem;
+pub use problem::{SPProblem, wrap};
 #[doc(inline)]
 pub use solution::SPSolution;
 #[doc(inline)]
-pub use strip::Strip;
+pub use strip::{Strip, enable_ring, ring};

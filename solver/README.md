@@ -2,6 +2,21 @@
 
 [Cutting plans](cutting/) use Python and a C++ library in [cutting/native/](cutting/native/). See the [order workflow](../README.md#cutting-plans) for build and run commands.
 
+## Periodic cutting
+
+[Periodic search](cutting/periodic/) uses the same CLI, order model and independent checker as ordinary cutting. See the [offline commands and results](../README.md#periodic-cutting-for-large-orders).
+
+| Active code | Purpose |
+|---|---|
+| [pricing.py](cutting/periodic/pricing.py) and [price.rs](src/bin/strip/price.rs) | Generate bands from checked markers and dual prices, with optional JSONL reuse. |
+| [selection.py](cutting/periodic/selection.py) | Choose whole repetitions and price the exact remaining demand with either R5 or R6 seam costs. |
+| [assembly.py](cutting/periodic/assembly.py) and [ring.rs](src/bin/strip/ring.rs) | Check adjacent copies, repack conflicts and leftovers, then choose cuts and orientations against the occupied fabric frontier. |
+| [squeeze.py](cutting/periodic/squeeze.py) | Shorten joins while preserving the piece inventory. |
+
+The production build uses one Rust helper derived from ring7. The earlier ring1–6 copies, standalone pricing prototypes, sweep scripts, debug traces, host CPU lists and pickle caches stay outside the build. B2 and B3 still serve other order configurations. No experimental runner or archived solution is needed for a new input.
+
+Run `python -m unittest discover -s test -p 'test_periodic.py'` after building the release helper. The final checker always sees original outlines, including when native search uses inward offsets.
+
 ## Fixed-sheet nesting
 
 Source imported from [vonhatbao2205/iu-hackathon-2026 at 05518b1](https://github.com/vonhatbao2205/iu-hackathon-2026/tree/05518b1c93c27a2f581177d828eefbf2e8baa92a/solver).

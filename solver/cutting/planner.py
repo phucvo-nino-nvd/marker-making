@@ -340,6 +340,10 @@ class Planner:
 
 
 def plan(session):
+    from . import periodic
+    if periodic.eligible(session):
+        periodic.run(session, Planner)
+        return
     # B3 alone for short jobs. Longer orders also get an independent B2
     # search, followed by the same integer recombination as the pooled run.
     if session.duration <= 600:

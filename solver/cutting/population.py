@@ -438,7 +438,6 @@ class Fragments:
         self.width=order.width
         self.heights=np.array([order.shapes[j].height for j in state.ids])
         self.store=None
-        self.epoch=0
         self.best=np.inf
         self.age=0
 
@@ -451,7 +450,6 @@ class Fragments:
             self.age+=1
         if self.age>=58:
             self.store=None
-            self.epoch+=1
             self.age=0
             poses,lengths=poses[children:],lengths[children:]
             self.best=lengths.min()

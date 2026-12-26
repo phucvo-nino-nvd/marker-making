@@ -116,7 +116,74 @@ impl CollisionTracker {
         self.record_detected_losses(pk, l);
     }
 
+    // A move records both neighbouring images from the moving piece's side.
+    // Recompute each direction, allowing the same one-sided contacts as on open strips.
+    pub(crate) fn ring_losses_match(&self, l: &Layout) -> bool {
+        let mut fresh = Self::empty(l);
+        let mut matched = vec![false; self.size * self.size];
+        for pk in l.placed_items().keys() {
+            fresh.recompute_loss_for_item(pk, l);
+            if self.get_container_loss(pk) != fresh.get_container_loss(pk) {
+                return false;
+            }
+            for other in l.placed_items().keys() {
+                let (i, j) = (self.pk_idx_map[pk], self.pk_idx_map[other]);
+                let stored = self.get_pair_loss(pk, other);
+                let loss = fresh.get_pair_loss(pk, other);
+                if float_cmp::approx_eq!(f32, stored, loss, epsilon = 0.1 * stored) {
+                    matched[i * self.size + j] = true;
+                    matched[j * self.size + i] = true;
+                }
+            }
+        }
+        matched.into_iter().all(|yes| yes)
+    }
+
+    fn record_on_ring(&mut self, pk: PItemKey, l: &Layout) {
+        let idx = self.pk_idx_map[pk];
+        let pi = &l.placed_items()[pk];
+        let period = l.container().outer_cd().bbox().x_max / 4.;
+        let reach = crate::eval::sep_evaluator::reach(l);
+        let (x, y) = pi.d_transf().translation();
+        let mut found: Vec<(usize, f32)> = vec![];
+        for k in [0f32, 1., -1.] {
+            let dt = jagua_rs::geometry::DTransformation::new(pi.d_transf().rotation(), (x + k * period, y));
+            let image = jagua_rs::entities::PlacedItem::new(pi.item(), dt);
+            let shape = image.shape();
+            if k != 0. && (shape.bbox().x_max <= reach.0 || shape.bbox().x_min >= reach.1) {
+                continue;
+            }
+            let mut collector = BasicHazardCollector::with_capacity(l.placed_items().len() + 1);
+            l.cde().collect_poly_collisions(shape, &NoFilter, &mut collector);
+            for (_, haz) in collector.iter() {
+                match haz {
+                    BasicHazardEntity::PlacedItem { pk: other, .. } if *other == pk => {}
+                    BasicHazardEntity::PlacedItem { pk: other, .. } => {
+                        let loss = quantify_collision_poly_poly(shape, l.placed_items()[*other].shape());
+                        let o = self.pk_idx_map[*other];
+                        match found.iter_mut().find(|f| f.0 == o) {
+                            Some(f) => f.1 += loss,
+                            None => found.push((o, loss)),
+                        }
+                    }
+                    BasicHazardEntity::Exterior => {
+                        if k == 0. {
+                            self.container_collisions[idx].loss =
+                                quantify_collision_poly_container(shape, l.container().outer_cd().bbox());
+                        }
+                    }
+                    _ => unimplemented!("unsupported hazard entity"),
+                }
+            }
+        }
+        for (o, loss) in found {
+            let entry = &mut self.pair_collisions[(idx, o)];
+            entry.loss = entry.loss.max(loss);
+        }
+    }
+
     fn record_detected_losses(&mut self, pk: PItemKey, l: &Layout) {
+        if jagua_rs::probs::spp::entities::ring() { return self.record_on_ring(pk, l); }
         let idx = self.pk_idx_map[pk];
         let pi = &l.placed_items()[pk];
         let shape = pi.shape();

@@ -87,10 +87,15 @@ pub fn optimize(
 fn strip_width_lower_bound(prob: &SPProblem) -> f32 {
     const REL_TOL: f32 = 1e-6;
     let container = prob.layout().container().outer_cd().bbox();
-    let width_inset = prob.strip_width() - container.width();
-    let area: f64 = prob.instance().items.iter()
-        .map(|(item, qty)| f64::from(item.shape_cd().area()) * *qty as f64)
-        .sum();
+    let (width_inset, area): (f32, f64) = if jagua_rs::probs::spp::entities::ring() {
+        // Pricing only places a subset of the full inventory.
+        (0., prob.layout().placed_items().values().map(|p| f64::from(p.item().shape_cd().area())).sum())
+    } else {
+        let area = prob.instance().items.iter()
+            .map(|(item, qty)| f64::from(item.shape_cd().area()) * *qty as f64)
+            .sum();
+        (prob.strip_width() - container.width(), area)
+    };
     let mut width_lower_bound = (area / f64::from(container.height())) as f32 * (1.0 - REL_TOL);
 
     for (item, _) in &prob.instance().items {

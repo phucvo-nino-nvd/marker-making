@@ -5,6 +5,16 @@ use crate::geometry::shape_modification::{ShapeModifyConfig, ShapeModifyMode};
 use crate::geometry::{DTransformation, OriginalShape};
 use anyhow::{Result, ensure};
 
+// A strip subprocess handles one request. All its Rayon workers must
+// observe the same boundary condition before the first container is built.
+static RING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Enable horizontal periodicity for this single-request process.
+pub fn enable_ring() {
+    RING.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+#[must_use]
+pub fn ring() -> bool { RING.load(std::sync::atomic::Ordering::Relaxed) }
+
 #[derive(Clone, Debug, Copy, PartialEq)]
 /// Represents a rectangular container with fixed height and variable width.
 pub struct Strip {
@@ -43,7 +53,8 @@ impl TryFrom<Strip> for Container {
     fn try_from(s: Strip) -> Result<Container> {
         Container::new(
             OriginalShape {
-                shape: SPolygon::try_from(Rect::try_new(0.0, 0.0, s.width, s.fixed_height)?)?,
+                shape: SPolygon::try_from(if ring() { Rect::try_new(-4. * s.width, 0.0, 4. * s.width, s.fixed_height)? }
+                    else { Rect::try_new(0.0, 0.0, s.width, s.fixed_height)? })?,
                 pre_transform: DTransformation::empty(),
                 modify_mode: ShapeModifyMode::Deflate,
                 modify_config: s.shape_modify_config,

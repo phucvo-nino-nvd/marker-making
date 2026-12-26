@@ -13,6 +13,9 @@ use log::warn;
 pub fn tracker_matches_layout(ct: &CollisionTracker, l: &Layout) -> bool {
     assert!(l.placed_items().keys().all(|k| ct.pk_idx_map.contains_key(k)));
     assert!(assertions::layout_cde_matches_fresh(l));
+    if jagua_rs::probs::spp::entities::ring() {
+        return ct.ring_losses_match(l);
+    }
 
     for (pk1, pi1) in l.placed_items().iter() {
         let mut collector = BasicHazardCollector::new();

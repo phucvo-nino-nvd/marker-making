@@ -228,3 +228,41 @@ fn polish_alone_preserves_a_zero_budget_complete_marker() {
     assert_eq!(line["length_mm"].as_f64(), Some(160.));
     assert_eq!(line["poses"][1][2].as_i64(), Some(180));
 }
+
+#[test]
+fn periodic_compaction_checks_both_sides_of_the_seam() {
+    let mut req = toy();
+    req.items = vec![(1, 0), (1, 180)];
+    let layout = Layout::new(&req).unwrap();
+    let start = vec![(1., 0., 0), (40., 0., 180)];
+    // Both pieces fit in an open strip, but a 55 mm repeat intersects its neighbour.
+    assert!(layout.feasible(&start));
+    let end = Instant::now() + Duration::from_secs(1);
+    assert!(
+        ring::certify(&layout, start.clone(), 55., end)
+            .unwrap()
+            .is_none()
+    );
+    let (cell, period) = ring::certify(&layout, start, 77., end).unwrap().unwrap();
+    assert!((period - 60.).abs() < 1e-7);
+    let poses = polish::unroll(&layout, &cell, period, 3);
+    req.items = req.items.repeat(3);
+    assert!(Layout::new(&req).unwrap().feasible(&poses));
+}
+
+#[test]
+fn pricing_rejects_missing_values_and_overfilled_inventory() {
+    let mut request = serde_json::json!({
+        "W": 80., "seconds": 1., "seed": 3, "shapes": [toy().shapes[1]],
+        "kin": [0], "value": [], "cap": [1], "max_items": 3, "hot": 0.002,
+        "start": [[0, 0, 0, 0], [0, 31, 0, 180]], "period": 65.
+    });
+    let reject = |q: &serde_json::Value| {
+        price::run(&q.to_string(), &mut Vec::new())
+            .unwrap_err()
+            .to_string()
+    };
+    assert!(reject(&request).contains("pricing vectors"));
+    request["value"] = serde_json::json!([7.5]);
+    assert!(reject(&request).contains("piece cap"));
+}

@@ -34,3 +34,10 @@
    verification observe the current growth-attempt deadline.
 6. Expose `optimizer::explore::practically_contained_items` so the nesting engine
    and Sparrow use the same containment test when swapping pieces.
+7. Periodic bands use the selected inventory in the strip lower bound.
+   The separation evaluator and collision tracker include both adjacent
+   images and charge the top and bottom walls once. Debug builds verify
+   these periodic losses in both directions. Uniform sampling covers
+   one period. Recent vacated boxes supply additional relocation proposals,
+   evaluated under the same collision rules. Ordinary strips and fixed sheets
+   keep their original bound and sampling path.

@@ -28,7 +28,7 @@ impl Edge {
     }
 }
 
-struct Slab {
+pub(super) struct Slab {
     lo: f64,
     hi: f64,
     spans: Vec<[Edge; 2]>,
@@ -67,7 +67,7 @@ pub struct Shape {
     pub w: f64,
     pub h: f64,
     pub area: f64,
-    slabs: [Vec<Slab>; 2],
+    pub(super) slabs: [Vec<Slab>; 2],
 }
 
 impl Shape {
@@ -108,14 +108,14 @@ impl Shape {
 // Orient the open interval disjunctions for x_b - x_a around the proposed
 // offset dx. For an already feasible input this preserves every local order.
 // A slightly overlapping f32 proposal can be repaired if the graph is feasible.
-fn bounds(a: &[Slab], b: &[Slab], dx: f64, dy: f64) -> (f64, f64) {
+pub(super) fn bounds(a: &[Slab], b: &[Slab], dx: f64, dy: f64, touch: f64) -> (f64, f64) {
     let (mut i, mut j) = (0, 0);
     let (mut lower, mut upper) = (f64::NEG_INFINITY, f64::INFINITY);
     while i < a.len() && j < b.len() {
         let (aa, bb) = (&a[i], &b[j]);
         let lo = aa.lo.max(bb.lo + dy);
         let hi = aa.hi.min(bb.hi + dy);
-        if lo + 1e-10 < hi {
+        if lo + touch < hi {
             for [al, ar] in &aa.spans {
                 for [bl, br] in &bb.spans {
                     let left = (al.at(lo) - br.at(lo - dy)).min(al.at(hi) - br.at(hi - dy));
@@ -140,6 +140,7 @@ fn bounds(a: &[Slab], b: &[Slab], dx: f64, dy: f64) -> (f64, f64) {
 pub struct Layout<'a> {
     pub req: &'a Request,
     pub shapes: Vec<Shape>,
+    pub(super) touch: f64,
 }
 
 impl<'a> Layout<'a> {
@@ -163,7 +164,11 @@ impl<'a> Layout<'a> {
                 "piece too tall for the fabric"
             );
         }
-        Ok(Self { req, shapes })
+        Ok(Self {
+            req,
+            shapes,
+            touch: 1e-10,
+        })
     }
     #[inline]
     pub fn shape(&self, i: usize) -> &Shape {
@@ -249,6 +254,7 @@ impl<'a> Layout<'a> {
                     &b.slabs[(r == 180) as usize],
                     z - x,
                     t - y,
+                    self.touch,
                 );
                 if z - x < lo - 1e-8 || z - x > hi + 1e-8 {
                     return false;
@@ -282,6 +288,7 @@ impl<'a> Layout<'a> {
                     &b.slabs[(r == 180) as usize],
                     z - x,
                     t - y,
+                    self.touch,
                 );
                 if lo.is_finite() {
                     edges[i].push((j, lo));

@@ -1,0 +1,141 @@
+{
+  "description": "Archived free-rotation layouts independently rescored on data/orders. Best by order across multiple runs using prior markers and bands. No common time budget. Output hashes refer to the original files, including the Ten06 report wrapper for dev3.",
+  "orders": [
+    {
+      "order": "228",
+      "run": "R5",
+      "archive_sha256": "86e4735bb2de9ff2eb3250b61023ce8c24048803ed4bbb7083dfbd2e4db0ec7a",
+      "valid": true,
+      "area_mm2": 899454903.6562301,
+      "fabric_mm2": 1015048232.4766092,
+      "length_mm": 676698.8216510728,
+      "utilization_pct": 88.61203584992766,
+      "r5_fabric_mm2": 1015048232.4766092
+    },
+    {
+      "order": "232161",
+      "run": "R5",
+      "archive_sha256": "93411d38a1cef9b8a0d418f9313b525e7c0c44f8743e1873bc30ba109cf7dc1c",
+      "valid": true,
+      "area_mm2": 898564688.442065,
+      "fabric_mm2": 982677563.2273132,
+      "length_mm": 655118.3754848754,
+      "utilization_pct": 91.440440086064,
+      "r5_fabric_mm2": 982677563.2273132
+    },
+    {
+      "order": "282626",
+      "run": "R6",
+      "archive_sha256": "7f15fafa620bd7ed367b62e8ecd1af37d3b436ed7700ce4b4fb78aab5efd9291",
+      "valid": true,
+      "area_mm2": 901986738.3907075,
+      "fabric_mm2": 977409286.2671407,
+      "length_mm": 651606.1908447605,
+      "utilization_pct": 92.28342221256335,
+      "r5_fabric_mm2": 978271806.8745211
+    },
+    {
+      "order": "44720",
+      "run": "R3",
+      "archive_sha256": "cb98172b0b1f7a2d9086eaa471d0189655968ecd652e4bf285c7c37d0656755c",
+      "valid": true,
+      "area_mm2": 903989862.6933775,
+      "fabric_mm2": 979303569.9554018,
+      "length_mm": 652869.0466369345,
+      "utilization_pct": 92.30946260458806,
+      "r5_fabric_mm2": 980690627.847121
+    },
+    {
+      "order": "54304",
+      "run": "R5",
+      "archive_sha256": "bdef567bd17b969b49d192e18e6cb2eba9655b3251ee3c55bd7f65802ac5fe9c",
+      "valid": true,
+      "area_mm2": 896774975.178925,
+      "fabric_mm2": 975186871.2722507,
+      "length_mm": 650124.5808481671,
+      "utilization_pct": 91.9592953511538,
+      "r5_fabric_mm2": 975186871.2722507
+    },
+    {
+      "order": "9968",
+      "run": "R5",
+      "archive_sha256": "ecd78b0f69792cbdc1cbfb6dfeef2599bca18a604d2f18ce3dac72ce51794250",
+      "valid": true,
+      "area_mm2": 908354864.4559149,
+      "fabric_mm2": 1044315812.0055695,
+      "length_mm": 751306.3395723521,
+      "utilization_pct": 86.98085904794004,
+      "r5_fabric_mm2": 1044315812.0055695
+    },
+    {
+      "order": "IN51",
+      "run": "R5",
+      "archive_sha256": "e5ab57a00fa5b83f39ca67d54873bcbb3b9ce2b9acf3516af746210385d512b3",
+      "valid": true,
+      "area_mm2": 906294345.2985724,
+      "fabric_mm2": 988137271.187603,
+      "length_mm": 658758.1807917353,
+      "utilization_pct": 91.71745381179005,
+      "r5_fabric_mm2": 988137271.187603
+    },
+    {
+      "order": "PPJ-QJM-002-100CT",
+      "run": "R6",
+      "archive_sha256": "5a5b977ff9053b5d08e77577baca9842bd81fa34fa74bf12e24daf17ead2c8ad",
+      "valid": true,
+      "area_mm2": 897676514.2249725,
+      "fabric_mm2": 984815359.6706014,
+      "length_mm": 656543.5731137343,
+      "utilization_pct": 91.15175808440124,
+      "r5_fabric_mm2": 984818368.9870669
+    },
+    {
+      "order": "V3207-BLUE",
+      "run": "R5",
+      "archive_sha256": "efc46481b8af83d9db7336886c11d1552b67145066db92af79a638af769c8be0",
+      "valid": true,
+      "area_mm2": 900717376.99676,
+      "fabric_mm2": 1011512950.8878518,
+      "length_mm": 674341.9672585679,
+      "utilization_pct": 89.04654915255,
+      "r5_fabric_mm2": 1011512950.8878518
+    },
+    {
+      "order": "Z80252",
+      "run": "R5",
+      "archive_sha256": "40541ae5eb17f9bfdd6bd95afe06184e125d28d74715b794ebc109a635569044",
+      "valid": true,
+      "area_mm2": 902631885.3314849,
+      "fabric_mm2": 977269470.458478,
+      "length_mm": 651512.980305652,
+      "utilization_pct": 92.36264025602094,
+      "r5_fabric_mm2": 977269470.458478
+    },
+    {
+      "order": "dev3-105-pcs",
+      "run": "Ten06 seed 911",
+      "archive_sha256": "3c06ceff20bb88ad36f4c437973414574d7f57ec11c6f63a6e9ca20e88ad2452",
+      "valid": true,
+      "area_mm2": 56246224.4548575,
+      "fabric_mm2": 58410162.000000015,
+      "length_mm": 38940.10800000001,
+      "utilization_pct": 96.29527213921695
+    }
+  ],
+  "r5_10_orders": {
+    "valid_count": 10,
+    "invalid_count": 0,
+    "area_mm2": 9016446154.66901,
+    "fabric_mm2": 9937928975.224384,
+    "length_mm": 6680381.781718229,
+    "utilization_pct": 90.72761716397186
+  },
+  "selected_11_orders": {
+    "valid_count": 11,
+    "invalid_count": 0,
+    "area_mm2": 9072692379.123867,
+    "fabric_mm2": 9994086549.40882,
+    "length_mm": 6717820.164507852,
+    "utilization_pct": 90.78060645432919
+  }
+}

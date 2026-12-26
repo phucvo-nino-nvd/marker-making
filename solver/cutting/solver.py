@@ -6,6 +6,7 @@ import time
 from collections import Counter
 from typing import Callable
 
+from . import periodic
 from .checker import Checker
 from .model import KEYS, Order, by_size, parse_limits, parse_mix, positive
 from .quick import pack
@@ -51,7 +52,7 @@ def simple_marker(mix, order, items, poses):
 
 class Session:
     def __init__(self, req, publish: Callable | None = None, stop: Callable | None = None,
-                 start=None):
+                 start=None, *, options=periodic.Options()):
         self.start = time.monotonic() if start is None else start
         self.checker, self.order, self.mix = validate_request(req)
         self.req = req
@@ -66,9 +67,9 @@ class Session:
         self.stop = stop or (lambda: False)
         self.accepted = []
         self.failures = Counter()
-        self.first_s = None
-        self.feasible_s = None
-        self.trials = 0
+        self.periodic = options
+        if options != periodic.Options() and not periodic.eligible(self):
+            raise ValueError("Ghép dải cần strip, đơn CPU tự do và không có giới hạn.")
         self.stats = Counter()
 
     def elapsed(self):
@@ -84,7 +85,6 @@ class Session:
 
     def accept(self, name, result, key, mix=None):
         """Replace a version of the same plan, or add a distinct alternative."""
-        self.trials += 1
         score = self.check(result, mix)
         if not score["valid"]:
             self.failures.update(score["errors"])
@@ -101,10 +101,6 @@ class Session:
         keep.append((value, key, dict(name=name, result=result, score=score)))
         keep.sort(key=lambda entry: entry[0])
         self.accepted = keep[:self.limit]
-        if self.first_s is None:
-            self.first_s = self.elapsed()
-        if len(self.accepted) == self.limit and self.feasible_s is None:
-            self.feasible_s = self.elapsed()
         if self.publish:
             self.publish(self.response())
         return True

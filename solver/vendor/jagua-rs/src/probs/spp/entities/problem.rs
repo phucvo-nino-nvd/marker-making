@@ -1,7 +1,8 @@
 use crate::Instant;
 use crate::entities::{Layout, PItemKey};
 use crate::geometry::DTransformation;
-use crate::probs::spp::entities::strip::Strip;
+use crate::entities::Item;
+use crate::probs::spp::entities::strip::{Strip, ring};
 use crate::probs::spp::entities::{SPInstance, SPSolution};
 use crate::probs::spp::util::assertions::problem_matches_solution;
 use anyhow::{Result, ensure};
@@ -73,7 +74,8 @@ impl SPProblem {
         self.register_included_item(placement.item_idx);
         let item = self.instance.item(placement.item_idx);
 
-        self.layout.place_item(item, placement.d_transf)
+        let dt = if ring() { wrap(item, placement.d_transf, self.strip.width) } else { placement.d_transf };
+        self.layout.place_item(item, dt)
     }
 
     /// Removes a placed item from the strip. Returns the placement of the item.
@@ -167,6 +169,16 @@ impl SPProblem {
     pub fn n_placed_items(&self) -> usize {
         self.layout.placed_items.len()
     }
+}
+
+/// Representative of a half-turn pose whose bounding box centre lies in [0, period).
+#[must_use]
+pub fn wrap(item: &Item, dt: DTransformation, period: f32) -> DTransformation {
+    let (x, y) = dt.translation();
+    let c = item.shape_cd().bbox().centroid().0 * if dt.rotation().cos() < 0. { -1. } else { 1. };
+    let k = ((x + c) / period).floor();
+    if k == 0. { return dt; }
+    DTransformation::new(dt.rotation(), (x - k * period, y)).with_reflection(dt.reflected)
 }
 
 /// Represents a placement of an item in the strip packing problem.
