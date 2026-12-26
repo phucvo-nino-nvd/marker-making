@@ -1,0 +1,8 @@
+/solver/target/
+/.venv/
+/runs/
+__pycache__/
+*.py[cod]
+*.so
+*.log
+*.part

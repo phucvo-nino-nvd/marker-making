@@ -1,0 +1,285 @@
+"""Planner and fixed-angle geometry tests independent of organizer files."""
+from __future__ import annotations
+from collections import Counter
+from types import SimpleNamespace
+from itertools import product
+import json
+import random
+import unittest
+
+from cutting import master,transfer
+from cutting.explore import Portfolio
+from cutting.relay import Relay
+from unittest.mock import patch
+from cutting.model import Order,by_size
+from cutting.native import Native,native_available
+from cutting.pricing import Pricing
+from cutting.quick import pack
+from cutting.solver import Session,simple_marker
+from final_checker import Checker
+
+
+def model(order=None):
+    sizes=order or dict(S=23,M=15,L=9,XL=4)
+    pieces=[]
+    for i,(size,n) in enumerate(sizes.items()):
+        if n:
+            pieces.extend([dict(size=size,id='A',quantity=1,
+                                vertices=[[-3,-4],[41+i,-4],[34+i,8],[33,16],[5,18]]),
+                           dict(size=size,id='B',quantity=2,vertices=[[0,0],[8,0],[10,4+i],[5,9],[0,9]])])
+    return dict(W=55,order=sizes,pieces=pieces)
+
+
+class CuttingMaster(unittest.TestCase):
+    def test_decompositions_and_remainders(self):
+        for req in ((1,0,0,0),(3,0,2,5),(0,18,0,0),(8,22,13,10),(20,17,16,0)):
+            raw=model(by_size(req))
+            order=Order(raw,'free',dict(max_sets=6,max_length_mm=400))
+            prices=Pricing(order)
+            expected={m for m in product(*(range(min(6,d)+1) for d in req))
+                      if 2<=sum(m)<=6 and order.fits_bounds(m)}
+            self.assertEqual(set(prices.columns),expected)
+            self.assertEqual(len(set(prices.pairs)),len(prices.pairs))
+            for pair in prices.pairs:
+                self.assertEqual(master.products(pair),req)
+                self.assertTrue(all(order.fits_bounds(m) and h>=1 for m,h in pair))
+            self.assertTrue(all(m in expected for m in prices.prime()))
+            warm=master.complete_with_units(req,[])
+            plan=SimpleNamespace(lengths={m:order.ideal(m)*1.4 for m,h in warm},warm=warm,
+                    prices=None,rng=random.Random(17),attempts=Counter())
+            seen=set()
+            for _ in range(min(4,len(expected))):
+                proposal=prices.offer(plan)
+                self.assertIn(proposal,expected)
+                self.assertNotIn(proposal,seen)
+                seen.add(proposal)
+                plan.attempts[proposal]+=1
+            plan.attempts.update(expected)
+            self.assertIsNone(prices.offer(plan))
+
+    def test_spread_split_and_integer_master(self):
+        for cap in [None,1,2,3,5,40]:
+            for count in range(1,65):
+                for policy in range(3):
+                    spreads=master.split(count,cap,policy)
+                    self.assertEqual(sum(spreads),count)
+                    self.assertTrue(all(0<x<=(cap or count) for x in spreads))
+        costs={(1,0,0,0):10.,(0,1,0,0):16.,(1,1,0,0):20.,(2,1,0,0):29.}
+        target=(41,23,0,0)
+        actual,prices=master.optimize(target,costs,1.,master.complete_with_units(target,[]))
+        self.assertEqual(master.products(actual),target)
+        brute=min(10*(41-a-2*b)+16*(23-a-b)+20*a+29*b
+                  for a in range(24) for b in range(21) if 41-a-2*b>=0 and 23-a-b>=0)
+        self.assertAlmostEqual(master.cost(actual,costs),brute)
+        self.assertTrue(all(sum(u*t for u,t in zip(m,prices))<=v+1e-6 for m,v in costs.items()))
+
+    def test_constrained_single_set_alternatives(self):
+        inp=dict(W=40,order={'M':1},pieces=[
+            dict(size='M',id='Z',quantity=1,vertices=[[0,0],[25,0],[25,15],[0,15]])])
+        for mode in ('fixed','set','free'):
+            s=Session(dict(input=inp,rotation=mode,seconds=.08,
+                           limits=dict(max_layers=1,max_length_mm=25,max_sets=1)))
+            reply=s.run()
+            self.assertEqual(len(reply['candidates']),3)
+            self.assertEqual(len({json.dumps(c['result']) for c in reply['candidates']}),3)
+            for c in reply['candidates']:
+                self.assertTrue(Checker(inp).check(c['result'],rotation=mode,limits=reply['limits'])['valid'])
+                self.assertAlmostEqual(c['score']['length_mm'],25)
+        # One tight rectangle, with no geometric or production freedoms.
+        inp['W']=15
+        only=Session(dict(input=inp,rotation='fixed',seconds=.05,
+                          limits=dict(max_layers=1,max_length_mm=25,max_sets=1))).run()
+        self.assertEqual(len(only['candidates']),1)
+        self.assertTrue(only['warnings'])
+
+    def test_grade_transfer_and_repetition(self):
+        src=(1,1,0,0)
+        for mode in ("free","set","fixed"):
+            order=Order(model(),mode,{})
+            old=order.items(src)
+            poses=pack(order,old,0)
+            span=max(x+order.shapes[it.shape].width for it,(x,y,_) in zip(old,poses))
+            same=order.items((2,2,0,0))
+            self.assertEqual(transfer.nearest_donor(order,(2,2,0,0),{src:span}),(src,2))
+            trial=transfer.substitute(order,src,poses,same,random.Random(5),2,mode!="fixed")
+            report=Checker(order.inp).check(simple_marker((2,2,0,0),order,same,trial),
+                    rotation=mode,mix=by_size((2,2,0,0)))
+            self.assertTrue(report["valid"],report["errors"])
+            self.assertAlmostEqual(report["length_mm"],span*2)
+            if mode=="fixed":
+                self.assertIsNone(transfer.substitute(order,src,poses,same,random.Random(5),2,True))
+            graded=order.items((1,0,1,0))
+            alt=transfer.substitute(order,src,poses,graded,random.Random(2))
+            self.assertEqual(len(alt),len(graded))
+            locked=tuple([graded[0]._replace(lock=alt[0]),*graded[1:]])
+            self.assertIsNone(transfer.substitute(order,src,poses,locked,random.Random(2)))
+
+    @unittest.skipUnless(native_available(),"native geometry not compiled")
+    def test_bound_single_batch_without_incumbent(self):
+        s=Session(dict(input=model(),seconds=600))
+        items=s.order.items((1,0,0,0))
+        with Portfolio(s) as search, patch.object(search,"evolve",return_value=None) as evolve:
+            for attempt,limit in ((2,.1),(6,.24)):
+                list(search.batch(items,attempt=attempt,initial=None))
+                self.assertLessEqual(evolve.call_args.args[2],limit)
+                self.assertIsNone(evolve.call_args.args[3])
+
+    def test_b911_cold_budget(self):
+        from run_60s import BUDGET, RESERVE
+        s = Session(dict(input=model(), seconds=BUDGET, device="cpu"), start=10.)
+        self.assertEqual(s.duration, 60.)
+        self.assertEqual(s.deadline - RESERVE, 68.5)
+
+    def test_trial_checks_do_not_patch_the_reference_checker(self):
+        import final_checker
+        before = final_checker._too_deep
+        s = Session(dict(input=model(), seconds=60., device="cpu"))
+        self.assertIs(before, final_checker._too_deep)
+        with self.assertRaises(AssertionError):
+            s.try_marker({})
+
+    def test_ten_core_dispatch(self):
+        from cutting.planner import Planner
+        from cutting.pool100 import Search
+        s = Session(dict(input=model(), seconds=60., rotation="free", device="cpu", seed=911))
+        p = Planner(s)
+        with patch("os.sched_getaffinity", return_value=set(range(10))), \
+                patch.object(Search, "run", autospec=True) as run:
+            p.run()
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args[0].cpus, list(range(10)))
+
+    def test_early_output_and_progress(self):
+        raw=model()
+        limits=dict(max_layers=4,max_sets=4,max_length_mm=150)
+        for mode in ('free','set','fixed'):
+            series=[]
+            s=Session(dict(input=raw,rotation=mode,limits=limits,seconds=.4),
+                      publish=lambda o:series.append(o['candidates'][0]['score']['length_mm']))
+            out=s.run()
+            self.assertEqual(len(out['candidates']),3)
+            self.assertEqual(out['best'],0)
+            self.assertEqual(out['limits'],limits)
+            self.assertTrue(all(a>=b-1.e-8 for a,b in zip(series,series[1:])))
+            check=Checker(raw)
+            for row in out['candidates']:
+                self.assertTrue(check.check(row['result'],rotation=mode,limits=limits)['valid'])
+
+    @unittest.skipUnless(native_available(),"native geometry not compiled")
+    def test_moving_edge_and_neighborhood(self):
+        raw=model()
+        mix=(1,1,1,1)
+        for mode in ('free','set','fixed'):
+            order=Order(raw,mode,{})
+            items=order.items(mix)
+            engine=Native(order)
+            poses=pack(order,items,0)
+            fixed=items[0]._replace(lock=poses[0],angle=poses[0][2])
+            items=(fixed,*items[1:])
+            for style in (11,12,14):
+                before=max(x+order.shapes[it.shape].width for it,(x,y,a) in zip(items,poses))
+                updated=engine.search(items,223,style,5,.2,poses)
+                self.assertIsNotNone(updated)
+                self.assertAlmostEqual(updated[0][0],fixed.lock[0])
+                self.assertAlmostEqual(updated[0][1],fixed.lock[1])
+                report=Checker(raw).check(simple_marker(mix,order,items,updated),rotation=mode,mix=by_size(mix))
+                self.assertTrue(report['valid'],report['errors'])
+                self.assertLessEqual(report['length_mm'],before+1e-7)
+                poses=updated
+
+
+    @unittest.skipUnless(native_available(),"native geometry not compiled")
+    def test_periodic_rows_under_rotation_rules(self):
+        from cutting.offer import row_mix
+        inp=model()
+        for mode in ("free","fixed","set"):
+            obj=Order(inp,mode,dict(max_layers=5,max_sets=10,max_length_mm=520))
+            engine=Native(obj)
+            for visit in (0,4,5):
+                m=row_mix(obj,random.Random(601),visit)
+                self.assertIsNotNone(m)
+                self.assertTrue(obj.fits_bounds(m))
+                self.assertTrue(all(n<=d for n,d in zip(m,obj.demand)))
+                items=obj.items(m)
+                # A periodic cell can be unavailable at a particular
+                # phase when rotation is shared by the whole set.
+                found=0
+                for seed in range(731,741):
+                    placed=engine.search(items,seed,16,64,.25)
+                    if placed is None:
+                        continue
+                    result=simple_marker(m,obj,items,placed)
+                    v=Checker(inp).check(result,rotation=mode,limits=obj.limits,mix=by_size(m))
+                    self.assertTrue(v["valid"],v["errors"])
+                    found+=1
+                self.assertGreater(found,0)
+
+    @unittest.skipUnless(native_available(),"native geometry not compiled")
+    def test_missing_period_does_not_replace_valid_order(self):
+        from cutting.offer import offer_rows
+        from cutting.planner import Planner
+        s=Session(dict(input=model(),rotation='set',seconds=2.0))
+        p=Planner(s)
+        for m in p.units:
+            p.quick(m,[0])
+        p.alternatives()
+        before=s.response()["candidates"][0]["result"]
+        with Portfolio(s) as search, patch.object(search.workers[0],"search",return_value=None):
+            self.assertFalse(offer_rows(p,search,0))
+        self.assertEqual(s.stats["row_empty"],1)
+        self.assertEqual(before,s.response()["candidates"][0]["result"])
+
+    @unittest.skipUnless(native_available(),"native geometry not compiled")
+    def test_strip_fallback_and_gpu_handoff(self):
+        from cutting.planner import Planner
+        from unittest.mock import MagicMock
+        import io
+        s=Session(dict(input=model(),seconds=2.,device="gpu"))
+        p=Planner(s)
+        p.relay=Relay(p,"focus")
+        for m in p.units:
+            p.quick(m,[0])
+        m=p.units[0]
+        released=[]
+        def release():
+            released.append(True)
+        fake=MagicMock()
+        fake.stdin.write.side_effect=BrokenPipeError()
+        fake.stdin.close.side_effect=BrokenPipeError()
+        fake.stdout=io.BytesIO()
+        fake.poll.return_value=3
+        with Portfolio(s) as search:
+            search.population=SimpleNamespace(release_device=release,stats={},close=lambda:None)
+            search.request_cuda=True
+            with patch("cutting.cooperate.subprocess.Popen",return_value=fake):
+                self.assertFalse(p.duet.play(search,m,.15))
+            self.assertEqual(released,[True])
+            self.assertTrue(fake.stdout.closed)
+            self.assertTrue(s.response(True)["candidates"][0]["score"]["valid"])
+            self.assertTrue(any("CUDA" in text for text in s.response(True)["warnings"]))
+
+    @unittest.skipUnless(native_available(),"native geometry not compiled")
+    def test_live_strip_candidate(self):
+        from cutting.planner import Planner
+        from cutting import strip
+        if not strip.available():
+            self.skipTest("optional strip unavailable")
+        for mode in ("free","fixed","set"):
+            inp=model()
+            s=Session(dict(input=inp,rotation=mode,seconds=2.0))
+            p=Planner(s)
+            p.relay=Relay(p,"focus")
+            m=(2,2,2,1)
+            for c in p.units+[m]:
+                p.quick(c,[0])
+            before=p.lengths[m]
+            with Portfolio(s) as search:
+                self.assertTrue(p.duet.play(search,m,.25))
+            self.assertLessEqual(p.lengths[m],before+1e-7)
+            verdict=Checker(inp).check(simple_marker(m,p.order,p.items[m],p.cols[m].poses),
+                rotation=mode,mix=by_size(m))
+            self.assertTrue(verdict["valid"],verdict["errors"])
+
+
+if __name__=="__main__":
+    unittest.main()

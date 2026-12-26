@@ -1,0 +1,5 @@
+numpy==2.5.5
+shapely==2.2.0
+tqdm==4.70.1
+highspy==1.16.1
+orjson==3.13.0
