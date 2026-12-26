@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Hiệu suất sử dụng vải · Cutting Plan 5C</title><style>
+:root{--ink:#142949;--soft:#456079;--paper:#f2f6fa;--edge:#c6d4e0;--blue:#174ba1;--warn:#934013;--teal:#00675e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 'Segoe UI',Tahoma,Arial,sans-serif;
+font-variant-numeric:tabular-nums}
+main,header>div,nav{width:min(1370px,93%);margin:auto}
+header{background:var(--ink);color:white;padding:30px 0 24px}
+header>div{position:relative}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(1.85rem,4vw,3.25rem);line-height:1.15;letter-spacing:-.035em;font-weight:650}
+h2{font-size:1.52rem;line-height:1.35;letter-spacing:-.02em}
+h3{font-size:1rem;margin:1.2rem 0 .35rem}
+p{max-width:84ch}
+header p{color:#d6e2fa;margin-top:12px;max-width:min(70ch,77%)}
+header svg{position:absolute;right:0;top:0;width:19%;max-height:100%}
+nav{display:flex;gap:8px 22px;flex-wrap:wrap;padding:1rem 0;border-bottom:1px solid var(--edge)}
+a{color:var(--blue);text-underline-offset:4px}
+a:focus-visible,summary:focus-visible,.scroll:focus-visible{outline:3px solid #bd5811;outline-offset:2px}
+section{margin:2rem 0;scroll-margin:1rem}
+section>p,.muted{color:var(--soft)}
+.note{padding-left:1rem;border-left:4px solid var(--blue);margin-top:1.3rem}
+.notice{padding:14px 18px;border-left:5px solid #a04312;background:#fff1d9;color:#71310e;
+font-weight:600;margin:1rem 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.warn{color:var(--warn);font-weight:650}
+.rows{margin:1rem 0;background:white;border-radius:8px;box-shadow:0 1px 3px #14294915}
+.ribbon{display:grid;grid-template-columns:1.65fr 1fr 1.05fr 1.55fr 1fr 1fr;
+align-items:center;gap:18px;padding:14px 18px}
+.labels{font-size:.9rem;font-weight:650;color:var(--soft);background:#e4edf5;border-radius:8px 8px 0 0}
+.labels span:first-child{padding-left:1.6rem}
+details{border-top:1px solid var(--edge)}
+summary{cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:hover,details[open] summary{background:#f4f9ff}
+summary>span{min-width:0}
+summary small,.foot,.mini{font-size:.855rem;color:var(--soft)}
+summary small{display:block;line-height:1.44;margin-top:2px}
+summary .name{overflow-wrap:anywhere;position:relative;padding-left:1.6rem}
+summary .name::before{content:'＋';position:absolute;left:0;color:var(--blue);font-weight:750}
+details[open] .name::before{content:'−'}
+b{font-weight:650}
+.mini{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.effect svg{display:block;width:100%;height:25px}
+.effect b{color:var(--blue)}
+.body{padding:0 24px 20px;border-top:1px dashed var(--edge)}
+.scroll{overflow-x:auto;margin-bottom:.7rem}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:.91rem}
+caption{text-align:left;font-size:1rem;font-weight:650;padding:1rem 0 .35rem}
+th,td{padding:7px 10px;border-bottom:1px solid var(--edge);vertical-align:top;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:8rem}
+thead th{color:var(--soft);background:#eef4f9;font-weight:650}
+tbody th{font-weight:600}
+.foot{margin-top:.6rem;overflow-wrap:anywhere;max-width:none}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 20px;max-width:90ch;margin:.7rem 0}
+dd{margin:0;overflow-wrap:anywhere}
+dt{font-weight:650}
+footer{border-top:1px solid var(--edge);padding:1.5rem 0 2rem}
+@media(max-width:1050px){
+.ribbon{gap:14px;grid-template-columns:1.3fr 1fr 1fr}
+.labels{display:none}.mini{position:static;clip-path:none;width:auto;height:auto;display:block;margin-bottom:2px}
+.name{grid-column:1/-1}.effect{grid-column:1;grid-row:3}
+}
+@media(max-width:640px){
+header svg{display:none}header p{max-width:none}
+.ribbon{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}
+.effect{grid-column:1/-1;grid-row:auto}
+.body{padding:0 12px 18px}
+dl{grid-template-columns:1fr;gap:3px}dt:not(:first-child){margin-top:8px}
+}
+@media print{
+body{background:white;font-size:10pt}header{background:white;color:var(--ink);padding:0}
+header p{color:var(--soft)}header svg,nav,.labels{display:none}
+main,header>div{width:100%}
+.ribbon{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mini{display:block}details::details-content{content-visibility:visible}
+.scroll{overflow:visible}table{font-size:8pt}td,th{white-space:normal;padding:4px}
+summary,table,h2{break-inside:avoid}.rows{box-shadow:none}.body{padding:0}
+}
+
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px;margin:18px 0 16px}
+.key>div{border:1px solid var(--edge);background:white;padding:18px;border-radius:12px}
+.key strong{display:block;color:var(--teal);font-size:1.75rem;line-height:1.3;margin:4px 0}
+.key small{display:block;font-size:.94rem;color:var(--soft)}
+#saved p{max-width:100ch;margin:8px 0}
+#saved{border-bottom:1px solid var(--edge);padding-bottom:10px}
+#saved h2{margin-bottom:6px}
+#saved .pitch{font-size:1.1rem}
+</style></head>
+<body><header><div><h1>Hiệu suất sử dụng vải</h1>
+<p>Cutting Plan 5C tổng hợp 5 phép so sánh theo cặp. Mỗi cặp dùng cùng đơn hàng,
+seed và thời lượng yêu cầu. Mở từng dòng để xem độ phủ, thời gian và hoạt động GPU.</p>
+<svg viewBox="0 0 246 105" aria-hidden="true" fill="none" stroke="#9acddc">
+<path d="M0 5H246M0 100H246" stroke-dasharray="5 3"/>
+<g fill="#244570" stroke-width="1.7">
+<path d="M3 13H75Q74 32 103 38L98 60Q84 59 77 92H3Z"/>
+<path d="M109 12H179L177 92H83Q88 66 104 66L111 34Q87 31 83 13Z"/>
+<path d="M185 13H243V66Q212 83 185 66Z"/>
+<path d="M185 75Q211 90 243 75V92H185Z"/></g>
+<path d="M13 17V87M168 17V87M194 18V61" stroke="#d0f6ea" stroke-dasharray="3 3"/></svg></div></header><nav aria-label="Các tập đánh giá"><a href="#saved">Phân tích sơ đồ</a><a href="#dev">Sàng lọc (5)</a><a href="#machines">Phần cứng</a></nav><main>
+<section id="saved">
+<h2>Chọn lại số lớp hay tìm thêm sơ đồ?</h2>
+<p class="pitch">Với cùng kho sơ đồ, chọn lại số lớp chỉ tiết kiệm được <b>0,851 m</b> trên 12 đơn. Khi tận dụng cả ba lượt tìm kiếm, mức tiết kiệm ước tính tăng lên <b>74,996 m</b>.</p>
+<div class="key">
+<div>Mốc đo đạc · base<strong>82,69418%</strong><small>9.886,259 m vải. Cấu hình này có ghi nhật ký chi tiết.</small></div>
+<div>Chọn lại số lớp · own<strong>+0,00712 đpt</strong><small>U đạt 82,70129% từ 1.292 phối cỡ đã đo theo từng đơn.</small></div>
+<div>Gộp ba lượt · pool<strong>+0,63210 đpt</strong><small>U ước tính 83,32628% từ 1.739 phối cỡ của base, LNS và contact.</small></div>
+</div>
+<p>Cả hai mức tăng tính bằng điểm phần trăm (đpt) so với <b>base</b>. Phép tính dùng chiều dài đã đo ở từng đơn. Kết quả gộp cần ba lượt 120 giây và chưa qua kiểm tra hình học cho phương án ghép. Chỉ còn số tổng hợp của lần giải lại.</p>
+<p><b>So sánh trực tiếp ở 120 giây</b> dùng bản gốc <b>stock</b> ở 82,90558%. Chưa có cấu hình thử nghiệm nào vượt mốc này trên đủ 12 đơn. Đề xuất tiếp theo là chia cùng 120 giây giữa hai lượt tìm kiếm rồi phối lại các sơ đồ hợp lệ.</p>
+
+</section><aside class="notice" aria-label="Tình trạng báo cáo">Kết quả sơ bộ trên 12 đơn mô phỏng, seed 223. Bảng dưới so sánh 6 cấu hình có đủ điểm. Hai cấu hình khác chỉ còn 4 đơn mỗi bên. Thiếu 5 tệp bố cục LNS và 32 tệp của đợt sau.</aside><p class="warn">Chưa đo tập xác nhận, tập giữ kín, đơn gốc BTC và đơn thay đổi nhu cầu.</p><p class="warn">Với focus, joint, chỉ còn bản ghi tóm tắt. Điểm và số phương án hợp lệ theo bản ghi đó chưa được kiểm lại từ kết quả gốc.</p><div class="note"><p>ΔU bằng hiệu suất gộp bên phải trừ bên trái, tính theo điểm phần trăm (đpt).
+Dấu chấm biểu thị ΔU, đoạn ngang biểu thị khoảng tin cậy 95% khi tính được.
+Vạch giữa là 0, hai đầu thang đo là ±0,46 đpt. Số mét dương nghĩa là dùng ít vải hơn.</p></div>
+<section id="dev"><h2>Sàng lọc</h2><p>Dùng để chọn hướng thử. Kết quả có thể chịu ảnh hưởng của việc thử nhiều cấu hình.</p><div class="rows"><div class="ribbon labels" aria-hidden="true">
+<span>Đối chứng → thử nghiệm</span><span>Cặp hợp lệ</span><span>U gộp (%)</span>
+<span>ΔU và khoảng 95%</span><span>Thắng / hòa / thua</span><span>Vải giảm</span></div>
+
+<details>
+<summary class="ribbon">
+<span class="name"><b>stock → lns</b><small>120 s mỗi bên · Seed 223</small><small>Khoảng 95% chứa 0</small></span>
+<span><span class="mini">Cặp hợp lệ</span><b>12/12</b>
+<small>Đủ 3 ở cả hai bên<br>12/12</small></span>
+<span><span class="mini">U gộp (%)</span>Trái 82,906<br>
+<b>Phải 82,900</b></span>
+<span class="effect"><span class="mini">ΔU và khoảng 95%</span><b>-0,0056 đpt</b><svg aria-hidden="true" viewBox="0 0 220 24" preserveAspectRatio="none"><path d="M10 12H210" stroke="#a5b6cb"/><path d="M110 0V24" stroke="#456079"/><path stroke="#00675e" stroke-width="3" d="M45.056 12H173.441M45.056 6V18M173.441 6V18"/><circle cx="108.779" cy="12" r="5" fill="#174ba1" stroke="white"/></svg><small>95% từ -0,2987 đến +0,2918</small></span>
+<span><span class="mini">Thắng / hòa / thua</span><b>6 / 0 / 6</b><small>Thắng 50,0%</small></span>
+<span><span class="mini">Lượng vải giảm</span><b>-0,67 m</b>
+<small>Cộng các seed</small></span></summary>
+<div class="body"><div class="scroll" tabindex="0" role="region" aria-label="Độ phủ và U trên các cặp hợp lệ">
+<table><caption>Độ phủ và U trên các cặp hợp lệ</caption>
+<thead><tr><th scope="col">Phiên bản</th><th scope="col">Hợp lệ</th><th scope="col">Thiếu</th><th scope="col">Lỗi hoặc chờ</th><th scope="col">Đủ 3</th><th scope="col">Phương án đã kiểm</th><th scope="col">TB U (%)</th><th scope="col">Trung vị</th><th scope="col">P10</th></tr></thead>
+<tbody><tr><th scope="row">stock</th><td>12/12</td><td>0</td><td>0</td><td>12/12</td><td>36/36</td><td>83,022</td><td>83,084</td><td>80,514</td></tr>
+<tr><th scope="row">lns</th><td>12/12</td><td>0</td><td>0</td><td>12/12</td><td>36/36</td><td>83,107</td><td>82,834</td><td>81,081</td></tr></tbody></table></div><div class="scroll" tabindex="0" role="region" aria-label="Máy và thời gian thực mỗi lượt">
+<table><caption>Máy và thời gian thực mỗi lượt</caption>
+<thead><tr><th scope="col">Phiên bản</th><th scope="col">Máy (lượt)</th><th scope="col">Trung vị (s)</th><th scope="col">P95 (s)</th><th scope="col">Có thời gian</th><th scope="col">GPU</th><th scope="col">CUDA quần thể</th><th scope="col">Lỗi CUDA</th></tr></thead>
+<tbody><tr><th scope="row">stock</th><td>0 (6), 1 (6)</td><td>121,07</td><td>121,58</td><td>12/12</td><td>9/12 · 508 534</td><td>9/12 · 508 534</td><td>0/12 · 0</td></tr>
+<tr><th scope="row">lns</th><td>0 (6), 1 (6)</td><td>121,15</td><td>121,27</td><td>12/12</td><td>8/12 · 253 468</td><td>8/12 · 253 468</td><td>0/12 · 0</td></tr></tbody></table></div><p class="foot">Mỗi cột GPU và CUDA ghi số lượt có bộ đếm dương trên số lượt có dữ liệu, rồi đến tổng số bố trí hoặc lỗi. Các bộ đếm bố trí có thể trùng nhau.</p><p class="foot">0 cặp ghi nhận khác máy. Với các cặp đủ ba phương án, ΔU là -0,0056 đpt.</p><div class="scroll" tabindex="0" role="region" aria-label="Đối chiếu từng nhóm">
+<table><caption>Đối chiếu từng nhóm</caption>
+<thead><tr><th scope="col">Nhóm</th><th scope="col">Cặp</th><th scope="col">U trái (%)</th><th scope="col">U phải (%)</th><th scope="col">ΔU (đpt)</th><th scope="col">Thắng</th><th scope="col">Mét giảm</th></tr></thead>
+<tbody><tr><th scope="row">Seed 223</th><td>12/12</td><td>82,906</td><td>82,900</td><td>-0,0056</td><td>50,0%</td><td>-0,67</td></tr>
+<tr><th scope="row">Tầng Nhiều đỉnh</th><td>2/2</td><td>82,279</td><td>82,541</td><td>+0,2622</td><td>50,0%</td><td>+5,02</td></tr>
+<tr><th scope="row">Tầng Nhu cầu khó</th><td>2/2</td><td>83,498</td><td>83,945</td><td>+0,4475</td><td>50,0%</td><td>+6,45</td></tr>
+<tr><th scope="row">Tầng Chênh diện tích</th><td>2/2</td><td>80,568</td><td>81,296</td><td>+0,7275</td><td>100,0%</td><td>+14,81</td></tr>
+<tr><th scope="row">Tầng Thường</th><td>4/4</td><td>82,923</td><td>82,773</td><td>-0,1500</td><td>50,0%</td><td>-5,38</td></tr>
+<tr><th scope="row">Tầng Tải cao</th><td>2/2</td><td>84,578</td><td>83,839</td><td>-0,7395</td><td>0,0%</td><td>-21,58</td></tr></tbody></table></div><p class="foot">Khi bỏ lần lượt từng họ, ΔU từ -0,1437 đến +0,1362 đpt.</p><p class="foot">Nguồn dev-120-stock-lns.json. Có 12 họ và 4 000 lượt bootstrap. SHA-256 của manifest <code>a9718ccb497f13a50b4cbb62bc9745290af5c16611f9a6550089382ecb2832e1</code>.</p></div></details>
+
+<details>
+<summary class="ribbon">
+<span class="name"><b>stock → joint <small class="warn">Chỉ còn bản ghi tóm tắt</small> <small class="warn">Thiếu bộ đếm GPU tổng</small></b><small>120 s mỗi bên · Seed 223</small><small>Khoảng 95% chứa 0</small></span>
+<span><span class="mini">Cặp hợp lệ</span><b>12/12</b>
+<small>Đủ 3 ở cả hai bên<br>12/12</small></span>
+<span><span class="mini">U gộp (%)</span>Trái 82,906<br>
+<b>Phải 82,805</b></span>
+<span class="effect"><span class="mini">ΔU và khoảng 95%</span><b>-0,1009 đpt</b><svg aria-hidden="true" viewBox="0 0 220 24" preserveAspectRatio="none"><path d="M10 12H210" stroke="#a5b6cb"/><path d="M110 0V24" stroke="#456079"/><path stroke="#00675e" stroke-width="3" d="M38.965 12H136.006M38.965 6V18M136.006 6V18"/><circle cx="88.072" cy="12" r="5" fill="#174ba1" stroke="white"/></svg><small>95% từ -0,3268 đến +0,1196</small></span>
+<span><span class="mini">Thắng / hòa / thua</span><b>3 / 0 / 9</b><small>Thắng 25,0%</small></span>
+<span><span class="mini">Lượng vải giảm</span><b>-12,01 m</b>
+<small>Cộng các seed</small></span></summary>
+<div class="body"><div class="scroll" tabindex="0" role="region" aria-label="Độ phủ và U trên các cặp hợp lệ">
+<table><caption>Độ phủ và U trên các cặp hợp lệ</caption>
+<thead><tr><th scope="col">Phiên bản</th><th scope="col">Hợp lệ</th><th scope="col">Thiếu</th><th scope="col">Lỗi hoặc chờ</th><th scope="col">Đủ 3</th><th scope="col">Phương án đã kiểm</th><th scope="col">TB U (%)</th><th scope="col">Trung vị</th><th scope="col">P10</th></tr></thead>
+<tbody><tr><th scope="row">stock</th><td>12/12</td><td>0</td><td>0</td><td>12/12</td><td>36/36</td><td>83,022</td><td>83,084</td><td>80,514</td></tr>
+<tr><th scope="row">joint</th><td>12/12</td><td>0</td><td>0</td><td>12/12</td><td>36/36</td><td>82,958</td><td>82,746</td><td>80,806</td></tr></tbody></table></div><div class="scroll" tabindex="0" role="region" aria-label="Máy và thời gian thực mỗi lượt">
+<table><caption>Máy và thời gian thực mỗi lượt</caption>
+<thead><tr><th scope="col">Phiên bản</th><th scope="col">Máy (lượt)</th><th scope="col">Trung vị (s)</th><th scope="col">P95 (s)</th><th scope="col">Có thời gian</th><th scope="col">GPU</th><th scope="col">CUDA quần thể</th><th scope="col">Lỗi CUDA</th></tr></thead>
+<tbody><tr><th scope="row">stock</th><td>0 (6), 1 (6)</td><td>121,07</td><td>121,58</td><td>12/12</td><td>9/12 · 508 534</td><td>9/12 · 508 534</td><td>0/12 · 0</td></tr>
+<tr><th scope="row">joint</th><td>0 (6), 1 (6)</td><td>121,18</td><td>121,46</td><td>12/12</td><td>Thiếu dữ liệu</td><td>10/12 · 658 148</td><td>0/12 · 0</td></tr></tbody></table></div><p class="foot">Mỗi cột GPU và CUDA ghi số lượt có bộ đếm dương trên số lượt có dữ liệu, rồi đến tổng số bố trí hoặc lỗi. Các bộ đếm bố trí có thể trùng nhau.</p><p class="foot">0 cặp ghi nhận khác máy. Với các cặp đủ ba phương án, ΔU là -0,1009 đpt.</p><div class="scroll" tabindex="0" role="region" aria-label="Đối chiếu từng nhóm">
+<table><caption>Đối chiếu từng nhóm</caption>
+<thead><tr><th scope="col">Nhóm</th><th scope="col">Cặp</th><th scope="col">U trái (%)</th><th scope="col">U phải (%)</th><th scope="col">ΔU (đpt)</th><th scope="col">Thắng</th><th scope="col">Mét giảm</th></tr></thead>
+<tbody><tr><th scope="row">Seed 223</th><td>12/12</td><td>82,906</td><td>82,805</td><td>-0,1009</td><td>25,0%</td><td>-12,01</td></tr>
+<tr><th scope="row">Tầng Nhiều đỉnh</th><td>2/2</td><td>82,279</td><td>82,663</td><td>+0,3841</td><td>50,0%</td><td>+7,34</td></tr>
+<tr><th scope="row">Tầng Nhu cầu khó</th><td>2/2</td><td>83,498</td><td>83,693</td><td>+0,1954</td><td>50,0%</td><td>+2,83</td></tr>
+<tr><th scope="row">Tầng Chênh diện tích</th><td>2/2</td><td>80,568</td><td>80,436</td><td>-0,1322</td><td>0,0%</td><td>-2,72</td></tr>
+<tr><th scope="row">Tầng Thường</th><td>4/4</td><td>82,923</td><td>82,810</td><td>-0,1128</td><td>25,0%</td><td>-4,04</td></tr>
+<tr><th scope="row">Tầng Tải cao</th><td>2/2</td><td>84,578</td><td>84,049</td><td>-0,5297</td><td>0,0%</td><td>-15,42</td></tr></tbody></table></div><p class="foot">Khi bỏ lần lượt từng họ, ΔU từ -0,2113 đến -0,0139 đpt.</p><p class="foot">Nguồn dev-120-stock-joint.json. Có 12 họ và 4 000 lượt bootstrap. SHA-256 của manifest <code>a9718ccb497f13a50b4cbb62bc9745290af5c16611f9a6550089382ecb2832e1</code>.</p></div></details>
+
+<details>
+<summary class="ribbon">
+<span class="name"><b>stock → base</b><small>120 s mỗi bên · Seed 223</small></span>
+<span><span class="mini">Cặp hợp lệ</span><b>12/12</b>
+<small>Đủ 3 ở cả hai bên<br>12/12</small></span>
+<span><span class="mini">U gộp (%)</span>Trái 82,906<br>
+<b>Phải 82,694</b></span>
+<span class="effect"><span class="mini">ΔU và khoảng 95%</span><b>-0,2114 đpt</b><svg aria-hidden="true" viewBox="0 0 220 24" preserveAspectRatio="none"><path d="M10 12H210" stroke="#a5b6cb"/><path d="M110 0V24" stroke="#456079"/><path stroke="#00675e" stroke-width="3" d="M37.233 12H89.751M37.233 6V18M89.751 6V18"/><circle cx="64.044" cy="12" r="5" fill="#174ba1" stroke="white"/></svg><small>95% từ -0,3347 đến -0,0931</small></span>
+<span><span class="mini">Thắng / hòa / thua</span><b>6 / 0 / 6</b><small>Thắng 50,0%</small></span>
+<span><span class="mini">Lượng vải giảm</span><b>-25,21 m</b>
+<small>Cộng các seed</small></span></summary>
+<div class="body"><div class="scroll" tabindex="0" role="region" aria-label="Độ phủ và U trên các cặp hợp lệ">
+<table><caption>Độ phủ và U trên các cặp hợp lệ</caption>
+<thead><tr><th scope="col">Phiên bản</th><th scope="col">Hợp lệ</th><th scope="col">Thiếu</th><th scope="col">Lỗi hoặc chờ</th><th scope="col">Đủ 3</th><th scope="col">Phương án đã kiểm</th><th scope="col">TB U (%)</th><th scope="col">Trung vị</th><th scope="col">P10</th></tr></thead>
+<tbody><tr><th scope="row">stock</th><td>12/12</td><td>0</td><td>0</td><td>12/12</td><td>36/36</td><td>83,022</td><td>83,084</td><td>80,514</td></tr>
+<tr><th scope="row">base</th><td>12/12</td><td>0</td><td>0</td><td>12/12</td><td>36/36</td><td>82,842</td><td>82,675</td><td>80,592</td></tr></tbody></table></div><div class="scroll" tabindex="0" role="region" aria-label="Máy và thời gian thực mỗi lượt">
+<table><caption>Máy và thời gian thực mỗi lượt</caption>
+<thead><tr><th scope="col">Phiên bản</th><th scope="col">Máy (lượt)</th><th scope="col">Trung vị (s)</th><th scope="col">P95 (s)</th><th scope="col">Có thời gian</th><th scope="col">GPU</th><th scope="col">CUDA quần thể</th><th scope="col">Lỗi CUDA</th></tr></thead>
+<tbody><tr><th scope="row">stock</th><td>0 (6), 1 (6)</td><td>121,07</td><td>121,58</td><td>12/12</td><td>9/12 · 508 534</td><td>9/12 · 508 534</td><td>0/12 · 0</td></tr>
+<tr><th scope="row">base</th><td>0 (6), 1 (6)</td><td>121,13</td><td>121,82</td><td>12/12</td><td>11/12 · 579 190</td><td>11/12 · 579 190</td><td>0/12 · 0</td></tr></tbody></table></div><p class="foot">Mỗi cột GPU và CUDA ghi số lượt có bộ đếm dương trên số lượt có dữ liệu, rồi đến tổng số bố trí hoặc lỗi. Các bộ đếm bố trí có thể trùng nhau.</p><p class="foot">12 cặp ghi nhận khác máy. Với các cặp đủ ba phương án, ΔU là -0,2114 đpt.</p><div class="scroll" tabindex="0" role="region" aria-label="Đối chiếu từng nhóm">
+<table><caption>Đối chiếu từng nhóm</caption>
+<thead><tr><th scope="col">Nhóm</th><th scope="col">Cặp</th><th scope="col">U trái (%)</th><th scope="col">U phải (%)</th><th scope="col">ΔU (đpt)</th><th scope="col">Thắng</th><th scope="col">Mét giảm</th></tr></thead>
+<tbody><tr><th scope="row">Seed 223</th><td>12/12</td><td>82,906</td><td>82,694</td><td>-0,2114</td><td>50,0%</td><td>-25,21</td></tr>
+<tr><th scope="row">Tầng Nhiều đỉnh</th><td>2/2</td><td>82,279</td><td>82,549</td><td>+0,2705</td><td>100,0%</td><td>+5,18</td></tr>
+<tr><th scope="row">Tầng Nhu cầu khó</th><td>2/2</td><td>83,498</td><td>83,353</td><td>-0,1445</td><td>50,0%</td><td>-2,10</td></tr>
+<tr><th scope="row">Tầng Chênh diện tích</th><td>2/2</td><td>80,568</td><td>80,489</td><td>-0,0796</td><td>50,0%</td><td>-1,64</td></tr>
+<tr><th scope="row">Tầng Thường</th><td>4/4</td><td>82,923</td><td>82,722</td><td>-0,2002</td><td>50,0%</td><td>-7,18</td></tr>
+<tr><th scope="row">Tầng Tải cao</th><td>2/2</td><td>84,578</td><td>83,911</td><td>-0,6677</td><td>0,0%</td><td>-19,47</td></tr></tbody></table></div><p class="foot">Khi bỏ lần lượt từng họ, ΔU từ -0,2655 đến -0,1445 đpt.</p><p class="foot">Nguồn dev-120-stock-base.json. Có 12 họ và 4 000 lượt bootstrap. SHA-256 của manifest <code>a9718ccb497f13a50b4cbb62bc9745290af5c16611f9a6550089382ecb2832e1</code>.</p></div></details>
+
+<details>
+<summary class="ribbon">
+<span class="name"><b>stock → contact</b><small>120 s mỗi bên · Seed 223</small></span>
+<span><span class="mini">Cặp hợp lệ</span><b>12/12</b>
+<small>Đủ 3 ở cả hai bên<br>12/12</small></span>
+<span><span class="mini">U gộp (%)</span>Trái 82,906<br>
+<b>Phải 82,658</b></span>
+<span class="effect"><span class="mini">ΔU và khoảng 95%</span><b>-0,2477 đpt</b><svg aria-hidden="true" viewBox="0 0 220 24" preserveAspectRatio="none"><path d="M10 12H210" stroke="#a5b6cb"/><path d="M110 0V24" stroke="#456079"/><path stroke="#00675e" stroke-width="3" d="M24.467 12H88.114M24.467 6V18M88.114 6V18"/><circle cx="56.157" cy="12" r="5" fill="#174ba1" stroke="white"/></svg><small>95% từ -0,3935 đến -0,1007</small></span>
+<span><span class="mini">Thắng / hòa / thua</span><b>1 / 0 / 11</b><small>Thắng 8,3%</small></span>
+<span><span class="mini">Lượng vải giảm</span><b>-29,55 m</b>
+<small>Cộng các seed</small></span></summary>
+<div class="body"><div class="scroll" tabindex="0" role="region" aria-label="Độ phủ và U trên các cặp hợp lệ">
+<table><caption>Độ phủ và U trên các cặp hợp lệ</caption>
+<thead><tr><th scope="col">Phiên bản</th><th scope="col">Hợp lệ</th><th scope="col">Thiếu</th><th scope="col">Lỗi hoặc chờ</th><th scope="col">Đủ 3</th><th scope="col">Phương án đã kiểm</th><th scope="col">TB U (%)</th><th scope="col">Trung vị</th><th scope="col">P10</th></tr></thead>
+<tbody><tr><th scope="row">stock</th><td>12/12</td><td>0</td><td>0</td><td>12/12</td><td>36/36</td><td>83,022</td><td>83,084</td><td>80,514</td></tr>
+<tr><th scope="row">contact</th><td>12/12</td><td>0</td><td>0</td><td>12/12</td><td>36/36</td><td>82,802</td><td>82,453</td><td>80,169</td></tr></tbody></table></div><div class="scroll" tabindex="0" role="region" aria-label="Máy và thời gian thực mỗi lượt">
+<table><caption>Máy và thời gian thực mỗi lượt</caption>
+<thead><tr><th scope="col">Phiên bản</th><th scope="col">Máy (lượt)</th><th scope="col">Trung vị (s)</th><th scope="col">P95 (s)</th><th scope="col">Có thời gian</th><th scope="col">GPU</th><th scope="col">CUDA quần thể</th><th scope="col">Lỗi CUDA</th></tr></thead>
+<tbody><tr><th scope="row">stock</th><td>0 (6), 1 (6)</td><td>121,07</td><td>121,58</td><td>12/12</td><td>9/12 · 508 534</td><td>9/12 · 508 534</td><td>0/12 · 0</td></tr>
+<tr><th scope="row">contact</th><td>0 (6), 1 (6)</td><td>121,27</td><td>121,37</td><td>12/12</td><td>11/12 · 598 746</td><td>11/12 · 598 746</td><td>0/12 · 0</td></tr></tbody></table></div><p class="foot">Mỗi cột GPU và CUDA ghi số lượt có bộ đếm dương trên số lượt có dữ liệu, rồi đến tổng số bố trí hoặc lỗi. Các bộ đếm bố trí có thể trùng nhau.</p><p class="foot">12 cặp ghi nhận khác máy. Với các cặp đủ ba phương án, ΔU là -0,2477 đpt.</p><div class="scroll" tabindex="0" role="region" aria-label="Đối chiếu từng nhóm">
+<table><caption>Đối chiếu từng nhóm</caption>
+<thead><tr><th scope="col">Nhóm</th><th scope="col">Cặp</th><th scope="col">U trái (%)</th><th scope="col">U phải (%)</th><th scope="col">ΔU (đpt)</th><th scope="col">Thắng</th><th scope="col">Mét giảm</th></tr></thead>
+<tbody><tr><th scope="row">Seed 223</th><td>12/12</td><td>82,906</td><td>82,658</td><td>-0,2477</td><td>8,3%</td><td>-29,55</td></tr>
+<tr><th scope="row">Tầng Nhiều đỉnh</th><td>2/2</td><td>82,279</td><td>82,082</td><td>-0,1972</td><td>50,0%</td><td>-3,80</td></tr>
+<tr><th scope="row">Tầng Nhu cầu khó</th><td>2/2</td><td>83,498</td><td>83,417</td><td>-0,0803</td><td>0,0%</td><td>-1,17</td></tr>
+<tr><th scope="row">Tầng Chênh diện tích</th><td>2/2</td><td>80,568</td><td>80,300</td><td>-0,2679</td><td>0,0%</td><td>-5,52</td></tr>
+<tr><th scope="row">Tầng Thường</th><td>4/4</td><td>82,923</td><td>82,749</td><td>-0,1735</td><td>0,0%</td><td>-6,22</td></tr>
+<tr><th scope="row">Tầng Tải cao</th><td>2/2</td><td>84,578</td><td>84,137</td><td>-0,4417</td><td>0,0%</td><td>-12,84</td></tr></tbody></table></div><p class="foot">Khi bỏ lần lượt từng họ, ΔU từ -0,3088 đến -0,1944 đpt.</p><p class="foot">Nguồn dev-120-stock-contact.json. Có 12 họ và 4 000 lượt bootstrap. SHA-256 của manifest <code>a9718ccb497f13a50b4cbb62bc9745290af5c16611f9a6550089382ecb2832e1</code>.</p></div></details>
+
+<details>
+<summary class="ribbon">
+<span class="name"><b>stock → focus <small class="warn">Chỉ còn bản ghi tóm tắt</small> <small class="warn">Thiếu bộ đếm GPU tổng</small></b><small>120 s mỗi bên · Seed 223</small></span>
+<span><span class="mini">Cặp hợp lệ</span><b>12/12</b>
+<small>Đủ 3 ở cả hai bên<br>12/12</small></span>
+<span><span class="mini">U gộp (%)</span>Trái 82,906<br>
+<b>Phải 82,614</b></span>
+<span class="effect"><span class="mini">ΔU và khoảng 95%</span><b>-0,2919 đpt</b><svg aria-hidden="true" viewBox="0 0 220 24" preserveAspectRatio="none"><path d="M10 12H210" stroke="#a5b6cb"/><path d="M110 0V24" stroke="#456079"/><path stroke="#00675e" stroke-width="3" d="M10.539 12H78.817M10.539 6V18M78.817 6V18"/><circle cx="46.553" cy="12" r="5" fill="#174ba1" stroke="white"/></svg><small>95% từ -0,4575 đến -0,1434</small></span>
+<span><span class="mini">Thắng / hòa / thua</span><b>4 / 0 / 8</b><small>Thắng 33,3%</small></span>
+<span><span class="mini">Lượng vải giảm</span><b>-34,84 m</b>
+<small>Cộng các seed</small></span></summary>
+<div class="body"><div class="scroll" tabindex="0" role="region" aria-label="Độ phủ và U trên các cặp hợp lệ">
+<table><caption>Độ phủ và U trên các cặp hợp lệ</caption>
+<thead><tr><th scope="col">Phiên bản</th><th scope="col">Hợp lệ</th><th scope="col">Thiếu</th><th scope="col">Lỗi hoặc chờ</th><th scope="col">Đủ 3</th><th scope="col">Phương án đã kiểm</th><th scope="col">TB U (%)</th><th scope="col">Trung vị</th><th scope="col">P10</th></tr></thead>
+<tbody><tr><th scope="row">stock</th><td>12/12</td><td>0</td><td>0</td><td>12/12</td><td>36/36</td><td>83,022</td><td>83,084</td><td>80,514</td></tr>
+<tr><th scope="row">focus</th><td>12/12</td><td>0</td><td>0</td><td>12/12</td><td>36/36</td><td>82,758</td><td>82,572</td><td>80,397</td></tr></tbody></table></div><div class="scroll" tabindex="0" role="region" aria-label="Máy và thời gian thực mỗi lượt">
+<table><caption>Máy và thời gian thực mỗi lượt</caption>
+<thead><tr><th scope="col">Phiên bản</th><th scope="col">Máy (lượt)</th><th scope="col">Trung vị (s)</th><th scope="col">P95 (s)</th><th scope="col">Có thời gian</th><th scope="col">GPU</th><th scope="col">CUDA quần thể</th><th scope="col">Lỗi CUDA</th></tr></thead>
+<tbody><tr><th scope="row">stock</th><td>0 (6), 1 (6)</td><td>121,07</td><td>121,58</td><td>12/12</td><td>9/12 · 508 534</td><td>9/12 · 508 534</td><td>0/12 · 0</td></tr>
+<tr><th scope="row">focus</th><td>0 (6), 1 (6)</td><td>121,05</td><td>121,21</td><td>12/12</td><td>Thiếu dữ liệu</td><td>10/12 · 387 396</td><td>0/12 · 0</td></tr></tbody></table></div><p class="foot">Mỗi cột GPU và CUDA ghi số lượt có bộ đếm dương trên số lượt có dữ liệu, rồi đến tổng số bố trí hoặc lỗi. Các bộ đếm bố trí có thể trùng nhau.</p><p class="foot">12 cặp ghi nhận khác máy. Với các cặp đủ ba phương án, ΔU là -0,2919 đpt.</p><div class="scroll" tabindex="0" role="region" aria-label="Đối chiếu từng nhóm">
+<table><caption>Đối chiếu từng nhóm</caption>
+<thead><tr><th scope="col">Nhóm</th><th scope="col">Cặp</th><th scope="col">U trái (%)</th><th scope="col">U phải (%)</th><th scope="col">ΔU (đpt)</th><th scope="col">Thắng</th><th scope="col">Mét giảm</th></tr></thead>
+<tbody><tr><th scope="row">Seed 223</th><td>12/12</td><td>82,906</td><td>82,614</td><td>-0,2919</td><td>33,3%</td><td>-34,84</td></tr>
+<tr><th scope="row">Tầng Nhiều đỉnh</th><td>2/2</td><td>82,279</td><td>82,098</td><td>-0,1806</td><td>0,0%</td><td>-3,48</td></tr>
+<tr><th scope="row">Tầng Nhu cầu khó</th><td>2/2</td><td>83,498</td><td>83,667</td><td>+0,1693</td><td>100,0%</td><td>+2,45</td></tr>
+<tr><th scope="row">Tầng Chênh diện tích</th><td>2/2</td><td>80,568</td><td>80,530</td><td>-0,0382</td><td>50,0%</td><td>-0,79</td></tr>
+<tr><th scope="row">Tầng Thường</th><td>4/4</td><td>82,923</td><td>82,622</td><td>-0,3006</td><td>25,0%</td><td>-10,80</td></tr>
+<tr><th scope="row">Tầng Tải cao</th><td>2/2</td><td>84,578</td><td>83,817</td><td>-0,7614</td><td>0,0%</td><td>-22,22</td></tr></tbody></table></div><p class="foot">Khi bỏ lần lượt từng họ, ΔU từ -0,3509 đến -0,2073 đpt.</p><p class="foot">Nguồn dev-120-stock-focus.json. Có 12 họ và 4 000 lượt bootstrap. SHA-256 của manifest <code>a9718ccb497f13a50b4cbb62bc9745290af5c16611f9a6550089382ecb2832e1</code>.</p></div></details></div>
+</section>
+<section id="machines"><h2>Phần cứng và thời gian</h2><dl><dt>Máy 0</dt><dd>16 vCPU Intel Xeon · RAM 128 GB · 1 NVIDIA A100 SXM4 80 GB · 2 vCPU mỗi đơn</dd><dt>Máy 1</dt><dd>16 vCPU Intel Xeon · RAM 128 GB · 1 NVIDIA A100 SXM4 80 GB · 2 vCPU mỗi đơn</dd></dl><div class="scroll" tabindex="0" role="region" aria-label="Số lượt có bộ đếm dương trên số lượt có dữ liệu">
+<table><caption>Số lượt có bộ đếm dương trên số lượt có dữ liệu</caption>
+<thead><tr><th scope="col">Phiên bản</th><th scope="col">GPU tổng</th><th scope="col">CUDA quần thể</th><th scope="col">Lỗi CUDA</th></tr></thead>
+<tbody><tr><th scope="row">base</th><td>11/12</td><td>11/12</td><td>0/12</td></tr>
+<tr><th scope="row">contact</th><td>11/12</td><td>11/12</td><td>0/12</td></tr>
+<tr><th scope="row">focus</th><td>Thiếu dữ liệu</td><td>10/12</td><td>0/12</td></tr>
+<tr><th scope="row">joint</th><td>Thiếu dữ liệu</td><td>10/12</td><td>0/12</td></tr>
+<tr><th scope="row">lns</th><td>8/12</td><td>8/12</td><td>0/12</td></tr>
+<tr><th scope="row">stock</th><td>9/12 (5 báo cáo)</td><td>9/12 (5 báo cáo)</td><td>0/12 (5 báo cáo)</td></tr></tbody></table></div><p>Thiếu dữ liệu nghĩa là chưa biết giá trị. Bộ đếm CUDA quần thể được trình bày
+riêng, kể cả khi thiếu bộ đếm GPU tổng. Các tỉ số trùng nhau được ghi kèm số báo cáo.</p>
+<p>Mô tả máy do người chạy cung cấp. Bộ đếm GPU và CUDA trong từng dòng cho biết
+số bố trí đã ghi nhận, không đo phần trăm sử dụng thiết bị. Một đối chứng có thể được dùng lại nhiều lần.</p>
+<p class="foot">Thời lượng yêu cầu áp dụng cho lượt giải chính. Thời gian thực gồm khởi động tiến trình,
+giải và ghi kết quả trước khi kiểm độc lập. Với mosaic, có thể có bước hoàn thiện bổ sung.
+Không suy ra thời gian riêng của bước này bằng cách lấy thời gian thực trừ ngân sách.</p>
+</section>
+
+<footer><h2>Cách đọc kết quả</h2>
+<p>U gộp là 100 lần tổng diện tích chi tiết chia tổng diện tích vải của các cặp hợp lệ.
+Tỉ lệ thắng tính trên từng cặp đơn và seed, kể cả hòa trong mẫu số.
+Các lượt thiếu, lỗi và chưa xong được ghi riêng trong độ phủ.</p>
+<p class="foot">Khoảng 95% được lấy bằng bootstrap theo họ, giữ các seed cùng nhau và phân tầng trên tập
+tổng hợp. Khi khoảng chứa 0, dữ liệu vẫn phù hợp với khả năng không có chênh lệch.
+Các khoảng này chưa điều chỉnh cho việc thử nhiều cấu hình. Kết quả chỉ áp dụng cho tập và điều kiện đã đo.
+Dấu gạch ngang biểu thị thiếu dữ liệu.</p></footer></main></body></html>
