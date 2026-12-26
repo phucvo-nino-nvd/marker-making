@@ -1,0 +1,174 @@
+{
+  "pair": {
+    "path": "/home/ubuntu/work/pairs4e/cuda/libcutting.so",
+    "cpu": [
+      "c++",
+      "-std=c++17",
+      "-O3",
+      "-DNDEBUG",
+      "-Wall",
+      "-Wextra",
+      "-fPIC",
+      "-pthread",
+      "-DIU_C_CPU",
+      "-DIU_GPU_MIN_ITEMS=48",
+      "-DIU_C_PACK",
+      "-c",
+      "kernel.cpp",
+      "-o",
+      "kernel.o"
+    ],
+    "cuda": [
+      "nvcc",
+      "-std=c++17",
+      "-O3",
+      "-DNDEBUG",
+      "-arch=sm_80",
+      "--fmad=false",
+      "-Xcompiler=-fPIC,-pthread",
+      "-DIU_C_CPU",
+      "-DIU_GPU_MIN_ITEMS=48",
+      "-DIU_C_PACK",
+      "--shared",
+      "backend.cu",
+      "kernel.o",
+      "-o",
+      "libcutting.so"
+    ],
+    "replay": false,
+    "sha256": "4170401bd0c32a1b8d661730f62dcdb2753aabc6388d0b9c563f60c4e42f177f",
+    "sources": {
+      "kernel.cpp": "176e38c722e880c14424e296c0243e7b4cc3121862df35486f98c80207ac22d5",
+      "alns.hpp": "a346cb46774e09926e523a5e263617ebbab193a15256c95af7d0e2499e74c70b",
+      "assign.hpp": "9cceb87ade02749dc9f0e2a76afb471bd5b647e5e8dc97c8d85f83bde36da127",
+      "compact4.hpp": "400a3f7ba9cda5c30ed2ff3b3c2a806339ae3d239fb24596528091685eaed0c7",
+      "escape4d.hpp": "98478fddc3bbfb8424bca621079d0b09561685ff8f85a5ba604970b28da8a273",
+      "guided.hpp": "40bb55606d59e677aa978225659ac60280c12a1d519db3a56574c6be9f61d619",
+      "improve.hpp": "044f56c54404a7ba42cbc5062474f01c457199ca3ce8e0e84d6a6bc49b31efa4",
+      "place.hpp": "b90dc6fb48de2bb017f6e00c567c8b4f763ffad9e187f90123daf51f47af4b7d",
+      "profile.hpp": "a93a688abebd6376d3fb828d8077accea872914eb1cbae769af1dea17d79ef55",
+      "relax.hpp": "0233516cbe74b3203d64ef739c5ab1b3d94c6c19935c526cbe4e4c410cd57497",
+      "rows.hpp": "36bdd5e55090868faeaf0a98bf435f7e7e558b40773e512cc1f8aa6636df147c",
+      "device.hpp": "1c07cd1b9b5da80a0ec4baad9a67c22bc64736e9b07b4747db1badbecfec4d18",
+      "cache.hpp": "f3a8d684783613cea193750faffd5b1f29c17d8fd435e540fb1a957860e4a046",
+      "placement.inc": "e8fd48174776427555b82bf301bf4ca9b99913eeb0dbd5d44398d66206a0aae8",
+      "backend.cu": "9c34035b3842b206af8d3e4f98c8ac01c3205877e8292262c192bbbcfaf1b8be",
+      "population/repair.cpp": "21357fa2ecbca87614f52b46aa1bdfec08e63d7fbe355467444326141c2a3bb7",
+      "population/kernel.cpp": "aaa40a5df805b4f370489a2c2f156667ff5b3bc66623d41644f91054346390fd",
+      "population/grid.hpp": "e54e015eaed6c895e7677ead9f94ea8d348c6b479ded397704243a5e16c20d41"
+    },
+    "cutting_linkage": {
+      "exports": [
+        "iu_create",
+        "iu_destroy",
+        "iu_gpu_stats",
+        "iu_search",
+        "iu_search4_version"
+      ],
+      "native_imports": [],
+      "dynamic": [
+        "0x0000000000000001 (NEEDED)             Shared library: [libstdc++.so.6]",
+        "0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]",
+        "0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]",
+        "0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]",
+        "0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]"
+      ]
+    },
+    "population": {
+      "path": "/home/ubuntu/work/pairs4e/cuda/libpopulation.so",
+      "command": [
+        "c++",
+        "-std=c++17",
+        "-O3",
+        "-DNDEBUG",
+        "-Wall",
+        "-Wextra",
+        "-fPIC",
+        "-shared",
+        "-pthread",
+        "-march=native",
+        "-DIU_C_CPU",
+        "-DIU_GPU_MIN_ITEMS=48",
+        "-DIU_C_PACK",
+        "population/repair.cpp",
+        "-Wl,-z,defs,--as-needed",
+        "-L.",
+        "-l:libcutting.so",
+        "-Wl,-rpath,$ORIGIN",
+        "-o",
+        "libpopulation.so"
+      ],
+      "sha256": "c910e37e66e79b8762859baf10039ba0daf209617bd5818bd4c7e49677bb3a94",
+      "linkage": {
+        "exports": [
+          "pop_batch",
+          "pop_create",
+          "pop_destroy",
+          "pop_prepare",
+          "repair_batch",
+          "repair_launch"
+        ],
+        "native_imports": [],
+        "dynamic": [
+          "0x0000000000000001 (NEEDED)             Shared library: [libstdc++.so.6]",
+          "0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]",
+          "0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]",
+          "0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]"
+        ]
+      },
+      "smoke": {
+        "pop_profiles": 4,
+        "gpu_stats": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "min_items": 48,
+  "plugin_sources": {
+    "grid.hpp": "e54e015eaed6c895e7677ead9f94ea8d348c6b479ded397704243a5e16c20d41",
+    "kernel.cu": "70bf1ee135a8c23bdb69e1783af9ed60b7a8f8235325031d74389a32e2f77fda",
+    "fragment.cu": "728726a77789b1730208c8904641c23bfde15caf498b5ea4841ac7fd60c2d25f"
+  },
+  "plugin_command": [
+    "nvcc",
+    "-std=c++17",
+    "-O3",
+    "-arch=sm_80",
+    "-DNDEBUG",
+    "--shared",
+    "-Xcompiler=-fPIC",
+    "-lineinfo",
+    "/home/ubuntu/work/solver/cutting/native/population/fragment.cu",
+    "-o",
+    "libpopulation_cuda.so"
+  ],
+  "plugin_linkage": {
+    "exports": [
+      "pop_cuda_batch",
+      "pop_cuda_create",
+      "pop_cuda_destroy",
+      "pop_cuda_refresh",
+      "pop_cuda_repair"
+    ],
+    "native_imports": [],
+    "dynamic": [
+      "0x0000000000000001 (NEEDED)             Shared library: [libstdc++.so.6]",
+      "0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]",
+      "0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]",
+      "0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]"
+    ]
+  },
+  "binaries": {
+    "libcutting.so": "4170401bd0c32a1b8d661730f62dcdb2753aabc6388d0b9c563f60c4e42f177f",
+    "libpopulation.so": "c910e37e66e79b8762859baf10039ba0daf209617bd5818bd4c7e49677bb3a94",
+    "libpopulation_cuda.so": "e102353d9a899d57175c651ef9fd91c9524bec866e9dd3f1412132978af7bf88"
+  }
+}

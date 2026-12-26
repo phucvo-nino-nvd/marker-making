@@ -1,0 +1,179 @@
+{
+  "order": "228",
+  "seed": 223,
+  "budget_s": 35,
+  "placement": {
+    "attempts": 1559,
+    "success": 1559,
+    "fallback": 0,
+    "errors": 0,
+    "profiles": 3342,
+    "h2d_bytes": 156882480,
+    "d2h_bytes": 16975824,
+    "gpu_us": 4672973
+  },
+  "population": {
+    "layouts": 494,
+    "launches": 8,
+    "batch_s": 0.3921588929998734,
+    "cpu_layouts": 262,
+    "max_overrun_s": 0.037658809999925325,
+    "acquired": 7,
+    "released": 7,
+    "busy": 0,
+    "unavailable": 0,
+    "errors": 0
+  },
+  "probe_s": 0.5036432239999997,
+  "KERNEL": {
+    "calls": 3126,
+    "cumulative_s": 0.28719467200000004,
+    "union_s": 0.28719467200000004,
+    "p50_us": 38.656,
+    "max_us": 35854.975,
+    "breakdown": {
+      "count_until": {
+        "calls": 1559,
+        "cumulative_s": 0.015568170000000001,
+        "union_s": 0.015568170000000001,
+        "p50_us": 9.92,
+        "max_us": 15.424
+      },
+      "restore": {
+        "calls": 8,
+        "cumulative_s": 0.17985393700000002,
+        "union_s": 0.17985393700000002,
+        "p50_us": 14311.835,
+        "max_us": 35854.975
+      },
+      "tile": {
+        "calls": 1559,
+        "cumulative_s": 0.091772565,
+        "union_s": 0.091772565,
+        "p50_us": 50.496,
+        "max_us": 147.006
+      }
+    }
+  },
+  "RUNTIME": {
+    "calls": 16890,
+    "cumulative_s": 4.90503024,
+    "union_s": 4.8644634600000005,
+    "p50_us": 90.776,
+    "max_us": 246740.768,
+    "breakdown": {
+      "cuGetProcAddress_v2": {
+        "calls": 838,
+        "cumulative_s": 0.048465123000000006,
+        "union_s": 0.048465123000000006,
+        "p50_us": 10.7,
+        "max_us": 4269.571
+      },
+      "cuInit": {
+        "calls": 2,
+        "cumulative_s": 0.00019266400000000002,
+        "union_s": 0.00019266400000000002,
+        "p50_us": 94.542,
+        "max_us": 98.122
+      },
+      "cuLibraryUnload": {
+        "calls": 1,
+        "cumulative_s": 0.000384452,
+        "union_s": 0.000384452,
+        "p50_us": 384.452,
+        "max_us": 384.452
+      },
+      "cuModuleGetLoadingMode": {
+        "calls": 2,
+        "cumulative_s": 0.000191716,
+        "union_s": 0.000191716,
+        "p50_us": 87.369,
+        "max_us": 104.347
+      },
+      "cudaFreeHost_v3020": {
+        "calls": 339,
+        "cumulative_s": 0.013771430000000001,
+        "union_s": 0.013771430000000001,
+        "p50_us": 40.506,
+        "max_us": 75.566
+      },
+      "cudaFree_v3020": {
+        "calls": 814,
+        "cumulative_s": 0.16699101400000002,
+        "union_s": 0.16699101400000002,
+        "p50_us": 124.242,
+        "max_us": 8868.401
+      },
+      "cudaGetDeviceProperties_v2_v12000": {
+        "calls": 7,
+        "cumulative_s": 0.001087113,
+        "union_s": 0.001087113,
+        "p50_us": 10.407,
+        "max_us": 1024.927
+      },
+      "cudaHostAlloc_v3020": {
+        "calls": 339,
+        "cumulative_s": 0.22051289500000001,
+        "union_s": 0.22051289500000001,
+        "p50_us": 545.35,
+        "max_us": 7150.458
+      },
+      "cudaLaunchKernel_v7000": {
+        "calls": 3126,
+        "cumulative_s": 2.3260099430000003,
+        "union_s": 2.3260099430000003,
+        "p50_us": 640.928,
+        "max_us": 10711.631
+      },
+      "cudaMalloc_v3020": {
+        "calls": 814,
+        "cumulative_s": 0.521928925,
+        "union_s": 0.521928925,
+        "p50_us": 113.133,
+        "max_us": 246740.768
+      },
+      "cudaMemcpyAsync_v3020": {
+        "calls": 7468,
+        "cumulative_s": 0.523265039,
+        "union_s": 0.523265039,
+        "p50_us": 40.885,
+        "max_us": 36186.247
+      },
+      "cudaStreamCreateWithPriority_v5050": {
+        "calls": 7,
+        "cumulative_s": 0.006109014,
+        "union_s": 0.006109014,
+        "p50_us": 818.199,
+        "max_us": 1496.2
+      },
+      "cudaStreamDestroy_v5050": {
+        "calls": 7,
+        "cumulative_s": 0.0012179950000000001,
+        "union_s": 0.0012179950000000001,
+        "p50_us": 168.584,
+        "max_us": 233.484
+      },
+      "cudaStreamSynchronize_v3020": {
+        "calls": 3126,
+        "cumulative_s": 1.074902917,
+        "union_s": 1.074902917,
+        "p50_us": 289.231,
+        "max_us": 7452.967
+      }
+    }
+  },
+  "MEMCPY": {
+    "calls": 7468,
+    "cumulative_s": 0.160511793,
+    "union_s": 0.160511793,
+    "p50_us": 2.528,
+    "max_us": 22548.727
+  },
+  "gpu_kernel_or_copy": {
+    "calls": 10594,
+    "cumulative_s": 0.44770646500000005,
+    "union_s": 0.44770646500000005,
+    "p50_us": 3.648,
+    "max_us": 35854.975
+  }
+}

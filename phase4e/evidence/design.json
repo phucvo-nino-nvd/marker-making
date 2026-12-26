@@ -1,0 +1,128 @@
+{
+  "waves": [
+    {
+      "seed": 1061,
+      "arms": [
+        "finish",
+        "escape",
+        "escape+pgo",
+        "pgo"
+      ],
+      "seconds": 120
+    },
+    {
+      "seed": 1303,
+      "arms": [
+        "escape",
+        "pgo",
+        "finish",
+        "escape+pgo"
+      ],
+      "seconds": 120
+    },
+    {
+      "seed": 1487,
+      "arms": [
+        "pgo",
+        "escape",
+        "escape+pgo",
+        "finish"
+      ],
+      "seconds": 120
+    },
+    {
+      "seed": 1607,
+      "arms": [
+        "pgo",
+        "escape+pgo",
+        "escape",
+        "finish"
+      ],
+      "seconds": 120
+    },
+    {
+      "seed": 1879,
+      "arms": [
+        "escape+pgo",
+        "finish",
+        "pgo",
+        "escape"
+      ],
+      "seconds": 120
+    },
+    {
+      "seed": 2029,
+      "arms": [
+        "finish",
+        "escape+pgo",
+        "escape",
+        "pgo"
+      ],
+      "seconds": 120
+    }
+  ],
+  "settings": {
+    "finish": {
+      "lib": "pairs4c/cpu",
+      "rust": true,
+      "flags": {
+        "IU_D_ESCAPE": "0",
+        "IU_D_LAYOUT": "0",
+        "IU_D_REGION": "0"
+      },
+      "gpu": null
+    },
+    "escape": {
+      "lib": "pairs4c/cpu",
+      "rust": true,
+      "flags": {
+        "IU_D_ESCAPE": "1",
+        "IU_D_LAYOUT": "0",
+        "IU_D_REGION": "0"
+      },
+      "gpu": null
+    },
+    "escape+pgo": {
+      "lib": "pairs4c/pgo",
+      "rust": true,
+      "flags": {
+        "IU_D_ESCAPE": "1",
+        "IU_D_LAYOUT": "0",
+        "IU_D_REGION": "0"
+      },
+      "gpu": null
+    },
+    "pgo": {
+      "lib": "pairs4c/pgo",
+      "rust": true,
+      "flags": {
+        "IU_D_ESCAPE": "0",
+        "IU_D_LAYOUT": "0",
+        "IU_D_REGION": "0"
+      },
+      "gpu": null
+    }
+  },
+  "binaries": {
+    "pairs4c/cpu/pair.json": "657f93bc323e81565b319c20ed0bdd11a7b1f921aee4b202baca1036d0f2743c",
+    "pairs4c/cpu/libcutting.so": "2649f975fdf270ff49c45583ca4baa3d7522d93321d63a9c8343e80b50b24e2f",
+    "pairs4c/cpu/libpopulation.so": "286daea1554d87811ef0583f0349aeab48a4c2a9d31600274dda02b651e3b813",
+    "solver/cutting/native/kernel.cpp": "cb75a0cbf612408988d3bd4e08a74ab49c3b955375e456bbfdad83bb0fe9eabe",
+    "solver/cutting/native/alns.hpp": "a346cb46774e09926e523a5e263617ebbab193a15256c95af7d0e2499e74c70b",
+    "solver/cutting/native/assign.hpp": "9cceb87ade02749dc9f0e2a76afb471bd5b647e5e8dc97c8d85f83bde36da127",
+    "solver/cutting/native/compact4.hpp": "400a3f7ba9cda5c30ed2ff3b3c2a806339ae3d239fb24596528091685eaed0c7",
+    "solver/cutting/native/escape4d.hpp": "98478fddc3bbfb8424bca621079d0b09561685ff8f85a5ba604970b28da8a273",
+    "solver/cutting/native/guided.hpp": "40bb55606d59e677aa978225659ac60280c12a1d519db3a56574c6be9f61d619",
+    "solver/cutting/native/improve.hpp": "044f56c54404a7ba42cbc5062474f01c457199ca3ce8e0e84d6a6bc49b31efa4",
+    "solver/cutting/native/place.hpp": "a1179e62894ae439b41550eefae31ea36e2ddbd6e39af1fd528fdc9850692545",
+    "solver/cutting/native/profile.hpp": "a93a688abebd6376d3fb828d8077accea872914eb1cbae769af1dea17d79ef55",
+    "solver/cutting/native/relax.hpp": "0233516cbe74b3203d64ef739c5ab1b3d94c6c19935c526cbe4e4c410cd57497",
+    "solver/cutting/native/rows.hpp": "36bdd5e55090868faeaf0a98bf435f7e7e558b40773e512cc1f8aa6636df147c",
+    "solver/cutting/native/population/grid.hpp": "e54e015eaed6c895e7677ead9f94ea8d348c6b479ded397704243a5e16c20d41",
+    "solver/cutting/native/population/kernel.cpp": "aaa40a5df805b4f370489a2c2f156667ff5b3bc66623d41644f91054346390fd",
+    "solver/cutting/native/population/repair.cpp": "21357fa2ecbca87614f52b46aa1bdfec08e63d7fbe355467444326141c2a3bb7",
+    "pairs4c/pgo/pair.json": "be7837d3851b69bff4450b985cf5b25f8f42d6968d748ae23fffd6a5b1f97362",
+    "pairs4c/pgo/libcutting.so": "b7c01808f4b448a4f14bff3ce951836f7a090ec47912c4789752643faf3a0058",
+    "pairs4c/pgo/libpopulation.so": "286daea1554d87811ef0583f0349aeab48a4c2a9d31600274dda02b651e3b813"
+  }
+}

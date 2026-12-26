@@ -1,0 +1,97 @@
+ThunderCompute A100 80 GB x 2, 24 vCPU, 22 CPU slots per wave, 2 per order
+Base f1def0a
+Python 3.12.13
+g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0
+rustc 1.101.0 (4fe83d837 2026-12-22)
+Cuda compilation tools, release 12.8, V12.8.93
+Build cuda_12.8.r12.8/compiler.35583870_0
+VM perf stat
+   <not supported>      cycles:u
+   <not supported>      instructions:u
+Regression and CLI smoke, CPU
+..........................................................................................................................................................
+----------------------------------------------------------------------
+Ran 154 tests in 30.860s
+
+OK
+style14 pivots across three fixed seeds: off=0 on=15
+REGRESSION_OK
+Sat Dec 26 19:55:10 UTC 2026
+4C native=cpu rust_avx_requested=True
+{"mode":"finish","seed":223,"valid":true,"alternatives":3,"u":84.18631048897308,"length_m":712.2732887979794,"write_s":28.82665045599998,"warnings":[]}
+independent checker verified choices 3 and published best 84.18631048897308
+QA_DONE
+Sat Dec 26 19:55:40 UTC 2026
+PGO CLI smoke
+4E arm=escape+pgo
+{"mode":"finish","seed":223,"valid":true,"alternatives":3,"u":84.18172008370327,"length_m":712.3121288579731,"write_s":28.830603431999975,"warnings":[]}
+independent checker verified choices 3 and published best 84.18172008370327
+QA_DONE
+Sat Dec 26 20:06:02 UTC 2026
+4E tests and 4C native pair validation
+test_balanced_order (phase4e.test_campaign.Campaign.test_balanced_order) ... ok
+test_controls (phase4e.test_campaign.Campaign.test_controls) ... ok
+test_explicit_devices_only (phase4e.test_campaign.Campaign.test_explicit_devices_only) ... ok
+test_incompatible (phase4e.test_campaign.Campaign.test_incompatible) ... ok
+test_no_unrequested_features (phase4e.test_campaign.Campaign.test_no_unrequested_features) ... ok
+test_all_six_and_rejections (phase4e.test_compare.ComparisonTests.test_all_six_and_rejections) ... ok
+test_reject_incomplete_holdouts (phase4e.test_compare.ComparisonTests.test_reject_incomplete_holdouts) ... ok
+test_sensitivity_repools_area_and_fabric (phase4e.test_compare.ComparisonTests.test_sensitivity_repools_area_and_fabric) ... ok
+test_t87_misses_include_cap (phase4e.test_compare.ComparisonTests.test_t87_misses_include_cap) ... ok
+test_rules (phase4e.cpu.test_escape.TestEscape.test_rules) ... ok
+test_counter_drift (phase4e.cpu.test_pgo.TestPair.test_counter_drift) ... ok
+test_cpu_binary_as_trained (phase4e.cpu.test_pgo.TestPair.test_cpu_binary_as_trained) ... ok
+test_parity_failure_suppresses_speedup (phase4e.cpu.test_pgo.TestPair.test_parity_failure_suppresses_speedup) ... ok
+test_unapproved_flags (phase4e.cpu.test_pgo.TestPair.test_unapproved_flags) ... ok
+test_unmatched_population (phase4e.cpu.test_pgo.TestPair.test_unmatched_population) ... ok
+test_valid (phase4e.cpu.test_pgo.TestPair.test_valid) ... ok
+test_wrong_seed_even_with_fresh_hash (phase4e.cpu.test_pgo.TestPair.test_wrong_seed_even_with_fresh_hash) ... ok
+test_boundaries_and_reuse (phase4e.energy.test_energy.EnergyTest.test_boundaries_and_reuse) ... ok
+test_duet_credit_only_if_native_wins (phase4e.search.test_search.AdaptiveTest.test_duet_credit_only_if_native_wins) ... ok
+test_layers_per_second_limited_history_and_probe (phase4e.search.test_search.AdaptiveTest.test_layers_per_second_limited_history_and_probe) ... ok
+test_no_credit_for_peer_or_invalid_native (phase4e.search.test_search.AdaptiveTest.test_no_credit_for_peer_or_invalid_native) ... ok
+test_age_and_invalid_result (phase4e.search.test_search.ArchiveTest.test_age_and_invalid_result) ... ok
+test_flags_and_unchanged_scratch (phase4e.search.test_search.ArchiveTest.test_flags_and_unchanged_scratch) ... ok
+test_fresh_rival_can_win_over_a_slightly_shorter_one (phase4e.search.test_search.ArchiveTest.test_fresh_rival_can_win_over_a_slightly_shorter_one) ... ok
+test_overlap_and_capacity (phase4e.search.test_search.ArchiveTest.test_overlap_and_capacity) ... ok
+test_reuse_only_under_pressure_and_credit_after_checker (phase4e.search.test_search.ArchiveTest.test_reuse_only_under_pressure_and_credit_after_checker) ... ok
+test_independent_and_combined (phase4e.gpu.test_gpu.AuditTests.test_independent_and_combined) ... ok
+test_invalid_evidence (phase4e.gpu.test_gpu.AuditTests.test_invalid_evidence) ... ok
+test_no_activity_cannot_count_as_gpu (phase4e.gpu.test_gpu.AuditTests.test_no_activity_cannot_count_as_gpu) ... ok
+test_overlap_by_uuid (phase4e.gpu.test_gpu.AuditTests.test_overlap_by_uuid) ... ok
+test_private_pair_fail_closed (phase4e.gpu.test_gpu.AuditTests.test_private_pair_fail_closed) ... ok
+test_real_process_flock (phase4e.gpu.test_gpu.GateTests.test_real_process_flock) ... ok
+test_runtime_identity_required (phase4e.gpu.test_gpu.GateTests.test_runtime_identity_required) ... ok
+test_same_process_combination_and_release (phase4e.gpu.test_gpu.GateTests.test_same_process_combination_and_release) ... ok
+test_unassigned_stays_cpu (phase4e.gpu.test_gpu.GateTests.test_unassigned_stays_cpu) ... ok
+test_usage_guard (phase4e.gpu.test_gpu.GateTests.test_usage_guard) ... ok
+test_dual_repaired_before_reporting (phase4e.master.test_study.StudyTest.test_dual_repaired_before_reporting) ... ok
+test_fractional_vs_integer (phase4e.master.test_study.StudyTest.test_fractional_vs_integer) ... ok
+test_weighted_pool (phase4e.master.test_study.StudyTest.test_weighted_pool) ... ok
+test_crossed_population_is_rejected_before_loading (phase4c.cli.test_pair.PairTest.test_crossed_population_is_rejected_before_loading) ... ok
+test_stale_source_and_flags (phase4c.cli.test_pair.PairTest.test_stale_source_and_flags) ... ok
+test_invalid (phase4e.gpu.test_timeline.IntervalTests.test_invalid) ... ok
+test_overlap (phase4e.gpu.test_timeline.IntervalTests.test_overlap) ... ok
+test_evidence (phase4e.launch.test_launch.LaunchTests.test_evidence) ... ok
+test_private_transform (phase4e.launch.test_launch.LaunchTests.test_private_transform) ... ok
+test_changed_alignment (phase4e.energy.test_pair.PairTest.test_changed_alignment) ... ok
+test_changed_header_even_with_fresh_hash (phase4e.energy.test_pair.PairTest.test_changed_header_even_with_fresh_hash) ... ok
+test_reused_cpu_population_even_with_fresh_hash (phase4e.energy.test_pair.PairTest.test_reused_cpu_population_even_with_fresh_hash) ... ok
+test_suppress_ratios_on_divergence (phase4e.energy.test_pair.PairTest.test_suppress_ratios_on_divergence) ... ok
+test_unexpected_population_flag (phase4e.energy.test_pair.PairTest.test_unexpected_population_flag) ... ok
+test_valid (phase4e.energy.test_pair.PairTest.test_valid) ... ok
+Ran 51 tests in 4.394s
+OK
+Rust strip
+test result: ok. 14 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.36s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 1.63s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 2.37s
+Full trace and aggregate checks
+Audited e120s1061
+Audited e120s1303
+Audited e120s1487
+Audited e120s1607
+Audited e120s1879
+Audited e120s2029
+CONFIRM_OK
+HOLD_OK
