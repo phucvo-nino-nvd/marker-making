@@ -4,7 +4,19 @@
 
 Lượt đo sử dụng bản nghiên cứu CPU riêng phát triển từ `a403ddf`. PR này chỉ đưa vào [số liệu tổng hợp và chi tiết 11 đơn](benchmarks/cutting-plan.json). Mã thử nghiệm CPU, JSON bố trí và ảnh không nằm trong PR. Chạy lại `solver.cutting` trên main có thể cho kết quả khác. Thử nghiệm GPU ở [AUDIT.md](AUDIT.md) ứng với bài toán khác.
 
-## Sáu mốc trong cùng phiên tìm kiếm
+## Mốc mới trên main
+
+Để tối ưu tiếp, đo lại trên [6da3181](https://github.com/phucvo-nino-nvd/marker-making/commit/6da3181f620c9b80cc5d07c42151ed6b40b9e2ab) hoặc commit mới hơn. Bản này bổ sung B3/B2 và một đường CUDA tùy chọn cho Cutting Plan trong `solver/cutting/native/population/`. Số đo cố định của slots trong PR này không đo đường CUDA đó.
+
+| Hồ sơ đã commit | Nguồn đầu vào | Đơn hợp lệ | U gộp |
+|---|---|---:|---:|
+| [B3](https://github.com/phucvo-nino-nvd/marker-making/blob/6da3181f620c9b80cc5d07c42151ed6b40b9e2ab/docs/results/orders/b3-600.json) | 600 giây/đơn | 11/11 | 87,627025% |
+| [B2](https://github.com/phucvo-nino-nvd/marker-making/blob/6da3181f620c9b80cc5d07c42151ed6b40b9e2ab/docs/results/orders/b2-3600.json) | 3.600 giây/đơn | 11/11 | 87,608204% |
+| [Ghép hai nguồn](https://github.com/phucvo-nino-nvd/marker-making/blob/6da3181f620c9b80cc5d07c42151ed6b40b9e2ab/docs/results/orders/summary.json) | Tổng ngân sách nguồn 4.200 giây/đơn, cộng bước ghép | 11/11 | 88,170844% |
+
+Các số trên được đọc từ hồ sơ của nhóm, chưa chạy lại ở bước bàn giao. Dùng B3 làm mốc tham khảo cho hạn 600 giây. Không quy phần tăng cho GPU khi chưa có đối chứng CPU/GPU.
+
+## Sáu mốc trong cùng phiên tìm kiếm CPU cũ
 
 | Giây/đơn | Đơn đạt | Checker gốc | Kiểm chặt | U gộp | Tổng vải (m) | Sơ đồ A |
 |---:|---:|---:|---:|---:|---:|---:|

@@ -25,10 +25,12 @@ Không dùng số đo trong hồ sơ cũ làm số đo cho code mới.
   solver/cuda/{launch.cpp,slots.cu,compress.cu}. Xác minh đường gọi thật bằng
   log của tiến trình. Ghi rõ lần bỏ qua gate, fallback và kết quả được giữ.
 - W, order, pieces đi qua solver/cutting. Xem __main__.py, planner.py,
-  master.py, explore.py, native/ và checker.py. Nếu mục tiêu là 11 đơn,
-  ưu tiên thời gian tìm kiếm, phối cỡ, hình học và kiểm tra trên đường này.
-  Xác minh GPU thực sự tham gia trước khi đầu tư tối ưu CUDA cho đơn hàng.
-  Cờ device tự nó chưa đủ làm bằng chứng.
+  master.py, explore.py, native/ và checker.py. Từ main 6da3181 có đường
+  CUDA cho Cutting Plan, tách biệt với slots.cu của bài tấm cố định.
+  Theo dấu B3/B2 trong planner.py, cooperate.py, strip.py và transfer.py.
+  Với GPU hãy đọc device.py, population.py, native/population/kernel.cu và
+  fragment.cu. Ghi số lô CUDA hoàn tất, gpu_layouts, thời gian cấp quyền
+  và trường hợp chuyển về CPU. Cờ --device gpu tự nó chưa đủ làm bằng chứng.
 - Không cộng hoặc so trực tiếp số bộ trên tấm cố định với phần trăm vải
   của đơn hàng. Thử nghiệm CPU 85,657117% thuộc một bản nghiên cứu riêng.
 
@@ -64,6 +66,10 @@ A/A ở cả 1, 256, 2.048 bước. Chặn thay đổi sai kết quả. Không n
 
 5. Với Cutting Plan
 Đọc những gì đồng đội vừa cập nhật và kiểm tra các cải tiến nào đã có sẵn.
+Đối chiếu docs/results/orders/b3-600.json, b2-3600.json và summary.json.
+Ở 6da3181, B3 đạt 87,627025% ở 600 giây. Mốc gộp 88,170844% dùng nguồn
+B3 600 giây và B2 3.600 giây, thêm thời gian ghép. Đo lại đúng 600 giây
+từ đầu trên main. Tách B3, B2, ghép và CUDA để thấy lợi ích từng phần.
 Đo riêng số bố cục thử mỗi giây, thời gian checker, sinh mix, giải số lớp,
 xếp lại ở mép phải và ghi phương án. Ưu tiên marker có chiều dài nhân số
 lớp lớn. Dùng 9968 để kiểm tra ca bất lợi, dev3 để kiểm tra đơn một cỡ,
@@ -73,8 +79,8 @@ trần bàn hoặc số lớp. Lưu mốc 10, 30, 60, 120, 300, 600 giây trong 
 phiên mỗi đơn. Chấm JSON đã xuất bằng checker nguyên bản và kiểm hình học
 độc lập. Báo số đơn hợp lệ trước, sau đó U gộp, tổng mét, số sơ đồ và
 thời điểm xuất. Tách dev3 khi trình bày kết quả 10 đơn chính.
-Mục tiêu là vượt 85,657117% trong 600 giây thực hoặc đạt mức tương đương
-sớm hơn mà vẫn giữ 11/11 đơn và 33/33 phương án hợp lệ.
+Mục tiêu là vượt baseline mạnh nhất đo cùng điều kiện trong 600 giây thực
+hoặc đạt mức tương đương sớm hơn, giữ 11/11 đơn và 33/33 phương án hợp lệ.
 
 6. Cách ra quyết định
 Chỉ thay một yếu tố mỗi lượt. Tách agent đo hiệu năng, sửa thuật toán và

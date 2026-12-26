@@ -4,6 +4,8 @@
 
 Cache khoảng trống đạt 1,0666× trong replay của slots, nhưng tác vụ này chỉ chiếm 0,395% tổng thời gian tiến trình sau khi trừ setup. Hãy giữ biến thể này ở chế độ thử nghiệm. Thư mục này không đổi hành vi mặc định của solver.
 
+**Cập nhật trên main tại 6da3181.** Nhóm đã bổ sung B3/B2 và đường CUDA tùy chọn cho bài đơn hàng. [Xem bảng mới theo từng ngân sách](CUTTING_PLAN.md) trước khi dùng mốc CPU cũ. Công cụ capture và replay ở đây chỉ dành cho CUDA của bài tấm cố định.
+
 ## Kiểm tra nhanh trên máy không có GPU
 
 Từ gốc repository, chạy bằng Python 3.12. Hai lệnh đầu kiểm tra bộ sinh mã và cách biểu diễn hình học. Lệnh cuối đối chiếu số liệu đã đưa vào repo. Các lệnh này không biên dịch hay đo tốc độ CUDA.
