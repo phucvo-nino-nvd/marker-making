@@ -20,11 +20,13 @@ ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 
 from checker import check, set_area
+from frontend.finals_api import FinalService, STATIC
 
 PORT = int(os.environ.get("PORT", 8000))
 NEST = Path(os.environ["NEST"]) if os.environ.get("NEST") else next((p for p in (ROOT / "solver/bin/nest", ROOT / "solver/target/release/nest") if p.exists()), None)
 WORK = Path(tempfile.mkdtemp(prefix="nest-ui-"))
-TICK = 0.3
+finals = FinalService(WORK)
+TICK = 0.1
 # Set these when other people can reach the server (see host.sh).
 PASSWORD = os.environ.get("PASSWORD", "")
 MAX_PARALLEL = int(os.environ.get("MAX_PARALLEL", 64))
@@ -80,6 +82,7 @@ def halt(j):
 
 def schedule():
     while True:
+        finals.tick()
         with lock:
             for j in jobs.values():
                 if j["state"] == "running" and j["proc"].poll() is not None:
@@ -177,8 +180,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         url = urlparse(self.path)
         q = parse_qs(url.query)
-        if url.path == "/":
-            self.file(HERE / "index.html", "text/html; charset=utf-8")
+        if url.path in STATIC or url.path.startswith("/api/"):
+            return finals.get(self, url.path, q)
         elif url.path == "/output.json":
             self.job_file(q, "output.json", "application/json")
         elif url.path == "/status":
@@ -191,10 +194,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed():
             return
-        if not 0 <= int(self.headers.get("Content-Length") or 0) <= MAX_BODY:
-            return self.reply(413)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self.reply(400, b'{"error":"Invalid body size"}')
+        if not 0 <= length <= MAX_BODY:
+            return self.reply(413, b'{"error":"File too large"}')
         url = urlparse(self.path)
         q = parse_qs(url.query)
+        if url.path.startswith("/api/"):
+            return finals.post(self, url.path, self.rfile.read(length))
         if url.path == "/outputs.zip":
             names = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             with lock:
@@ -209,6 +218,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200)
         if url.path != "/run":
             return self.reply(404)
+        if NEST is None:
+            return self.reply(503, b'{"error":"Build the preliminary solver first"}')
         try:
             files = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             with lock:
@@ -222,14 +233,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    if NEST is None:
-        sys.exit("build the solver first: ./build.sh")
     signal.signal(signal.SIGTERM, signal.default_int_handler)  # stop running jobs on kill too
     threading.Thread(target=schedule, daemon=True).start()
-    print(f"open http://localhost:{PORT}  (solver: {NEST.relative_to(ROOT)})", flush=True)
+    print(f"open http://localhost:{PORT}  (solver: {NEST or 'finals only'})", flush=True)
     try:
         ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
     except KeyboardInterrupt:
+        finals.close()
         with lock:
             for j in jobs.values():
                 halt(j)

@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Resonance · Kế hoạch cắt</title>
+  <link rel="stylesheet" href="/finals.css">
+  <script defer src="/finals.js"></script>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M2 9 16 1l14 8-14 8z" fill="var(--brand)"/>
+        <path d="m2 15 14 8 14-8M2 22l14 8 14-8" stroke="var(--accent)" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M9 5 23 13" stroke="var(--sheet)" stroke-width="1.5" stroke-dasharray="2.5 2"/>
+      </svg>
+      Resonance
+    </div>
+    <span class="page-title">Kế hoạch cắt</span>
+    <div class="spacer"></div>
+    <a class="plain" href="/prelim" target="_blank" rel="noopener">Vòng loại <span data-icon="external"></span></a>
+    <button class="plain" id="help" aria-label="Hướng dẫn"><span data-icon="help"></span><span class="long">Hướng dẫn</span></button>
+    <button class="icon plain" id="theme" aria-label="Đổi giao diện sáng tối" title="Đổi giao diện sáng tối"></button>
+  </header>
+  <noscript>Cần bật JavaScript để chọn đơn hàng và vẽ sơ đồ.</noscript>
+  <div class="layout">
+    <aside>
+      <form id="options">
+        <div class="config-scroll">
+          <section class="panel-section" id="files">
+            <div class="row">
+              <h2>Đơn hàng</h2>
+              <div class="spacer"></div>
+              <button type="button" class="compact" id="openFolder" title="Mở thư mục" aria-label="Mở thư mục"><span data-icon="folder"></span></button>
+              <button type="button" class="compact" id="openFiles"><span data-icon="upload"></span>Mở tệp</button>
+              <input type="file" id="pick" multiple accept="application/json,.json" hidden>
+              <input type="file" id="folder" multiple webkitdirectory hidden>
+            </div>
+            <label class="sr" for="samples">Mẫu của BTC</label>
+            <select id="samples"><option value="">Chọn tệp mẫu của BTC…</option></select>
+            <div id="fileList"></div>
+            <div id="fileError" role="alert" class="error" hidden></div>
+            <div id="order" hidden></div>
+          </section>
+          <section class="panel-section">
+            <h2>Chế độ</h2>
+            <div class="segments" role="radiogroup" aria-label="Chế độ tính">
+              <label><input name="task" type="radio" value="order" checked><span>Toàn đơn</span></label>
+              <label><input name="task" type="radio" value="marker"><span>Một sơ đồ</span></label>
+            </div>
+            <div id="mixOptions" hidden>
+              <label class="check"><input type="checkbox" id="manualMix">Nhập số bộ từng cỡ</label>
+              <div class="sizes" id="mix" hidden></div>
+              <p class="note" id="mixHelp">Máy sẽ gợi ý số bộ từng cỡ và giác một lớp.</p>
+            </div>
+            <label class="field">Chiều hướng giác
+              <select id="rotation">
+                <option value="free">Tự do · 0° hoặc 180°</option>
+                <option value="set">Mỗi bộ một chiều</option>
+                <option value="fixed">Tất cả một chiều · 0°</option>
+              </select>
+            </label>
+          </section>
+          <section class="panel-section">
+            <div class="row"><h2>Giới hạn</h2><div class="spacer"></div><button class="link" id="clearLimits" type="button">Đặt lại</button></div>
+            <label class="pair">Số lớp tối đa / bàn<input type="number" id="max_layers" min="1" step="1" placeholder="Tự động"></label>
+            <label class="pair">Số bộ tối đa / sơ đồ<input type="number" id="max_sets" min="1" step="1" placeholder="Tự động"></label>
+            <label class="pair">Dài bàn cắt (mm)<input type="number" id="max_length_mm" min="0" step="any" placeholder="Tự động"></label>
+            <p class="note" id="limitNote">Để trống từng ô để nhận đề xuất.</p>
+          </section>
+        </div>
+        <section class="panel-section run-section">
+          <div class="row">
+            <label class="field">Thời gian (giây)<input id="seconds" type="number" value="15" min="1" step="1" required></label>
+            <label class="field">Thiết bị<select id="device"><option value="cpu">CPU</option><option value="gpu" disabled>GPU</option></select></label>
+          </div>
+          <button class="primary" id="run" type="submit" disabled><span data-icon="play"></span><span id="runLabel">Lập kế hoạch</span></button>
+          <button id="stop" type="button" hidden><span data-icon="stop"></span>Dừng tối ưu</button>
+          <p class="note" id="progressText" hidden></p>
+          <progress id="progress" max="1" value="0" hidden></progress>
+          <div id="optionError" class="error" role="alert" hidden></div>
+        </section>
+      </form>
+    </aside>
+
+    <main>
+      <div id="welcome" class="empty">
+        <span data-icon="upload"></span>
+        <h1>Mở đơn hàng</h1>
+        <p>Kéo tệp JSON vào đây hoặc chọn một đơn mẫu để bắt đầu.</p>
+        <button class="primary" id="openWelcome">Chọn tệp JSON</button>
+      </div>
+      <div id="work" hidden>
+        <div class="work-title">
+          <div class="file-heading">
+            <div class="row"><h1 id="filename"></h1><span id="state" class="status" role="status"></span></div>
+            <p class="note" id="subtitle"></p>
+            <p class="note" id="pending" role="status" hidden></p>
+          </div>
+          <div class="spacer"></div>
+          <button id="stopCurrent" hidden><span data-icon="stop"></span>Dừng đơn này</button>
+          <div class="row exports" id="exports" hidden>
+            <button id="drawing"><span data-icon="drawing"></span>Bản vẽ</button>
+            <button id="report"><span data-icon="report"></span>Báo cáo</button>
+            <button id="download" class="primary"><span data-icon="download"></span>Xuất JSON</button>
+          </div>
+        </div>
+        <div id="batch" class="notice" hidden></div>
+        <div id="jobError" class="error" role="alert" hidden></div>
+        <div id="warnings" class="notice" hidden></div>
+        <section class="card" id="preview" hidden>
+          <div class="card-head">
+            <h2>Bộ rập đầu vào</h2>
+            <div class="spacer"></div>
+            <label class="inline">Cỡ <select id="previewSize"></select></label>
+          </div>
+          <div id="pieces"></div>
+          <p class="note card-foot" id="pieceCaption"></p>
+        </section>
+        <div id="result" hidden>
+          <div class="choices" id="choices" role="group" aria-label="Phương án cắt"></div>
+          <section id="metrics" class="metrics" aria-label="Chỉ tiêu phương án"></section>
+          <section class="card">
+            <div class="card-head">
+              <select id="marker" aria-label="Chọn sơ đồ"></select>
+              <div id="markerInfo" class="marker-info"></div>
+              <div class="spacer"></div>
+              <div class="zoom" id="zoomButtons"></div>
+              <button id="edit" class="compact"><span data-icon="edit"></span>Chỉnh tay</button>
+            </div>
+            <div id="view" class="view"></div>
+            <div class="card-foot">
+              <select id="showSet" aria-label="Làm nổi bật một bộ"></select>
+              <div class="legend" id="legend"></div>
+              <div class="spacer"></div>
+              <span id="hover" class="note"></span>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2 id="tableTitle">Kế hoạch cắt</h2><div class="spacer"></div><span class="note" id="first"></span></div>
+            <div class="table-scroll" id="table"></div>
+            <div class="card-foot" id="limits"></div>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>Định mức theo cỡ</h2><div class="spacer"></div><span class="note">Mét / sản phẩm</span></div>
+            <div class="table-scroll" id="sizes"></div>
+            <div class="card-foot note" id="areaDetail"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <dialog id="guide">
+    <div class="card-head"><h2>Hướng dẫn nhanh</h2><div class="spacer"></div><button aria-label="Đóng hướng dẫn" class="icon plain" id="closeHelp"><span data-icon="close"></span></button></div>
+    <div class="guide-content">
+      <h3>Chọn đơn</h3>
+      <p>Mở tệp JSON chứa khổ vải W, số lượng theo cỡ trong order và bộ rập pieces. Hoặc chọn tệp mẫu của BTC. Khổ vải cố định theo tệp. Dùng dữ liệu được phép chia sẻ với máy chủ này.</p>
+      <h3>Lập kế hoạch hoặc thử một sơ đồ</h3>
+      <p>Toàn đơn tính đủ sản phẩm theo cỡ. Một sơ đồ dùng phối cỡ nhập tay hoặc do máy đề xuất, chỉ tính một lớp. Nhập riêng từng giới hạn hoặc để trống. Chế độ tự do cho phép xoay riêng từng chi tiết 180°. Chế độ theo bộ giữ các miếng cùng bộ cùng chiều.</p>
+      <h3>Xem và chỉnh kết quả</h3>
+      <p>Khi có kết quả hợp lệ, bạn có thể xuất ngay hoặc chờ máy tối ưu thêm. Dừng để chỉnh tay. Kéo miếng rập hoặc nhập tọa độ, khóa vị trí cần giữ rồi giác lại. Gốc tọa độ ở dưới trái. Mũi tên chỉ chiều, sang phải là 0°, sang trái là 180°.</p>
+      <h3>Xuất tệp</h3>
+      <p>JSON chứa sơ đồ và tọa độ của phương án đang xem. Bản vẽ SVG ghi sơ đồ đang chọn. Báo cáo HTML in được, có cả bảng chỉ tiêu và hình vẽ từng sơ đồ.</p>
+      <h3>Tính nhiều đơn</h3>
+      <p>Đánh dấu các tệp cần tính, sau đó bấm Tính. Máy áp dụng cùng thiết lập cho các đơn trong đợt. ZIP tập hợp JSON hiệu suất cao nhất của mỗi đơn hợp lệ trong đợt, trước khi chỉnh tay. Hiệu suất gộp dùng tổng diện tích chi tiết chia cho tổng diện tích vải trên mọi lớp.</p>
+      <p class="note">Resonance · Phần mềm được phát triển với sự hỗ trợ của OpenAI Codex. Máy chủ chạy thuật toán tối ưu cục bộ và kiểm tra hình học.</p>
+    </div>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editorTitle">
+    <div class="card-head">
+      <h2 id="editorTitle">Chỉnh sơ đồ</h2>
+      <span id="editSummary" class="note"></span>
+      <div class="spacer"></div>
+      <button id="undo" class="compact"><span data-icon="undo"></span>Hoàn tác</button>
+      <button class="icon plain" id="closeEditor" aria-label="Đóng chỉnh tay"><span data-icon="close"></span></button>
+    </div>
+    <div class="edit-grid">
+      <section class="edit-canvas">
+        <div class="edit-tools">
+          <span class="note">→ 0° &nbsp; ← 180°</span>
+          <div class="spacer"></div>
+          <div class="zoom" id="editZoom"></div>
+        </div>
+        <div id="editView" class="view" tabindex="0" aria-label="Chỉnh vị trí trên vải"></div>
+        <p class="note">Kéo chi tiết hoặc dùng phím mũi tên để di chuyển 1 mm. Giữ Shift để dịch 10 mm.</p>
+      </section>
+      <section class="inspector">
+        <label class="field">Chi tiết trên sơ đồ<select id="part"></select></label>
+        <div class="row">
+          <label class="field">X (mm)<input type="number" id="posX" step="any" min="0"></label>
+          <label class="field">Y (mm)<input type="number" id="posY" step="any" min="0"></label>
+        </div>
+        <p class="note">Tọa độ góc dưới trái của khung bao.</p>
+        <label class="field">Góc xoay
+          <select id="angle">
+            <option value="auto">Tự động</option>
+            <option value="0">Giữ góc 0°</option>
+            <option value="180">Giữ góc 180°</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="pin">Khóa vị trí và góc</label>
+        <div class="row">
+          <button id="detach" class="compact">Gỡ tạm</button>
+          <div class="spacer"></div>
+          <span class="note" id="lockCount"></span>
+        </div>
+        <p class="note">Giác lại có thể di chuyển mọi chi tiết chưa khóa trên sơ đồ này.</p>
+      </section>
+    </div>
+    <div class="edit-bottom">
+      <div class="edit-feedback" aria-live="polite">
+        <div id="editScore"></div>
+        <div class="error" role="alert" hidden id="editError"></div>
+      </div>
+      <div class="row">
+        <button id="repack">Giác lại</button>
+        <button id="cancelRepack" hidden>Dừng</button>
+        <button id="saveEdit" class="primary">Lưu phương án</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

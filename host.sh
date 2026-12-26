@@ -33,7 +33,7 @@ if ! command -v cloudflared >/dev/null; then
 fi
 
 step "Python packages"
-[ -x .venv/bin/python ] || uv venv --python 3.14 .venv
+[ -x .venv/bin/python ] || uv venv --python 3.12 .venv
 uv pip install --quiet --python .venv/bin/python -r requirements.txt
 
 step "GPU"
@@ -67,6 +67,7 @@ else
 fi
 
 step "Build solver"
+./build-finals.sh
 cargo build --locked --release --manifest-path solver/Cargo.toml --target-dir solver/target
 if [ "$gpu" != none ]; then
   # The solver silently falls back to the CPU, so check the device here.
