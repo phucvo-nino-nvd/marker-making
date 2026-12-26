@@ -1,0 +1,18 @@
++ python -m unittest -v phase4d.test_escape phase4d.test_region phase4d.test_layout
+test_pivot (phase4d.test_escape.EscapeTest.test_pivot) ... ok
+test_control_and_early_search (phase4d.test_region.Selection.test_control_and_early_search) ... ok
+test_dry_marker_gets_less_time (phase4d.test_region.Selection.test_dry_marker_gets_less_time) ... ok
+test_duet_deferral_and_eligibility (phase4d.test_region.Selection.test_duet_deferral_and_eligibility) ... ok
+test_bounds_reserve_and_triple (phase4d.test_layout.LayoutTest.test_bounds_reserve_and_triple) ... ok
+test_early_cross_groups_by_size_and_preserves_set_angles (phase4d.test_layout.LayoutTest.test_early_cross_groups_by_size_and_preserves_set_angles) ... ok
+test_late_repeat_checks_runner_up_and_stops_after_one_attempt (phase4d.test_layout.LayoutTest.test_late_repeat_checks_runner_up_and_stops_after_one_attempt) ... ok
+test_opt_in_only (phase4d.test_layout.LayoutTest.test_opt_in_only) ... ok
+test_unequal_plies_odd_repeat_and_existing_column (phase4d.test_layout.LayoutTest.test_unequal_plies_odd_repeat_and_existing_column) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 2.386s
+
+OK
+style14 pivots across three fixed seeds: off=0 on=15
++ echo UNIT_OK
+UNIT_OK

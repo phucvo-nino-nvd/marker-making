@@ -1,0 +1,16 @@
++ mkdir -p /home/ubuntu/pr-source
++ tar -xzf /home/ubuntu/4c.tgz -C /home/ubuntu/pr-source solver/cutting/native
++ python -m unittest -v phase4d.checks.test_campaign
+test_frame (phase4d.checks.test_campaign.CampaignTest.test_frame) ... ok
+test_selection (phase4d.checks.test_campaign.CampaignTest.test_selection) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.004s
+
+OK
++ taskset -c 12,13 python -m phase4d.checks.replay runs/d45s223/finish/223/finish --reference /home/ubuntu/pr-source/solver/cutting/native --output replay.json
+{'reference': '07c7b8c5c6ddc15fd4e880af8810598890989222', 'levels': 48, 'samples': 22, 'parity': True, 'pivot_samples': 18, 'pivots': 99, 'shorter': 7, 'longer': 5}
++ echo REPLAY_OK
+REPLAY_OK
++ date -u
+Sat Dec 26 19:13:53 UTC 2026

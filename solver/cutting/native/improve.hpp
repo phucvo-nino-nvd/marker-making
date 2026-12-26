@@ -1,5 +1,6 @@
 #pragma once
 #include "assign.hpp"
+#include "escape4d.hpp"
 
 namespace iu {
 
@@ -196,6 +197,7 @@ struct Neighborhood {
             if (trial.empty() || !record(trial)) return {};
         }
         int stall=0;
+        const bool escape=assignment && escape4d::enabled() && n>=2 && n<=256;
         double scale=.006+.025*s.random(),score=INF;
         Layout working;
         for (int t=0;t<iterations && !s.expired() && best>lower+EPS;++t) {
@@ -222,15 +224,26 @@ struct Neighborhood {
             Layout trial=working;
             int i=choose(working);
             if (i<0) break;
-            int method=s.pick(10);
-            if (method<=4) relocate(trial,i,40+s.pick(60));
-            else if (method<=6) {
-                if (!assignment || !Reassign(s,limit)(trial,i)) exchange(trial,i);
+            bool pivot=false;
+            if (escape && stall==4) {
+                pivot=escape4d::pivot(s,trial,i,limit);
+                if (s.expired()) break;
+#ifdef IU_D_ESCAPE_TRACE
+                if (pivot) ++escape4d::pivots;
+#endif
             }
-            else if (method<=8) patch(trial,i);
-            else if (free_turn(i)) trial[i].id^=1;
-            else relocate(trial,i,48);
+            if (!pivot) {
+                int method=s.pick(10);
+                if (method<=4) relocate(trial,i,40+s.pick(60));
+                else if (method<=6) {
+                    if (!assignment || !Reassign(s,limit)(trial,i)) exchange(trial,i);
+                }
+                else if (method<=8) patch(trial,i);
+                else if (free_turn(i)) trial[i].id^=1;
+                else relocate(trial,i,48);
+            }
             Energy(s,trial,limit).solve(trial,120);
+            if (pivot && s.expired()) break;
             double val=load(trial);
             if (val<score+1.e-9 || val<.01 || stall>=4) {
                 if (extract(trial)) {

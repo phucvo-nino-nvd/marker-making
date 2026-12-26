@@ -1,0 +1,57 @@
+{
+  "seconds": 45,
+  "details": {
+    "223": {
+      "reference_u": 86.64440515650502,
+      "first_s": {
+        "finish": 43.63327228100002,
+        "region": null,
+        "layout": 42.55952192500001,
+        "escape": 40.98121131399995
+      }
+    },
+    "317": {
+      "reference_u": 86.65197195292205,
+      "first_s": {
+        "escape": 42.635172737000005,
+        "layout": null,
+        "region": 33.80458672399999,
+        "finish": 43.58857703399997
+      }
+    }
+  },
+  "ratios": {
+    "finish": {
+      "paired": [
+        1.0,
+        1.0
+      ],
+      "reached": 2,
+      "median": 1.0
+    },
+    "region": {
+      "paired": [
+        null,
+        1.2894278930217986
+      ],
+      "reached": 1,
+      "median": null
+    },
+    "layout": {
+      "paired": [
+        1.025229380111276,
+        null
+      ],
+      "reached": 1,
+      "median": null
+    },
+    "escape": {
+      "paired": [
+        1.0647140697399073,
+        1.0223619194152478
+      ],
+      "reached": 2,
+      "median": 1.0435379945775776
+    }
+  }
+}

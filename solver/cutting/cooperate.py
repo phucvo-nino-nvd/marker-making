@@ -101,6 +101,9 @@ class Duet:
             score=(share**.87)*(1.+min(2.,math.sqrt(4200*reward)))
             score/=math.sqrt(1+self.spent[mix]/20.)
             options.append((score*(.70+p.rng.random()*.6),mix,h))
+        region = getattr(getattr(p, "focus", None), "region", None)
+        if options and region is not None:
+            return region.candidate(options, self)
         return max(options)[1:] if options else None
 
     def advance(self,search):

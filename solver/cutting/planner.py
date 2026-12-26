@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import os
 import random
 import time
 from .focus import Focus
@@ -53,6 +54,10 @@ class Planner:
         if getattr(session, "search4", None):
             from .search4 import Controller
             self.research = Controller(self, session.search4)
+        self.layout4d = None
+        if getattr(session, "search4", None) == "finish" and os.getenv("IU_D_LAYOUT") == "1":
+            from .layout4d import Join
+            self.layout4d = Join(self)
 
     def _near_limit(self, floor=.18):
         """Avoid starting another synchronous validation after securing a triple."""
@@ -338,6 +343,8 @@ class Planner:
         with Portfolio(self.s) as search:
             k = 0
             while self.s.left()>.004 and not self.s.stop() and not self._near_limit(self._tail()+.04):
+                if self.layout4d and self.layout4d.advance(search):
+                    continue
                 if self.research and self.research.closing(search):
                     continue
                 if k<len(self.units):
