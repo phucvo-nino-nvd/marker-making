@@ -1,0 +1,20 @@
+Resonance Proprietary License
+
+Copyright (c) 2026 The Resonance contributors. All rights reserved.
+
+This license covers the original software and documentation in this
+repository owned by the Resonance contributors.
+
+Except as permitted by applicable law or an existing license, you need
+prior written permission from the relevant copyright holders to use,
+copy, modify, distribute, sublicense, sell, or offer the covered material
+as a hosted service. Access to this repository alone grants no such rights.
+
+Third-party software, datasets, and other materials remain subject to
+their respective terms. This includes Sparrow under the MIT License and
+jagua-rs, including its MPL-covered modifications, under the Mozilla
+Public License 2.0. Their license texts are included in
+solver/vendor/sparrow/LICENSE and solver/vendor/jagua-rs/LICENSE.
+
+This license does not restrict rights previously granted under other
+licenses, including the MIT License for any copies released under it.

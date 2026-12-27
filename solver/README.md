@@ -1,4 +1,4 @@
-# IU nesting solver
+# IU v27
 
 Source imported from [vonhatbao2205/iu-hackathon-2026 at 05518b1](https://github.com/vonhatbao2205/iu-hackathon-2026/tree/05518b1c93c27a2f581177d828eefbf2e8baa92a/solver).
 The `nest` manifest declares MIT. Keep the patched copies of
@@ -10,26 +10,26 @@ run these commands to build, solve, check and benchmark.
 
 ```sh
 cargo build --locked --release --manifest-path solver/Cargo.toml
-./solver/target/release/nest data/train/set_000068.json /tmp/iu-68.json --time-limit 110 --threads 2 --seed 223
+python solve.py data/train/set_000068.json /tmp/iu-68.json --seed 223
 python checker.py data/train/set_000068.json /tmp/iu-68.json
 python bench.py 20 2 --time-limit 110 --seed 223
 ```
 
-Use separate input and output paths when running `nest` directly.
-`bench.py` builds the solver once before timing when Cargo is available.
-The two positional arguments select the number of cases and CPU cores per job.
-Each solver uses as many threads as cores assigned to its job.
-The independent checker requires a `placements`
+Both Python entry points build the native `solver/target/release/nest` automatically
+when Cargo is available. Prebuild before timed runs. The benchmark builds once
+before scheduling jobs and sets the v27 thread count to the cores per job.
+Standalone v27 defaults to two threads, seed 1 and 110 seconds.
+The CLI passes the input path directly to Rust. Python callers can also pass
+a dictionary to `solve()`. The independent checker requires a `placements`
 list and scores an empty list as zero sets. Benchmark crashes and timeouts
 incur full-sheet waste even if an earlier checkpoint is valid.
 
 Edit [src/engine.rs](src/engine.rs) for placement, growth and compression,
 and [src/main.rs](src/main.rs) for search defaults. Run
 `cargo test --locked --release --manifest-path solver/Cargo.toml` and
-`PYTHONPATH=. python test/test_solver.py` after changes. Run
+`PYTHONPATH=. python test/test_v27.py` after changes. Run
 `PYTHONPATH=. python test/test_checker.py` for the scoring rules.
 
-From the project root, run `./build.sh` to create `solver/bin/nest`.
-On Linux x86-64 the script builds `solver/bin/nest-static` with musl and
-mimalloc and installs a copy as `solver/bin/nest`. This build requires rustup,
+For the separate Linux x86-64 submission build, `./solver/build_static.sh`
+produces `solver/bin/nest-static` with musl and mimalloc. It requires rustup,
 a musl compiler, CMake, curl and binutils.

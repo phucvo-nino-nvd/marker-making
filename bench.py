@@ -2,9 +2,7 @@ import argparse
 import csv
 import glob
 import json
-import math
 import os
-import shutil
 import subprocess
 import time
 from collections import Counter
@@ -15,33 +13,13 @@ from queue import Queue
 from tqdm import tqdm
 
 from checker import check_file, set_area
+from solve import add_solver_arguments, v27_command
 
 DATA_GLOB = "data/train/set_*.json"
 RUNS_DIR = "runs"
-SOLVER_DIR = Path(__file__).resolve().parent / "solver"
 DEFAULT_FILES = 20
 DEFAULT_CORES_PER_JOB = 4
-TIME_BUDGET = 110
 TIME_LIMIT = 120
-
-
-def solver_command(budget=TIME_BUDGET, seed=1, threads=2):
-    """Build once before starting the benchmark clock. Cargo checks the source tree."""
-    if not math.isfinite(budget) or budget <= 0:
-        raise ValueError("time limit must be positive and finite")
-    if not isinstance(threads, int) or threads <= 0:
-        raise ValueError("threads must be positive")
-    if not isinstance(seed, int) or not 0 <= seed < 1 << 64:
-        raise ValueError("seed must be an unsigned 64-bit integer")
-    target = SOLVER_DIR / "target"
-    binary = target / "release" / "nest"
-    cargo = shutil.which("cargo") or Path.home() / ".cargo/bin/cargo"
-    if Path(cargo).is_file():
-        subprocess.run([cargo, "build", "--locked", "--release", "--quiet", "--target-dir", target],
-                       cwd=SOLVER_DIR, check=True)
-    elif not binary.is_file():
-        raise FileNotFoundError("Install Rust/Cargo to build solver/ or provide solver/target/release/nest")
-    return [str(binary), "--time-limit", str(budget), "--seed", str(seed), "--threads", str(threads), "-v"]
 
 
 def evaluate(inp, out, *, a_set=None):
@@ -52,11 +30,9 @@ def evaluate(inp, out, *, a_set=None):
 
 
 def run(path, out_dir, slots, *, command=None):
-    out = os.path.join(out_dir, os.path.basename(path))
-    if Path(path).resolve() == Path(out).resolve():
-        raise ValueError("input and output must be different files")
     if command is None:
-        command = solver_command()
+        command = v27_command()
+    out = os.path.join(out_dir, os.path.basename(path))
     inp = json.loads(Path(path).read_text())
     a_set = set_area(inp)
     exit_code = result = None
@@ -101,8 +77,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("count", nargs="?", type=int, default=DEFAULT_FILES)
     parser.add_argument("per_job", nargs="?", type=int, default=DEFAULT_CORES_PER_JOB)
-    parser.add_argument("--seed", type=int, default=1)
-    parser.add_argument("--time-limit", type=float, default=TIME_BUDGET)
+    add_solver_arguments(parser)
     args = parser.parse_args()
     count, per_job = args.count, args.per_job
     if count <= 0 or per_job <= 0:
@@ -117,7 +92,7 @@ def main():
     per_job = min(per_job, len(cpus))
     # Run the actual solver under taskset so a timeout kills the process doing the work.
     try:
-        command = solver_command(args.time_limit, args.seed, per_job)
+        command = v27_command(args.time_limit, args.seed, per_job)
     except ValueError as exc:
         parser.error(str(exc))
     jobs = max(1, len(cpus) // per_job)
@@ -126,7 +101,7 @@ def main():
         slots.put(",".join(map(str, cpus[j * per_job:(j + 1) * per_job])))
     out_dir = os.path.join(RUNS_DIR, time.strftime("%Y%m%d-%H%M%S"))
     os.makedirs(out_dir)
-    print(f"{len(paths)} files, {jobs} jobs x {per_job} cores -> {out_dir}", flush=True)
+    print(f"v27: {len(paths)} files, {jobs} jobs x {per_job} cores -> {out_dir}", flush=True)
     Path(out_dir, "command.json").write_text(json.dumps(command))
 
     with ThreadPoolExecutor(jobs) as pool:

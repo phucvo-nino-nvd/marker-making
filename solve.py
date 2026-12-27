@@ -1,0 +1,75 @@
+"""Run the native IU v27 solver and validate its output."""
+
+import argparse
+import json
+import math
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from checker import check_file
+
+TIME_BUDGET = 110
+SOLVER_DIR = Path(__file__).resolve().parent / "solver"
+
+
+def add_solver_arguments(parser):
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--time-limit", type=float, default=TIME_BUDGET)
+
+
+def v27_command(budget=TIME_BUDGET, seed=1, threads=2):
+    """Build once before starting the benchmark clock. Cargo checks the source tree."""
+    if not math.isfinite(budget) or budget <= 0:
+        raise ValueError("time limit must be positive and finite")
+    if not isinstance(threads, int) or threads <= 0:
+        raise ValueError("threads must be positive")
+    if not isinstance(seed, int) or not 0 <= seed < 1 << 64:
+        raise ValueError("seed must be an unsigned 64-bit integer")
+    target = SOLVER_DIR / "target"
+    binary = target / "release" / "nest"
+    cargo = shutil.which("cargo") or Path.home() / ".cargo/bin/cargo"
+    if Path(cargo).is_file():
+        subprocess.run([cargo, "build", "--locked", "--release", "--quiet", "--target-dir", target],
+                       cwd=SOLVER_DIR, check=True)
+    elif not binary.is_file():
+        raise FileNotFoundError("Install Rust/Cargo to build solver/ or provide solver/target/release/nest")
+    return [str(binary), "--time-limit", str(budget), "--seed", str(seed), "--threads", str(threads), "-v"]
+
+
+def solve(inp, path, budget=TIME_BUDGET, *, seed=1, threads=2):
+    """Accept a JSON path or an in-memory instance."""
+    cmd = v27_command(budget, seed, threads)
+
+    def run(source):
+        subprocess.run([*cmd, source, Path(path).absolute()], check=True, timeout=budget + 5, stdout=subprocess.DEVNULL)
+
+    if isinstance(inp, dict):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "input.json"
+            source.write_text(json.dumps(inp))
+            run(source)
+    else:
+        source = Path(inp).absolute()
+        if source.resolve() == Path(path).resolve():
+            raise ValueError("input and output must be different files")
+        inp = json.loads(source.read_text())
+        run(source)
+    result = check_file(inp, path)
+    if not result["valid"]:
+        raise ValueError(result["errors"][0])
+    return result["n"]
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("input")
+    parser.add_argument("output")
+    add_solver_arguments(parser)
+    parser.add_argument("--threads", type=int, default=2)
+    args = parser.parse_args()
+    try:
+        print(solve(args.input, args.output, args.time_limit, seed=args.seed, threads=args.threads))
+    except ValueError as exc:
+        parser.error(str(exc))
