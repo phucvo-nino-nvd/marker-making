@@ -79,6 +79,14 @@ const _: () = {
     assert!(size_of::<Score>() == 8);
 };
 
+#[cfg(iu_rust_cuda)]
+mod rust_launch {
+    use super::{Map, Params, Pose, Score, Stats};
+    include!(concat!(env!("IU_CUDA_SRC"), "/compress.rs"));
+}
+#[cfg(iu_rust_cuda)]
+use rust_launch::iu_compress;
+#[cfg(all(iu_cuda, not(iu_rust_cuda)))]
 unsafe extern "C" {
     fn iu_compress(
         module: *const u8,
