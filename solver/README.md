@@ -1,10 +1,10 @@
 # Resonance solvers
 
-[Cutting plans](cutting/) use Python and a C++ library in [cutting/native/](cutting/native/). See the [order workflow](../README.md#cutting-plans) for build and run commands.
+[Cutting plans](cutting/) use Python and a C++ library in [cutting/native/](cutting/native/). See the [order workflow](https://github.com/phucvo-nino-nvd/marker-making/blob/29091af/README.md#cutting-plans) for build and run commands.
 
 ## Periodic cutting
 
-[Periodic search](cutting/periodic/) uses the same CLI, order model and independent checker as ordinary cutting. See the [offline commands and results](../README.md#periodic-cutting-for-large-orders).
+[Periodic search](cutting/periodic/) uses the same CLI, order model and independent checker as ordinary cutting. See the [offline commands and results](https://github.com/phucvo-nino-nvd/marker-making/blob/29091af/README.md#periodic-cutting-for-large-orders).
 
 | Active code | Purpose |
 |---|---|
