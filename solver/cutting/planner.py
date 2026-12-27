@@ -138,7 +138,7 @@ class Planner:
             return False
         trial = simple_marker(mix, self.order, items, poses)
         score = self.s.checker.check(trial, rotation=self.order.rotation, limits=self.order.limits,
-                                     mix=by_size(mix))
+                                     mix=by_size(mix), angles=self.s.angles)
         if not score["valid"]:
             self.s.failures.update(score["errors"])
             self.stats["invalid"] += 1

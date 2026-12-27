@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from checker import Checker, SIZES, aggregate, check, validate_input
+from checker import Checker, FastChecker, SIZES, aggregate, check, validate_input
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -204,6 +204,45 @@ class ReportTests(CheckCase):
 
 
 class GeometryTests(CheckCase):
+    def test_angle_presets_require_exact_catalogue_entries(self):
+        inp, res = example_one()
+        checker = Checker(inp)
+        rule = dict(size="M", piece_id="R1", angle=0)
+        self.assertEqual(checker.angle_rules([rule], "free"), {("M", "R1"): 0})
+        for mode in ("fixed", "set", "free"):
+            self.assertEqual(checker.angle_rules([], mode), {})
+        for mode in ("fixed", "set"):
+            self.assertIn("Tự do", self.bad(inp, res, rotation=mode, angles=[rule]))
+        for malformed in (None, False, {}, [None], [dict(piece_id="R1", angle=0)],
+                          [dict(size="M", angle=0)], [dict(size="M", piece_id="R1")],
+                          [dict(rule, copy=1)], [dict(rule, size="XL")],
+                          [dict(rule, piece_id="R2")], [dict(rule, piece_id=True)],
+                          [rule, rule], [rule, dict(rule, angle=180)]):
+            with self.subTest(angles=malformed), self.assertRaises(ValueError):
+                checker.angle_rules(malformed, "free")
+        for angle in (False, True, 0.0, 180.0, "180", None, -180, 90, 360):
+            with self.subTest(angle=angle):
+                self.assertIn("0° hoặc 180°", self.bad(inp, res, angles=[dict(rule, angle=angle)]))
+
+    def test_presets_follow_geometry_across_sizes_copies_and_cached_checks(self):
+        s, m = pattern("S", pid=7, quantity=2), pattern("M", pid=7)
+        inp = dict(W=10, order={"S": 2, "M": 1}, pieces=[s, m])
+        res = plan([placed(s, angle=180), placed(s, x=10, angle=180), placed(m, 2, x=20),
+                    placed(s, mid=2, angle=180), placed(s, mid=2, x=10, angle=180)], [1], [1])
+        rules = [dict(size="S", piece_id=7, angle=180), dict(size="M", piece_id=7, angle=0)]
+        expected = self.good(inp, res, angles=rules)
+        self.assertEqual(expected["angles"], [180, 180, 0, 180, 180])
+        for checker in (Checker(inp), FastChecker(inp)):
+            self.assertEqual(checker.check(res, angles=rules), expected)
+            self.assertFalse(checker.check(res, angles=[dict(rules[0], angle=0)])["valid"])
+            self.assertEqual(checker.check(res, angles=rules[:1]), expected)
+        lock = dict(rules[0], marker_id=2, set_id=1, copy=1, x=10, y=0)
+        self.good(inp, res, angles=rules, constraints=[lock])
+        self.bad(inp, res, angles=rules, constraints=[dict(lock, angle=0)])
+        res["placements"][-1] = placed(s, mid=2, x=10)
+        self.good(inp, res)
+        self.assertIn("S · 7 #2", self.bad(inp, res, angles=rules))
+
     def test_set_rotation_and_per_copy_locks(self):
         p = pattern(quantity=2)
         inp = dict(W=10, order={"M": 1}, pieces=[p])
@@ -451,6 +490,14 @@ class InputTests(CheckCase):
             self.assertTrue(run("--rotation", "set", "--max-sets", "3", "--max-layers", "30",
                                 "--max-length-mm", "184", "--constraints", c)["valid"])
             self.assertFalse(run("--rotation", "fixed")["valid"])
+            a = Path(tmp) / "angles.json"
+            a.write_text(json.dumps([dict(size="M", piece_id="R1", angle=0)]))
+            self.assertTrue(run("--angles", a, "--constraints", c)["valid"])
+            self.assertFalse(run("--angles", a, "--rotation", "set")["valid"])
+            a.write_text(json.dumps([dict(size="S", piece_id="R1", angle=0)]))
+            self.assertFalse(run("--angles", a)["valid"])
+            a.write_text("null")
+            self.assertFalse(run("--angles", a)["valid"])
             res["markers"][0]["spreads"] = [1]
             q.write_text(json.dumps(res))
             self.assertTrue(run("--mix", '{"S": 2, "M": 1}')["valid"])

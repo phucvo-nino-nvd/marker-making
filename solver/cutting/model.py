@@ -108,7 +108,7 @@ def from_placement(shape, pl):
 
 
 class Order:
-    def __init__(self, inp, rotation, limits):
+    def __init__(self, inp, rotation, limits, angles=None):
         self.inp = inp
         self.width = inp["W"]
         self.demand = parse_mix(inp["order"])
@@ -117,6 +117,8 @@ class Order:
         self.max_length = limits.get("max_length_mm", math.inf)
         self.max_sets = limits.get("max_sets", math.inf)
         self.shapes = tuple(Shape.read(p) for p in inp["pieces"])
+        self.angles = tuple(0 if rotation == "fixed" else (angles or {}).get((p.size, p.pid), -1)
+                            for p in self.shapes)
         self.lookup = {(p.size, p.pid): i for i, p in enumerate(self.shapes)}
         self.by_size = tuple([i for i, p in enumerate(self.shapes) if p.size == s] for s in SIZES)
         self.areas = tuple(math.fsum(self.shapes[i].area * self.shapes[i].quantity
@@ -153,7 +155,7 @@ class Order:
                 sid += 1
                 for i in self.by_size[k]:
                     for copy in range(self.shapes[i].quantity):
-                        items.append(Item(i, sid, copy, 0 if self.rotation == "fixed" else -1))
+                        items.append(Item(i, sid, copy, self.angles[i]))
         return tuple(items)
 
     def placements(self, marker_id, items, poses):
@@ -196,7 +198,9 @@ class Order:
             seen[sid, i] += 1
             rule = locked.pop((sid, s, pid, pos), {})
             pose = from_placement(self.shapes[i], row)
-            angle = rule.get("angle", 0 if self.rotation == "fixed" else -1)
+            angle = rule.get("angle", self.angles[i])
+            if self.angles[i] != -1 and angle != self.angles[i]:
+                raise ValueError(f"Góc khóa của chi tiết {pid} cỡ {s} khác góc đã chọn.")
             if self.rotation == "set" and angle != -1 and directions.setdefault(sid, angle) != angle:
                 raise ValueError("Góc khóa trong cùng bộ không đồng nhất.")
             lock = None

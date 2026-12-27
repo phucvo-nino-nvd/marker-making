@@ -189,6 +189,7 @@
             <h2>Bộ rập đầu vào</h2>
             <div class="segments compact" id="previewSizes" role="radiogroup" aria-label="Cỡ đang xem"></div>
             <div class="spacer"></div>
+            <button type="button" id="clearAngles" class="compact" hidden>Đặt lại góc mọi cỡ</button>
             <span class="note" id="angleHelp">Máy chọn chiều theo chế độ giác.</span>
           </div>
           <div id="pieces"></div>
@@ -274,7 +275,8 @@
       <h3>Lập kế hoạch hoặc thử một sơ đồ</h3>
       <p>Toàn đơn cắt đúng số sản phẩm từng cỡ và đưa ra tối đa ba phương án. Một sơ đồ chỉ tính một lớp theo phối cỡ bạn nhập hoặc máy gợi ý. Giới hạn nào để trống thì máy đề xuất theo các phương án tìm được.</p>
       <h3>Chọn chiều giác</h3>
-      <p>Ở chế độ Tự do, máy chọn 0° hoặc 180° cho từng chi tiết. Bạn có thể khóa góc trong Chỉnh tay sau khi tính. Máy chủ hiện chưa hỗ trợ đặt sẵn góc cho từng chi tiết trước khi tính hoặc xoay góc bất kỳ.</p>
+      <p>Ở chế độ Tự do, mở Bộ rập và chọn cỡ. Bấm vào hình để xoay 180° hoặc chọn 0° hay 180° bên dưới. Góc đã đặt áp dụng cho mọi bản sao của chi tiết đó trong các bộ cùng cỡ ở lần tính tiếp theo.</p>
+      <p>Chọn Tự động để máy chọn chiều cho từng bản sao. Đặt lại góc mọi cỡ đưa toàn bộ rập trong tệp đang xem về Tự động. Nếu đổi chế độ, các góc đã đặt sẽ được giữ lại khi bạn quay về Tự do.</p>
       <h3>Xem và chỉnh kết quả</h3>
       <p>Có kết quả hợp lệ là bạn xuất được ngay, hoặc chờ máy tối ưu thêm. Bấm Chỉnh tay để kéo chi tiết, nhập tọa độ, khóa vị trí rồi giác lại phần còn lại. Gốc tọa độ ở dưới trái. Mũi tên sang phải là 0°, sang trái là 180°.</p>
       <h3>Xuất tệp</h3>
@@ -388,6 +390,7 @@
           </select>
         </label>
         <button id="turn" class="compact" title="Xoay 180° quanh tâm chi tiết" data-keys="R"><span data-icon="replay"></span>Xoay 180°</button>
+        <p class="note" id="presetNote" hidden></p>
         <label class="check lock switch-row" title="Khóa hoặc mở khóa chi tiết" data-keys="L"><span class="row"><span data-icon="lock"></span>Khóa vị trí và góc</span><input type="checkbox" class="switch" id="pin"></label>
         <div class="row">
           <button id="detach" class="compact">Gỡ tạm</button>

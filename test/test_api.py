@@ -159,12 +159,38 @@ class ApiTest(unittest.TestCase):
                 self.assertEqual(info["sample_info"], [
                     dict(name="small.json", products=1, sizes={"S": 1}, width=140, pieces=1),
                     dict(name="big.json", products=48, sizes={"S": 31, "L": 17}, width=140, pieces=1)])
-                for flag in ("any_rotation", "any_angles", "angle_presets", "large_sets"):
+                self.assertIs(info["angle_presets"], True)
+                for flag in ("any_rotation", "any_angles", "large_sets"):
                     self.assertFalse(info[flag])
+        rule = dict(size="S", piece_id="A", angle=180)
         for route in ("/api/plan", "/api/check"):
-            for option in (dict(rotation="any"), dict(angles=[{"angle": 180}]), dict(large_sets=True)):
+            for option in (dict(rotation="any"), dict(large_sets=True), dict(angles=None),
+                           dict(angles=[dict(piece_id="A", angle=180)]), dict(angles=[dict(rule, angle=False)]),
+                           dict(angles=[dict(rule, angle=90)]), dict(angles=[dict(rule, size="M")]),
+                           dict(angles=[rule, rule]), dict(angles=[rule], rotation="fixed"),
+                           dict(angles=[rule], rotation="set")):
                 with self.subTest(route=route, option=option):
                     self.assertTrue(self.req(route, dict(input=sample(), **option), 400)["error"])
+
+    def test_angle_presets_round_trip(self):
+        rules = [dict(size="S", piece_id="A", angle=180), dict(size="L", piece_id="A", angle=0)]
+        req = dict(input=sample(), rotation="free", task="marker", mix={"S": 1, "L": 1},
+                   angles=rules, seconds=.3)
+        result = self.run_job(req)["candidates"][0]["result"]
+        score = self.req("/api/check", dict(req, result=result))
+        self.assertTrue(score["valid"], score)
+        self.assertEqual(set(result), {"markers", "placements"})
+        self.assertEqual(score["angles"], [180 if p["size"] == "S" else 0 for p in result["placements"]])
+        self.assertEqual(score, self.req("/api/check", dict(req, angles=[], result=result)))
+        # Reversing the vertex offsets around this rectangle's centre leaves
+        # its footprint unchanged. Only the preset should make the check fail.
+        piece = next(p for p in result["placements"] if p["size"] == "S")
+        a, b, c, d = piece["vertices"]
+        piece["vertices"] = [c, d, a, b]
+        self.assertTrue(self.req("/api/check", dict(req, angles=[], result=result))["valid"])
+        failed = self.req("/api/check", dict(req, result=result))
+        self.assertFalse(failed["valid"])
+        self.assertIn("góc đặt trước 180°", failed["errors"][0])
 
     def test_cutting_web_limits(self):
         with patch.dict(os.environ, {"CUTTING_WEB_SECONDS": "3600", "CUTTING_PARALLEL": "3"}):

@@ -132,6 +132,12 @@ const selectedFiles = () => [...files.values()].filter(f => f.checked);
 const active = f => Boolean(f?.job);
 const task = () => $("options").elements.task.value;
 const getCandidate = f => f.choice === -1 ? f.custom : f.plan?.candidates[f.choice];
+const angleRules = (file, rotation) => rotation === "free" ? file?.angles || [] : [];
+function optionsFor(file, options) {
+  const angles = angleRules(file, options.rotation);
+  // Snapshot the current file before queueing. Later edits belong to the next run.
+  return angles.length ? { ...options, angles: angles.map(rule => ({ ...rule })) } : options;
+}
 
 // Reject malformed previews early. /api/plan and /api/check apply the full
 // independent checks, including polygon validity, rigid transforms and inventory.
@@ -384,7 +390,10 @@ function renderOptions() {
   const manual = marker && $("manualMix").checked;
   const direction = rotationLabels[$("rotation").value].split(" · ")[0];
   const duration = $("seconds").validity.valid ? `${$("seconds").value} giây` : "Kiểm tra thời gian";
-  $("configSummary").textContent = [marker ? "Một sơ đồ" : "Toàn đơn", direction, duration].join(" · ");
+  const presetCount = angleRules(current, $("rotation").value).length;
+  const summary = [marker ? "Một sơ đồ" : "Toàn đơn", direction, duration];
+  if (presetCount) summary.push(`${presetCount} góc riêng`);
+  $("configSummary").textContent = summary.join(" · ");
   $("mixOptions").hidden = !marker;
   for (const button of $("presets").children) {
     button.setAttribute("aria-pressed", button.dataset.seconds === $("seconds").value);
@@ -414,6 +423,7 @@ function matchesResult(f) {
   if (!f?.plan) return false;
   const { task: mode, rotation, limits, mix } = f.config;
   if (mode !== task() || rotation !== $("rotation").value) return false;
+  if (JSON.stringify(angleRules(f, rotation)) !== JSON.stringify(f.config.angles || [])) return false;
   if (mode === "marker" && Boolean(mix) !== $("manualMix").checked) return false;
   if (mix && sizes.some(s => ($("mix" + s).valueAsNumber || 0) !== mix[s])) return false;
   return limitKeys.every(key => ($(key).value ? $(key).valueAsNumber : undefined) === limits[key]);
@@ -584,6 +594,7 @@ $("options").onsubmit = async e => {
     return message("optionError", "Mở đúng tệp cần giác bằng cách bấm vào tên tệp.");
   }
   if (!selected.includes(current)) chooseFile(selected[0], false);
+  const configs = selected.map(f => optionsFor(f, options));
   const batch = selected.map(f => ({ name: f.name, state: "queued" }));
   for (const f of selected) {
     f.job = newJob(options.seconds);
@@ -603,7 +614,7 @@ $("options").onsubmit = async e => {
   async function worker() {
     while (next < selected.length) {
       const i = next++;
-      await solveFile(selected[i], options, batch[i]);
+      await solveFile(selected[i], configs[i], batch[i]);
     }
   }
   await Promise.all(Array.from({ length: Math.min(info.max_parallel || 1, selected.length) }, worker));
@@ -666,25 +677,83 @@ function preview() {
   const available = sizes.filter(s => f.input.pieces.some(p => p.size === s));
   const size = f.previewSize;
   const list = f.input.pieces.filter(p => p.size === size);
-  $("previewSizes").innerHTML = available.map(s =>
+  const mode = $("rotation").value;
+  const editable = info?.angle_presets && mode === "free";
+  const tag = editable ? "button" : "div";
+  const key = (size, id) => JSON.stringify([size, id]);
+  const rules = new Map((f.angles || []).map(r => [key(r.size, r.piece_id), r]));
+  const sizePicker = $("previewSizes");
+  const keepFocus = sizePicker.contains(document.activeElement);
+  sizePicker.innerHTML = available.map(s =>
     `<label><input type="radio" name="previewSize" value="${s}" ${s === size ? "checked" : ""}><span>${s}</span></label>`).join("");
+  if (keepFocus) sizePicker.querySelector(":checked")?.focus({ preventScroll: true });
   $("pieces").innerHTML = list.map((piece, i) => {
     const { x, y, w, h } = bounds(piece.vertices);
+    const [vx, vy] = piece.vertices[0];
     const name = esc(piece.id);
     return `<figure data-piece="${i}">
-      <div class="shape" role="img" aria-label="${name}, ${fmt(w, 2)} × ${fmt(h, 2)} mm" data-tip="${fmt(w, 1)} × ${fmt(h, 1)} mm">
+      <${tag} class="shape" ${editable ? 'type="button"' : 'role="img"'} aria-label="${name}, ${fmt(w, 2)} × ${fmt(h, 2)} mm" data-tip="${fmt(w, 1)} × ${fmt(h, 1)} mm">
         <svg viewBox="${x} ${y} ${w || 1} ${h || 1}" aria-hidden="true">
-        <polygon transform="translate(0 ${2*y+h}) scale(1 -1)" points="${polygon(piece.vertices)}"
-          fill="${tints[size]}" fill-opacity=".85" stroke="currentColor" stroke-opacity=".8" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
-        </svg></div>
+        <g transform="translate(0 ${2*y+h}) scale(1 -1)">
+          <polygon points="${polygon(piece.vertices)}" fill="${tints[size]}" fill-opacity=".85" stroke="currentColor" stroke-opacity=".8" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+          ${editable ? `<path class="first-vertex" d="M${vx} ${vy}h0" stroke="#e11d2e" stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : ""}
+        </g>
+        </svg></${tag}>
       <figcaption><span>${name}</span><small>× ${piece.quantity}</small></figcaption>
+      ${editable ? `<div class="angle-pick" role="group" aria-label="Góc của ${name} cỡ ${size}">
+        <button type="button" data-angle="">Tự động</button>
+        <button type="button" data-angle="0">0°</button>
+        <button type="button" data-angle="180">180°</button>
+      </div>` : ""}
     </figure>`;
   }).join("");
-  $("angleHelp").textContent = $("rotation").value === "free" ?
-    "Máy chọn 0° hoặc 180° cho từng chi tiết. Sau khi tính, mở Chỉnh tay để khóa góc." :
-    $("rotation").value === "set" ? "Máy chọn 0° hoặc 180° cho cả bộ." :
-    $("rotation").value === "fixed" ? "Mọi chi tiết giữ nguyên góc 0°." : "Máy tự chọn góc cho từng chi tiết.";
+  $("angleHelp").textContent = editable ? "Bấm hình để xoay 180° cho mọi bản sao cùng cỡ và mã rập. Chấm đỏ đánh dấu đỉnh đầu tiên." :
+    mode === "free" ? "Máy chọn 0° hoặc 180° cho từng chi tiết. Sau khi tính, mở Chỉnh tay để khóa góc." :
+    mode === "set" ? "Máy chọn 0° hoặc 180° cho cả bộ." :
+    mode === "fixed" ? "Mọi chi tiết giữ nguyên góc 0°." : "Máy tự chọn góc cho từng chi tiết.";
   $("pieceCaption").textContent = `Một bộ cỡ ${size} có ${list.length} loại rập, ${sum(list.map(p => p.quantity))} chi tiết. Từng hình được phóng vừa ô xem trước.`;
+  const clear = $("clearAngles");
+  clear.hidden = !editable;
+  clear.disabled = !rules.size;
+  if (!editable) {
+    $("pieces").onclick = clear.onclick = null;
+    return;
+  }
+
+  function showAngle(figure) {
+    const { id } = list[figure.dataset.piece];
+    const angle = rules.get(key(size, id))?.angle;
+    const shape = figure.querySelector(".shape");
+    shape.setAttribute("aria-label", `Xoay ${id} cỡ ${size}, ${shape.dataset.tip}. Hiện tại ${angle == null ? "tự động" : angle + "°"}`);
+    shape.querySelector("svg").style.transform = `rotate(${angle ?? 0}deg)`;
+    for (const button of figure.querySelectorAll("[data-angle]")) {
+      button.setAttribute("aria-pressed", button.dataset.angle === String(angle ?? ""));
+    }
+  }
+  function saveAngles() {
+    // Keep input order stable for comparison with the last run's settings.
+    f.angles = f.input.pieces.map(p => rules.get(key(p.size, p.id))).filter(Boolean);
+    clear.disabled = !rules.size;
+    renderOptions();
+  }
+  for (const figure of $("pieces").children) showAngle(figure);
+  $("pieces").onclick = e => {
+    const button = e.target.closest("button");
+    if (!button) return;
+    const figure = button.closest("figure");
+    const { id } = list[figure.dataset.piece];
+    const k = key(size, id);
+    const value = button.dataset.angle ?? (rules.get(k)?.angle === 180 ? "0" : "180");
+    if (value === "") rules.delete(k);
+    else rules.set(k, { size, piece_id: id, angle: +value });
+    showAngle(figure);
+    saveAngles();
+  };
+  clear.onclick = () => {
+    rules.clear();
+    for (const figure of $("pieces").children) showAngle(figure);
+    saveAngles();
+  };
 }
 $("previewSizes").onchange = e => { current.previewSize = e.target.value; preview(); };
 
@@ -761,6 +830,7 @@ function renderSubtitle() {
   const f = current;
   const title = [f.sample ? "Đơn mẫu" : "Đơn hàng", `${fmt(count(f.input.order))} sản phẩm`, `Khổ ${mmText(f.input.W)} mm cố định`];
   if (f.config) title.push(f.config.task === "order" ? "Toàn đơn" : "Một sơ đồ", rotationLabels[f.plan ? rotationOf(f) : f.config.rotation]);
+  if (f.config?.angles?.length) title.push(`${f.config.angles.length} góc đặt trước`);
   $("subtitle").textContent = title.join("  ·  ");
   $("outside").hidden = !isAny(f);
 }
@@ -921,12 +991,12 @@ $("verifyPick").onchange = async e => {
   try {
     let result;
     try { result = JSON.parse(await file.text()); } catch { throw Error("Tệp JSON lỗi cú pháp."); }
-    const { task: mode, rotation, limits, mix } = readOptions();
+    const { task: mode, rotation, limits, mix, angles } = optionsFor(f, readOptions());
     const marker = mode === "marker";
     // Never infer the expected mix from the uploaded result itself.
     const target = marker ? mix || (matchesResult(f) && getCandidate(f).score.markers[0].mix) : undefined;
     if (marker && !target) throw Error("Nhập phối cỡ hoặc tính sơ đồ để có phối cỡ đề xuất trước khi kiểm tra.");
-    const score = await api("check", { task: mode, input: f.input, result, rotation, limits, mix: target });
+    const score = await api("check", { task: mode, input: f.input, result, rotation, limits, mix: target, angles });
     if (!score.valid) return show(false, "Không đạt. " + score.errors.slice(0, 3).join(" "));
     show(true, `Đạt. Hiệu suất ${pct(score.utilization_pct)}, tổng vải ${meters(score.length_mm)}`,
       checkItems(f.input, result, score, { rotation, limits, marker }));
@@ -1726,6 +1796,7 @@ async function initialize() {
     $("rotation").querySelector('[value="any"]').disabled = !info.any_rotation;
     renderSamples();
     renderOptions();
+    if (current && !$("preview").hidden) preview();
   } catch (e) {
     message("fileError", `Không tải được cấu hình máy chủ. ${e.message}`);
     toast("Không kết nối được máy chủ tính toán", "alert");
@@ -1774,6 +1845,7 @@ class EditSession {
     this.id = this.marker.marker_id;
     this.W = file.input.W;
     this.limits = file.config.limits;
+    this.presets = new Set((file.config.angles || []).map(r => JSON.stringify([r.size, r.piece_id])));
     this.setMode(isAny(file));
     this.lockedElsewhere = (this.base.constraints || []).filter(r => r.marker_id !== this.id);
     this.parts = this.load(this.base, this.base.constraints || []);
@@ -1794,7 +1866,8 @@ class EditSession {
     const byKey = new Map(locks.map(r => [constraintsKey(r), r]));
     return markerParts(candidate.result, candidate.score.angles, this.id).map(part => {
       const rule = byKey.get(part.key);
-      return { ...part, pinned: rule?.x != null, removed: false, fixedAngle: !!rule };
+      const preset = this.presets.has(JSON.stringify([part.pl.size, part.pl.piece_id]));
+      return { ...part, pinned: rule?.x != null, removed: false, fixedAngle: !!rule, preset };
     });
   }
   setMode(any) {
@@ -1870,7 +1943,8 @@ class EditSession {
     $("posY").value = +box.y.toFixed(6);
     $("pin").checked = part.pinned;
     $("angle").options[0].textContent = this.free ? `Tự động · ${part.angle}°` : `Theo chế độ · ${part.angle}°`;
-    $("angle").value = this.free && part.fixedAngle ? String(part.angle) : "auto";
+    $("angle").value = this.free && (part.fixedAngle || part.preset) ? String(part.angle) : "auto";
+    message("presetNote", part.preset ? `Góc ${part.angle}° đã đặt trong Bộ rập. Muốn đổi, hãy sửa ở đó rồi tính lại.` : "");
     if (this.any) {
       this.showAngle(part.angle);
       $("keepAngle").checked = part.fixedAngle || part.pinned;
@@ -1888,7 +1962,7 @@ class EditSession {
     const busy = !!this.job;
     const part = this.selected;
     const frozen = busy || part.pinned || part.removed;
-    $("angle").disabled = $("turn").disabled = frozen || !this.free;
+    $("angle").disabled = $("turn").disabled = frozen || !this.free || part.preset;
     $("posX").disabled = $("posY").disabled = frozen;
     $("pin").disabled = busy || part.removed;
     $("detach").disabled = busy || part.pinned;
@@ -1999,7 +2073,7 @@ class EditSession {
   }
   rotate(value) {
     const p = this.selected;
-    if (this.job || !this.free || p.removed || p.pinned) return;
+    if (this.job || !this.free || p.removed || p.pinned || p.preset) return;
     if (value === "auto") return this.change({ ...p, fixedAngle: false });
     const angle = +value;
     if (p.angle === angle) return this.change({ ...p, fixedAngle: true });

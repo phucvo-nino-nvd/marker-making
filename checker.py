@@ -246,16 +246,36 @@ class Checker:
             self.unit[s] = math.fsum(self.patterns[s, k].area * n for k, n in self.need[s].items())
             _require(math.isfinite(self.unit[s]), f"Diện tích rập cỡ {s} quá lớn.")
 
-    def check(self, result, *, rotation="free", limits=None, mix=None, constraints=None, elapsed_s=0.0):
+    def angle_rules(self, angles, rotation):
+        """Validate one preset per catalogue entry, shared by all its copies."""
+        _require(isinstance(angles, list), "Góc đặt trước phải là danh sách chi tiết.")
+        _require(not angles or rotation == "free", "Chỉ được đặt trước góc ở chế độ Tự do.")
+        rules = {}
+        for row in angles:
+            _require(isinstance(row, dict) and row.keys() == {"size", "piece_id", "angle"},
+                     "Mỗi góc đặt trước cần đúng ba trường size, piece_id và angle.")
+            size, pid = _identity(row, "piece_id")
+            label = f"chi tiết {pid} cỡ {size}"
+            _require((size, pid) in self.patterns, f"Không có {label} trong danh sách rập.")
+            _require((size, pid) not in rules, f"Trùng góc đặt trước cho {label}.")
+            angle = row["angle"]
+            _require(type(angle) is int and angle in (0, 180),
+                     f"Góc đặt trước cho {label} phải là số nguyên 0° hoặc 180°.")
+            rules[size, pid] = angle
+        return rules
+
+    def check(self, result, *, rotation="free", limits=None, mix=None, constraints=None,
+              angles=None, elapsed_s=0.0):
         try:
             if not _number(elapsed_s) or elapsed_s < 0:
                 return _invalid("Thời gian không hợp lệ.", 0.0)
             with np.errstate(over="raise", invalid="raise"):
-                return self._check(result, rotation, limits, mix, constraints, elapsed_s)
+                rules = self.angle_rules(angles, rotation) if angles is not None else {}
+                return self._check(result, rotation, limits, mix, constraints, rules, elapsed_s)
         except _BAD_DATA as exc:
             return _invalid(exc, elapsed_s if type(elapsed_s) in (int, float) else 0.0)
 
-    def _check(self, result, rotation, limits, mix, constraints, elapsed_s):
+    def _check(self, result, rotation, limits, mix, constraints, rules, elapsed_s):
         _require(rotation in ("fixed", "set", "free"), "Chế độ chiều hướng không hợp lệ.")
         max_layers, max_sets, table = _limits(limits)
         locks = _locks(constraints)
@@ -322,7 +342,7 @@ class Checker:
         used = defaultdict(list)
         for info in summaries:
             mid = info["marker_id"]
-            length = self._geometry(mid, records[mid], rotation, angles, locks, table)
+            length = self._geometry(mid, records[mid], rotation, angles, locks, rules, table)
             areas = {s: n * self.unit[s] for s, n in info["mix"].items()}
             area = math.fsum(areas.values())
             info.update(length_mm=length, area_mm2=area, utilization_pct=_utilization(area, self.width * length))
@@ -385,7 +405,7 @@ class Checker:
                     self._cache.popitem(last=False)
         return positions
 
-    def _geometry(self, mid, records, rotation, angles, locks, table):
+    def _geometry(self, mid, records, rotation, angles, locks, rules, table):
         # Check every mutable setting and set assignment on every invocation.
         length, by_set = 0, {}
         positions = self._positions(mid, records)
@@ -395,6 +415,9 @@ class Checker:
                 raise ValueError(f"{label} phải giữ nguyên hướng 0°.")
             if rotation == "set" and by_set.setdefault(sid, angle) != angle:
                 raise ValueError(f"{label} khác hướng với các chi tiết cùng bộ.")
+            preset = rules.get((size, pid))
+            if preset is not None and angle != preset:
+                raise ValueError(f"{label} đang ở góc {angle}°, khác góc đặt trước {preset}°.")
             angles[i] = angle
             _require(right <= table + _TOL, f"{label} vượt chiều dài bàn cắt.")
             length = max(length, right)
@@ -410,14 +433,15 @@ def validate_input(inp):
     Checker(inp)
 
 
-def check(inp, result, *, rotation="free", limits=None, mix=None, constraints=None, elapsed_s=0.0):
+def check(inp, result, *, rotation="free", limits=None, mix=None, constraints=None,
+          angles=None, elapsed_s=0.0):
     """Check an order, or one marker with exactly the specified mix and one layer."""
     try:
         checker = Checker(inp, cache=False)
     except ValueError as exc:
         return _invalid(exc, elapsed_s if _number(elapsed_s) and elapsed_s >= 0 else 0.0)
     return checker.check(result, rotation=rotation, limits=limits, mix=mix,
-                         constraints=constraints, elapsed_s=elapsed_s)
+                         constraints=constraints, angles=angles, elapsed_s=elapsed_s)
 
 
 def aggregate(scores):
@@ -553,6 +577,7 @@ def main():
     parser.add_argument("--max-length-mm", type=float)
     parser.add_argument("--mix", help='Single marker, e.g. \'{"M": 2, "XL": 1}\'')
     parser.add_argument("--constraints", type=Path, help="JSON list of locks")
+    parser.add_argument("--angles", type=Path, help="JSON list of per-size piece angle presets (free only)")
     parser.add_argument("--elapsed-s", type=float, default=0.0)
     args = parser.parse_args()
 
@@ -566,10 +591,12 @@ def main():
 
     limits = {k: getattr(args, k) for k in ("max_layers", "max_sets", "max_length_mm")}
     try:
+        angles = read(args.angles) if args.angles else []
+        _require(isinstance(angles, list), "Góc đặt trước phải là danh sách chi tiết.")
         score = check(read(args.input), read(args.result), rotation=args.rotation,
                       limits=limits, mix=json.loads(args.mix, object_pairs_hook=unique) if args.mix else None,
                       constraints=read(args.constraints) if args.constraints else None,
-                      elapsed_s=args.elapsed_s)
+                      angles=angles, elapsed_s=args.elapsed_s)
     except (OSError, ValueError, RecursionError) as exc:
         score = _invalid(exc, 0.0)
     print(json.dumps(score, indent=2, ensure_ascii=False, allow_nan=False))

@@ -33,7 +33,9 @@ def validate_request(req):
     positive(req.get("seconds", 15), "Thời gian")
     limits = parse_limits(req.get("limits"))
     checker = Checker(req.get("input"))
-    order = Order(req["input"], req.get("rotation", "free"), limits)
+    rotation = req.get("rotation", "free")
+    angles = checker.angle_rules(req["angles"], rotation) if "angles" in req else {}
+    order = Order(req["input"], rotation, limits, angles)
     mix = None
     if req.get("task") == "marker" and req.get("mix") is not None:
         mix = parse_mix(req["mix"])
@@ -61,6 +63,7 @@ class Session:
         self.single = req.get("task") == "marker"
         self.seed = req.get("seed", 223)
         self.constraints = req.get("constraints", [])
+        self.angles = req.get("angles")
         self.initial = req.get("initial")
         self.limit = 1 if self.single or self.initial else 3
         self.publish = publish
@@ -69,7 +72,7 @@ class Session:
         self.failures = Counter()
         self.periodic = options
         if options != periodic.Options() and not periodic.eligible(self):
-            raise ValueError("Ghép dải cần strip, đơn CPU tự do và không có giới hạn.")
+            raise ValueError("Ghép dải cần strip, đơn CPU tự do, không có giới hạn hoặc góc đặt trước.")
         self.stats = Counter()
 
     def elapsed(self):
@@ -81,7 +84,7 @@ class Session:
     def check(self, result, mix):
         return self.checker.check(result, rotation=self.order.rotation, limits=self.order.limits,
                                   mix=by_size(mix) if self.single else None,
-                                  constraints=self.constraints, elapsed_s=self.elapsed())
+                                  constraints=self.constraints, angles=self.angles, elapsed_s=self.elapsed())
 
     def accept(self, name, result, key, mix=None):
         """Replace a version of the same plan, or add a distinct alternative."""

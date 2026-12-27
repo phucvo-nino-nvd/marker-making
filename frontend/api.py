@@ -16,7 +16,7 @@ from functools import cache
 from pathlib import Path
 from urllib.parse import unquote
 
-from checker import check
+from checker import Checker, check
 from solver.cutting.solver import validate_request
 
 HERE = Path(__file__).resolve().parent
@@ -232,7 +232,7 @@ class CuttingService:
                                             max_seconds=self.max_seconds, sample_info=samples,
                                             samples=[s["name"] for s in samples],
                                             any_rotation=False, any_angles=False,
-                                            angle_presets=False, large_sets=False))
+                                            angle_presets=True, large_sets=False))
         if route == "/api/sample":
             path = SAMPLES.get(query.get("name", [""])[0])
             if path:
@@ -265,8 +265,6 @@ class CuttingService:
                 # Never let the UI mistake an ignored setting for an enforced one.
                 if req.get("rotation") == "any":
                     raise ValueError("Máy chủ chỉ hỗ trợ góc 0° hoặc 180°.")
-                if "angles" in req:
-                    raise ValueError("Máy chủ chưa hỗ trợ đặt trước góc cho từng chi tiết.")
                 if req.get("large_sets"):
                     raise ValueError("Máy chủ chưa hỗ trợ chế độ ghép nhiều bộ.")
             if route == "/api/plan":
@@ -285,9 +283,16 @@ class CuttingService:
                 mix = req.get("mix") if req.get("task") == "marker" else None
                 if req.get("task") == "marker" and mix is None:
                     raise ValueError("Nhập số bộ từng cỡ để kiểm tra sơ đồ này.")
-                score = check(req.get("input"), req.get("result"), rotation=req.get("rotation", "free"),
-                              limits=req.get("limits"), mix=mix, constraints=req.get("constraints"),
-                              elapsed_s=req.get("elapsed_s", 0))
+                settings = dict(rotation=req.get("rotation", "free"), limits=req.get("limits"),
+                                mix=mix, constraints=req.get("constraints"), elapsed_s=req.get("elapsed_s", 0))
+                if "angles" in req:
+                    # Malformed presets are request errors (400). A valid preset
+                    # violated by the placement is a failed check (200).
+                    checker = Checker(req.get("input"), cache=False)
+                    checker.angle_rules(req["angles"], settings["rotation"])
+                    score = checker.check(req.get("result"), angles=req["angles"], **settings)
+                else:
+                    score = check(req.get("input"), req.get("result"), **settings)
                 return reply(handler, 200, score)
         except (TypeError, ValueError, ArithmeticError, LookupError, RecursionError) as exc:
             return failure(handler, 400, str(exc)[:500])

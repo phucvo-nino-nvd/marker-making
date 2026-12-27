@@ -8,7 +8,7 @@ import random
 import unittest
 
 from checker import Checker
-from solver.cutting import master,transfer
+from solver.cutting import master,periodic,transfer
 from solver.cutting.explore import Portfolio
 from unittest.mock import patch
 from solver.cutting.model import Order,by_size
@@ -28,6 +28,74 @@ def model(order=None):
                                 vertices=[[-3,-4],[41+i,-4],[34+i,8],[33,16],[5,18]]),
                            dict(size=size,id='B',quantity=2,vertices=[[0,0],[8,0],[10,4+i],[5,9],[0,9]])])
     return dict(W=55,order=sizes,pieces=pieces)
+
+
+class CuttingAngles(unittest.TestCase):
+    def setUp(self):
+        self.inp = model(dict(S=2, M=1))
+        self.angles = [dict(size="S", piece_id="B", angle=180), dict(size="M", piece_id="B", angle=0)]
+        self.req = dict(input=self.inp, angles=self.angles, seconds=.08)
+
+    def test_all_copies_by_size_and_all_published_results(self):
+        mix = (2, 1, 0, 0)
+        items = Session(self.req).order.items(mix)
+        self.assertEqual([it.angle for it in items], [-1, 180, 180] * 2 + [-1, 0, 0])
+        for extra in (dict(task="marker", mix=by_size(mix)), dict(task="order")):
+            published = []
+            result = Session(self.req | extra, publish=published.append).run()
+            self.assertTrue(published)
+            for reply in [*published, result]:
+                for candidate in reply["candidates"]:
+                    rows = candidate["result"]["placements"]
+                    angles = candidate["score"]["angles"]
+                    self.assertEqual(len(rows), len(angles))
+                    for row, angle in zip(rows, angles):
+                        if row["piece_id"] == "B":
+                            self.assertEqual(angle, 180 if row["size"] == "S" else 0)
+
+    def test_repack_rejects_old_layout_and_conflicting_lock(self):
+        req = dict(self.req, task="marker", mix={"S": 1}, target_marker=1)
+        mix = (1, 0, 0, 0)
+        order = Order(self.inp, "fixed", {})
+        items = order.items(mix)
+        req["initial"] = simple_marker(mix, order, items, pack(order, items))
+        lock = dict(marker_id=1, set_id=1, size="S", piece_id="B", copy=0, angle=0)
+        with self.assertRaisesRegex(ValueError, "Góc khóa"):
+            Session(dict(req, constraints=[lock])).run()
+        reply = Session(dict(req, constraints=[dict(lock, angle=180)])).run()
+        self.assertEqual(reply["candidates"][0]["score"]["angles"][1:], [180, 180])
+
+    def test_wrong_angle_cannot_enter_planner_or_best_result(self):
+        session = Session(self.req)
+        planner = Planner(session)
+        mix = (2, 1, 0, 0)
+        items = planner.items[mix] = session.order.items(mix)
+        poses = pack(session.order, items)
+        x, y, _ = poses[1]
+        poses[1] = (x, y, 0)
+        trial = simple_marker(mix, session.order, items, poses)
+        self.assertTrue(Checker(self.inp).check(trial)["valid"])
+        self.assertFalse(planner.update(mix, poses))
+        self.assertFalse(session.accept("test", trial, 0))
+        self.assertFalse(session.accepted)
+
+    def test_auto_and_invalid_rules(self):
+        for rotation in ("fixed", "set", "free"):
+            req = dict(input=self.inp, rotation=rotation)
+            mix = (1, 1, 0, 0)
+            self.assertEqual(Session(req).order.items(mix), Session(dict(req, angles=[])).order.items(mix))
+            if rotation != "free":
+                with self.assertRaises(ValueError):
+                    Session(dict(req, angles=self.angles))
+        for rules in (None, [dict(piece_id="B", angle=180)], [dict(self.angles[0], angle=90)]):
+            with self.assertRaises(ValueError):
+                Session(dict(self.req, angles=rules))
+
+    @patch("solver.cutting.periodic.strip.available", return_value=True)
+    def test_periodic_only_without_rules(self, _):
+        req = dict(self.req, input=model(dict(S=200, M=1)), seconds=60)
+        self.assertTrue(periodic.eligible(Session(dict(req, angles=[]))))
+        self.assertFalse(periodic.eligible(Session(req)))
 
 
 class CuttingMaster(unittest.TestCase):

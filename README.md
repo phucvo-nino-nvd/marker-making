@@ -57,6 +57,8 @@ mkdir -p runs
 
 The first JSON file contains the best plan. The report includes up to three alternatives and their scores. Free rotation allows each piece to use 0° or 180°. The [checker](checker.py) uses a 0.01 mm tolerance.
 
+In the web planner, choose **Tự do** and open **Bộ rập**. Select a size and click a shape to turn it, or select **0°** or **180°** below it. The angle applies to every copy with that size and piece ID in the current file. Choose **Tự động** to let the solver decide again. Recalculate after changing a preset. Orders with presets skip the periodic planner.
+
 ### Periodic cutting for large orders
 
 The [periodic planner](solver/cutting/periodic/) can make a single long marker spread once. It runs automatically on CPU orders with free rotation, at least 500 physical pieces, at least 60 seconds, an available `strip` binary and no layer, set or table-length limit. It first publishes checked B3 candidates, then uses the remaining budget to improve them. Enter a table limit if a single long marker would be impractical. Editing, locked pieces, individual markers and constrained orders retain their existing solvers.
