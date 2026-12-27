@@ -2,6 +2,10 @@
 
 Resonance plans garment cuts and nests pattern pieces on fabric. The team built it for the IU IT Hackathon 2026.
 
+**[Benchmark the optimized old solver](old/perf/README.md)** — Run `cd old` from the repository root before following the benchmark guide. The [standalone solver](old/README.md) uses a 0 mm gap for the 11 orders and 1 mm for fixed sheets. The web app and R5/R6 commands below continue to use the main solver.
+
+Keep the two Python environments separate. For test discovery, select `test/` from the root of the solver you are working on. Both solvers have a `test_checker.py` module.
+
 ## Quick start
 
 Use a Linux x86-64 machine with internet access, `curl` and the standard C/C++ build tools (`cc`, `c++`, `ar`). Run the following command from the project root.
@@ -91,6 +95,7 @@ solver/cutting/   Order planning, checker and native C++ geometry
 solver/src/       Fixed-sheet and periodic strip solvers in Rust
 solver/cuda/      CUDA acceleration for fixed sheets
 frontend/         Web interface and local server
+old/              Standalone old solver, benchmark inputs and speedup configurations
 checker.py        Independent layout checker
 bench.py          Benchmark runner
 host.sh           Server setup and public tunnel

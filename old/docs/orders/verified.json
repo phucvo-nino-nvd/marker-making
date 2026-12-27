@@ -1,0 +1,11 @@
+{
+  "valid_count": 11,
+  "invalid_count": 0,
+  "area_mm2": 9072692379.123867,
+  "fabric_mm2": 10529736724.259335,
+  "length_mm": 7078376.493075893,
+  "utilization_pct": 86.16257572918609,
+  "elapsed_s": 941.9347376868827,
+  "max_seconds": 85.67022042896133,
+  "products": 9120
+}
