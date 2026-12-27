@@ -152,7 +152,24 @@
   .fstat.done, .good { color: var(--success); }
   .fstat.stopped { color: var(--best); }
   .fstat.failed, .fstat.invalid, .bad { color: var(--danger); }
-  .options { display: grid; gap: 14px; padding: var(--pad); }
+  #configBox { flex: none; }
+  #configBox summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 12px var(--pad);
+    border-radius: inherit;
+    cursor: pointer;
+    list-style: none;
+  }
+  #configBox summary::-webkit-details-marker { display: none; }
+  #configBox summary:hover { background: var(--panel-soft); }
+  #configBox .chevron { margin-left: auto; color: var(--muted); transition: transform var(--fast) var(--ease); }
+  #configBox[open] .chevron { transform: rotate(180deg); }
+  #configSummary { width: 100%; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+  .options { display: grid; gap: 14px; padding: 0 var(--pad) var(--pad); }
+  #configError { grid-column: 1 / -1; color: var(--danger); }
   .field { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: .94rem; }
   .field input, .field select { min-width: 0; width: 88px; font-size: 1rem; }
   .field select { padding: 0 6px; }
@@ -176,7 +193,7 @@
   .progress > span { display: block; width: 0; height: 100%; background: var(--accent); transition: width var(--slow) var(--ease); }
   .table { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
   .table-head, .table-foot { flex-wrap: wrap; padding: 14px var(--pad); }
-  .table-head h1, .options h2 { display: flex; align-items: center; gap: 8px; }
+  .table-head h1, #configBox h2 { display: flex; align-items: center; gap: 8px; }
   #filename { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .table-foot { background: var(--panel); font-size: .9rem; color: var(--muted); }
   .view {
@@ -254,13 +271,20 @@
     .metrics.single .metric { padding-inline: var(--pad); }
     .metrics.single .metric:nth-child(4) { border: 0; }
   }
+  @media (min-width: 981px) and (max-height: 780px) {
+    aside { --gap: 10px; --pad: 12px; }
+    .list-head { margin-top: 8px; }
+    .options { gap: 8px; }
+    .files { flex-basis: 120px; }
+  }
   @media (max-width: 980px) {
     .layout { padding: 12px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-    aside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
-    .options h2, .wide { grid-column: 1 / -1; }
+    .files { flex-basis: auto; height: auto; max-height: 166px; }
+    .options { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
+    .wide { grid-column: 1 / -1; }
     .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
     .field input, .field select { width: 100%; text-align: left; padding-inline: 9px; }
+    #configBox .field > .select, #configBox .field > .stepper { width: 100%; }
     .app-bar { gap: 8px; padding-inline: 12px; }
     .app-bar .brand { height: 40px; }
     .brand-emblem { height: 38px; }
@@ -278,14 +302,15 @@
     body { --pad: 12px; }
     .list-head { margin-top: 8px; }
   }
+  @media (min-width: 701px) and (max-width: 980px) {
+    #configSummary { order: 1; width: auto; margin-left: 6px; }
+    #configBox .chevron { order: 2; }
+  }
   @media (min-width: 701px) and (max-width: 810px) {
     .brand-word { display: none; }
   }
   @media (max-width: 700px) {
-    .layout { grid-template-rows: auto 1fr auto; }
-    aside { display: contents; }
-    .options { order: 1; }
-    .files { flex-basis: auto; height: auto; max-height: 166px; }
+    .options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .empty { display: flex; align-items: center; justify-content: center; text-align: left; padding: 12px; }
     .empty .icon { width: 24px; height: 24px; }
     .view { min-height: 220px; }
@@ -360,7 +385,7 @@
 </header>
 <noscript>Bật JavaScript để mở tệp và giác sơ đồ.</noscript>
 <div class="layout">
-  <aside aria-label="Tệp và thông số">
+  <aside aria-label="Tệp và cấu hình">
     <section class="file-panel panel">
       <div class="row">
         <h2>Tệp đầu vào</h2>
@@ -385,28 +410,35 @@
         </button>
       </div>
     </section>
-    <section class="options panel">
-      <h2>
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
-        Thông số
-      </h2>
-      <label class="field wide">Chiều hướng giác
-        <select id="rotation">
-          <option value="free">Z · Xoay tự do</option>
-          <option value="fixed">B · Cố định (0°)</option>
-          <option value="set">S · Theo bộ (0° hoặc 180°)</option>
-        </select>
-      </label>
-      <label class="field">Thiết bị
-        <select id="device" disabled>
-          <option value="cpu">CPU</option>
-          <option value="gpu" id="gpu" disabled>GPU không khả dụng</option>
-        </select>
-      </label>
-      <label class="field">Thời gian (giây)<input id="time" type="number" value="110" min="1" max="600" step="any" data-step="10"></label>
-      <label class="field">Số luồng mỗi tệp<input id="threads" type="number" value="2" min="1" max="64"></label>
-      <label class="field">Số tệp chạy cùng lúc<input id="parallel" type="number" value="1" min="1" max="64"></label>
-    </section>
+    <details id="configBox" class="panel">
+      <summary>
+        <h2>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+          Cấu hình
+        </h2>
+        <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        <span id="configSummary"></span>
+      </summary>
+      <div class="options">
+        <label class="field wide">Chiều hướng giác
+          <select id="rotation">
+            <option value="free">Z · Xoay tự do</option>
+            <option value="fixed">B · Cố định (0°)</option>
+            <option value="set">S · Theo bộ (0° hoặc 180°)</option>
+          </select>
+        </label>
+        <label class="field">Thiết bị
+          <select id="device" disabled>
+            <option value="cpu">CPU</option>
+            <option value="gpu" id="gpu" disabled>GPU không khả dụng</option>
+          </select>
+        </label>
+        <label class="field" for="time">Thời gian (giây)<input id="time" type="number" value="110" min="1" max="600" step="any" data-step="10" required></label>
+        <label class="field" for="threads">Số luồng mỗi tệp<input id="threads" type="number" value="2" min="1" max="64" required></label>
+        <label class="field" for="parallel">Số tệp chạy cùng lúc<input id="parallel" type="number" value="1" min="1" max="64" required></label>
+        <p id="configError" role="alert" hidden></p>
+      </div>
+    </details>
   </aside>
 
   <main class="content none" id="content">
@@ -535,6 +567,29 @@ $("files").onclick = e => {
 };
 $("selectAll").onchange = e => { checked = new Set(e.target.checked ? files.keys() : []); render(); };
 
+function updateConfigSummary() {
+  const direction = $("rotation").selectedOptions[0].textContent;
+  const device = $("device").value.toUpperCase();
+  const time = $("time").validity.valid ? `${$("time").value} giây` : "Kiểm tra thời gian";
+  $("configSummary").textContent = `${direction} · ${device} · ${time}`;
+}
+
+function clearConfigError() {
+  const field = $("configBox").querySelector('[aria-invalid="true"]');
+  if (field) {
+    field.removeAttribute("aria-invalid");
+    field.removeAttribute("aria-describedby");
+    $("configError").hidden = true;
+  }
+}
+
+$("configBox").addEventListener("input", e => {
+  if (e.target.getAttribute("aria-invalid") && e.target.validity.valid) clearConfigError();
+  updateConfigSummary();
+});
+$("configBox").addEventListener("change", updateConfigSummary);
+updateConfigSummary();
+
 function runError(status) {
   if (status === 413) return "Dữ liệu quá lớn. Hãy chọn ít tệp hơn.";
   if (status === 503) return "Máy chủ chưa cài bộ giải vòng loại.";
@@ -542,6 +597,19 @@ function runError(status) {
   return "Không thể bắt đầu. Hãy kiểm tra kết nối và thử lại.";
 }
 $("run").onclick = async () => {
+  clearConfigError();
+  const invalid = $("configBox").querySelector("input:invalid");
+  if (invalid) {
+    $("configBox").open = true;
+    const label = invalid.labels[0].firstChild.textContent.trim();
+    const kind = invalid.step === "any" ? "số" : "số nguyên";
+    $("configError").textContent = `${label} cần là ${kind} từ ${invalid.min} đến ${invalid.max}.`;
+    $("configError").hidden = false;
+    invalid.setAttribute("aria-invalid", "true");
+    invalid.setAttribute("aria-describedby", "configError");
+    invalid.focus();
+    return;
+  }
   const names = [...files.keys()].filter(n => checked.has(n));
   const body = Object.fromEntries(names.map(n => [n, files.get(n)]));
   const q = new URLSearchParams(["time", "threads", "parallel", "device", "rotation"].map(id => [id, $(id).value]));
@@ -716,13 +784,14 @@ async function poll() {
 async function refresh() {
   const status = await (await fetch("/status")).json();
   if ($("device").disabled) {
-    $("parallel").value = Math.max(1, Math.floor(status.cpus / 4));
+    $("parallel").value = Math.min(+$("parallel").max, Math.max(1, Math.floor(status.cpus / 4)));
     if (status.gpu) {
       $("gpu").disabled = false;
       $("gpu").textContent = "GPU";
       $("device").value = "gpu";
     }
     $("device").disabled = false;
+    updateConfigSummary();
   }
   jobs = status.jobs;
   render();

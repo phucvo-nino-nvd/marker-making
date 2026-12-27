@@ -40,6 +40,8 @@ DON = {
     ],
 }
 LIMITS = {"max_layers": 5, "max_sets": 3, "max_length_mm": 175}
+SHEET = {"L": 60, "W": 30, "pieces": [
+    {"id": "R", "quantity": 1, "vertices": [[0, 0], [40, 0], [40, 25], [0, 25]]}]}
 
 
 @unittest.skipUnless(sync_playwright, "Install Playwright for the optional browser tests")
@@ -109,7 +111,10 @@ class CuttingBrowser(unittest.TestCase):
         expect(self.p("#welcome")).to_be_visible()
         expect(self.p("#fileList")).to_be_empty()
         expect(self.p("#run")).to_be_disabled()
-        self.p("#seconds").fill("1")
+
+    def configure_plan(self, seconds=1):
+        self.p("#configBox > summary").click()
+        self.p("#seconds").fill(str(seconds))
 
     def tearDown(self):
         self.page.close()
@@ -131,6 +136,11 @@ class CuttingBrowser(unittest.TestCase):
         self.p("#pick").set_input_files(dict(name=name, mimeType="application/json",
                                            buffer=json.dumps(inp).encode()))
         expect(self.p("#filename")).to_have_text(name.removesuffix(".json"))
+
+    def pick_sheet(self, name="sheet.json"):
+        self.p("#pick").set_input_files(dict(name=name, mimeType="application/json",
+                                             buffer=json.dumps(SHEET).encode()))
+        expect(self.p("#files .fname", has_text=name)).to_have_text(name)
 
     def verify(self, value, verdict):
         with self.page.expect_file_chooser() as chooser:
@@ -190,6 +200,7 @@ class CuttingBrowser(unittest.TestCase):
             expect(self.p("#pieceCaption")).to_contain_text(f"cỡ {size}")
             expect(self.p("#pieces figure", has_text="C&<1>")).to_have_count(count)
             expect(self.p("#pieces .angle-pick:visible")).to_have_count(0)
+        self.p("#configBox > summary").click()
         expect(self.p("[data-mode='any']")).to_be_hidden()
         expect(self.p("#deepField")).to_be_hidden()
         expect(self.p("#device option[value=gpu]")).to_be_disabled()
@@ -200,6 +211,7 @@ class CuttingBrowser(unittest.TestCase):
         expect(self.page).to_have_url(self.url + "/prelim")
         expect(self.p("nav a[aria-current=page]")).to_have_text("Vòng loại")
         expect(self.p("#run")).to_be_disabled()
+        self.p("#configBox > summary").click()
         expect(self.p("#threads")).to_be_visible()
         expect(self.p("#max_sets")).to_have_count(0)
         self.page.goto(self.url + "/nesting")
@@ -209,33 +221,75 @@ class CuttingBrowser(unittest.TestCase):
         expect(self.p("#threads")).to_have_count(0)
         expect(self.p("#sampleGrid [data-sample]").first).to_be_visible()
 
+    def test_config_on_mobile(self):
+        started = []
+        self.page.on("request", lambda r: started.append(r.url) if r.method == "POST" else None)
+        self.width_ok(320)
+        for path, time_id, fixed_label in [("/", "#seconds", "một chiều"), ("/prelim", "#time", "Cố định")]:
+            with self.subTest(path=path):
+                if path == "/":
+                    self.file()
+                else:
+                    self.page.goto(self.url + path)
+                    self.pick_sheet()
+                expect(self.p("#run")).to_be_enabled()
+                toggle = self.p("details#configBox > summary")
+                summary = toggle.locator("#configSummary")
+                seconds = self.p(time_id)
+                expect(summary).to_be_visible()
+                expect(self.p("#configBox")).to_have_js_property("open", False)
+                expect(seconds).to_be_hidden()
+                expect(self.p("#rotation")).to_have_value("free")
+                expect(summary).not_to_contain_text(fixed_label)
+                self.width_ok(320)
+                toggle.click()
+                seconds.fill("17")
+                expect(summary).to_contain_text("17 giây")
+                self.p("#rotation").select_option("fixed")
+                toggle.click()
+                expect(seconds).to_be_hidden()
+                expect(summary).to_contain_text(fixed_label)
+                expect(summary).to_contain_text("17 giây")
+                self.width_ok(320)
+                toggle.click()
+                expect(seconds).to_have_value("17")
+                expect(self.p("#rotation")).to_have_value("fixed")
+                self.width_ok(320)
+                seconds.fill("0")
+                toggle.click()
+                expect(seconds).to_be_hidden()
+                self.p("#run").click()
+                expect(self.p("#configBox")).to_have_js_property("open", True)
+                expect(seconds).to_have_attribute("aria-invalid", "true")
+                expect(seconds).to_be_focused()
+                self.assertEqual(started, [])
+
     @unittest.skipUnless(server.NEST, "Build nest to test fixed sheets")
     def test_prelim_single_sheet_and_batch(self):
         from solver._sheet import check as check_sheet
 
         self.p("nav a[href='/prelim']").click()
-        sheet = {"L": 60, "W": 30, "pieces": [
-            {"id": "R", "quantity": 1, "vertices": [[0, 0], [40, 0], [40, 25], [0, 25]]}]}
-        self.p("#pick").set_input_files(dict(name="sheet.json", mimeType="application/json",
-                                             buffer=json.dumps(sheet).encode()))
+        self.pick_sheet()
         expect(self.p("#filename")).to_have_text("sheet.json")
+        self.p("#configBox > summary").click()
         expect(self.p("#rotation")).to_have_value("free")
         self.p("#threads").fill("1")
         self.p("#time").fill("2")
+        self.p("#configBox > summary").click()
+        expect(self.p("#time")).to_be_hidden()
         self.p("#run").click()
         expect(self.p("#best polygon")).to_have_count(1)
         expect(self.p("#valid")).to_contain_text("Hợp lệ")
-        self.assertTrue(check_sheet(sheet, json.loads(self.download("download")))["valid"])
+        self.assertTrue(check_sheet(SHEET, json.loads(self.download("download")))["valid"])
         expect(self.p("#stop")).to_be_disabled()
-        self.p("#pick").set_input_files(dict(name="another.json", mimeType="application/json",
-                                             buffer=json.dumps(sheet).encode()))
+        self.pick_sheet("another.json")
         self.p("#selectAll").check()
         self.p("#run").click()
         expect(self.p("#batchCount")).to_have_text("Đã xử lý 2/2 tệp")
         with zipfile.ZipFile(io.BytesIO(self.download("download", binary=True))) as z:
             self.assertEqual(set(z.namelist()), {"sheet_output.json", "another_output.json"})
             for name in z.namelist():
-                self.assertTrue(check_sheet(sheet, json.loads(z.read(name)))["valid"])
+                self.assertTrue(check_sheet(SHEET, json.loads(z.read(name)))["valid"])
         self.assertEqual(self.requests, [])
 
     def test_sample_selection_and_folder(self):
@@ -262,6 +316,7 @@ class CuttingBrowser(unittest.TestCase):
         expect(self.p("#run")).to_contain_text("2 đơn")
         self.p("#selectAll").check()
         expect(self.p(".file input:checked")).to_have_count(len(names))
+        self.p("#configBox > summary").click()
         self.p("#max_sets").fill("0")
         self.p("#run").click()
         expect(self.p("#max_sets")).to_have_attribute("aria-invalid", "true")
@@ -273,6 +328,7 @@ class CuttingBrowser(unittest.TestCase):
     def test_marker_edit_and_export(self):
         self.shot("start")
         self.file(inp=dict(DON, extra="not a solver field"))
+        self.configure_plan()
         self.p("input[value=marker]").check()
         self.p("#manualMix").check()
         self.p("#mixS").fill("2")
@@ -354,6 +410,7 @@ class CuttingBrowser(unittest.TestCase):
 
     def test_indicators_checks_and_result_file(self):
         self.file("indicators.json")
+        self.configure_plan()
         for key, value in LIMITS.items():
             self.p("#" + key).fill(str(value))
         self.solve()
@@ -414,6 +471,7 @@ class CuttingBrowser(unittest.TestCase):
 
     def test_custom_controls(self):
         self.file("controls.json")
+        self.configure_plan()
         field = self.p(".stepper:has(#max_layers)")
         field.locator(".more").click()
         field.locator(".more").click()
@@ -467,7 +525,7 @@ class CuttingBrowser(unittest.TestCase):
             self.p("#" + close).click()
             expect(self.p("#" + dialog)).to_be_hidden()
         self.file("tabs.json")
-        self.p("#seconds").fill("1")
+        self.configure_plan()
         self.solve()
         self.p("#tabCompare").click()
         expect(self.p("#compareTable tbody tr").first).to_contain_text("Hiệu suất toàn đơn")
@@ -481,13 +539,23 @@ class CuttingBrowser(unittest.TestCase):
         expect(self.p("#result")).to_be_visible()
 
     def test_order_options_report_and_limits(self):
+        self.page.set_viewport_size({"width": 1280, "height": 720})
         self.file("ordre-<x>.json")
+        self.configure_plan()
         for key, value in LIMITS.items():
             self.p("#" + key).fill(str(value))
         self.p("#rotation").select_option("set")
+        self.p("#configBox > summary").press("Enter")
+        expect(self.p("#seconds")).to_be_hidden()
+        expect(self.p("#configSummary")).to_contain_text("Mỗi bộ một chiều")
         self.solve()
         expect(self.p("#choices button")).to_have_count(3)
         expect(self.p("#edit")).to_be_enabled()
+        # The drawing and its controls should fit on a laptop before scrolling.
+        expect(self.p("#view")).to_be_in_viewport(ratio=0.9)
+        expect(self.p("#zoomButtons")).to_be_in_viewport()
+        expect(self.p("#run")).to_be_in_viewport()
+        expect(self.p("#choices .choice-values")).to_have_count(3)
         self.assertEqual(self.requests[-1]["limits"], LIMITS)
         self.shot("order")
         plans, scores = [], []
@@ -538,6 +606,7 @@ class CuttingBrowser(unittest.TestCase):
             self.width_ok(width)
             if width == 390:
                 self.shot("mobile")
+        self.p("#configBox > summary").click()
         self.p("#clearLimits").click()
         self.p("#max_length_mm").fill("1")
         self.p("#run").click()
@@ -547,11 +616,11 @@ class CuttingBrowser(unittest.TestCase):
 
     def test_long_marker_and_settings_change(self):
         self.file("long.json", dict(DON, W=40))
+        self.configure_plan(seconds=2)
         self.p("input[value=marker]").check()
         self.p("#manualMix").check()
         self.p("#mixS").fill("11")
         self.p("#mixL").fill("0")
-        self.p("#seconds").fill("2")
         self.p("#run").click()
         self.p("#view polygon").first.wait_for()
         self.p("#zoomButtons [data-zoom='1.5']").click()
@@ -585,6 +654,7 @@ class CuttingBrowser(unittest.TestCase):
         # Numeric IDs are legal, including the same numeric ID in multiple sizes.
         order = dict(DON, pieces=[dict(p, id=4) for p in DON["pieces"]])
         self.file("numeric.json", order)
+        self.configure_plan()
         for key, value in LIMITS.items():
             self.p("#" + key).fill(str(value))
         self.solve()
@@ -627,6 +697,7 @@ class CuttingBrowser(unittest.TestCase):
     def test_auto_single_size_and_files(self):
         self.p("#samples").select_option("dev3-105-pcs.json")
         expect(self.p("#filename")).to_have_text("dev3-105-pcs")
+        self.configure_plan()
         self.p("#rotation").select_option("fixed")
         self.p("input[value=marker]").check()
         self.p("#max_sets").fill("4")
@@ -653,7 +724,11 @@ class CuttingBrowser(unittest.TestCase):
         expect(self.p(".select-file")).to_have_text(["first.json", "second.json"])
         expect(self.p("#state")).to_have_text("Sẵn sàng")
         self.p("#selectAll").check()
+        self.configure_plan()
+        self.p("#configBox > summary").click()
+        expect(self.p("#seconds")).to_be_hidden()
         self.solve()
+        self.assertEqual([request["seconds"] for request in self.requests], [1, 1])
         expect(self.p("#state")).to_have_text("Đúng đơn")
         expect(self.p(".select-file").first).to_contain_text("%")
         expect(self.p("#batch")).to_contain_text("2 hợp lệ")
@@ -671,7 +746,7 @@ class CuttingBrowser(unittest.TestCase):
                 self.assertTrue(check(request["input"], json.loads(z.read(name)))["valid"])
         self.shot("batch")
         self.p(".select-file").first.click()
-        self.p("#seconds").fill("20")
+        self.configure_plan(seconds=20)
         self.p("#run").click()
         self.p("#stop").click()
         expect(self.p("#stop")).to_be_hidden()

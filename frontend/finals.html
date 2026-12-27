@@ -55,51 +55,61 @@
             <button type="button" class="link verify-link" id="verifyOpen" hidden><span data-icon="shield"></span>Kiểm tra tệp kết quả JSON…</button>
             <input type="file" id="verifyPick" accept="application/json,.json" hidden>
           </section>
-          <section class="panel-section">
-            <h2>Cách tính</h2>
-            <div class="segments" role="radiogroup" aria-label="Chế độ tính">
-              <label><input name="task" type="radio" value="order" checked><span>Toàn đơn</span></label>
-              <label><input name="task" type="radio" value="marker"><span>Một sơ đồ</span></label>
-            </div>
-            <div id="mixOptions" hidden>
-              <label class="check switch-row"><span>Nhập số bộ từng cỡ</span><input type="checkbox" class="switch" id="manualMix"></label>
-              <div class="sizes" id="mix" hidden></div>
-              <p class="note" id="mixHelp">Máy sẽ gợi ý số bộ từng cỡ và giác một lớp.</p>
-              <div id="mixSuggest" hidden>
-                <div class="sizes" id="mixSuggested"></div>
-                <button type="button" class="link" id="useSuggested">Nhập tay từ số này</button>
+          <details id="configBox">
+            <summary>
+              <strong><span data-icon="settings"></span>Cấu hình</strong>
+              <span id="configSummary">Toàn đơn · Tự do · 60 giây</span>
+            </summary>
+            <section class="panel-section">
+              <h2>Cách tính</h2>
+              <div class="segments" role="radiogroup" aria-label="Chế độ tính">
+                <label><input name="task" type="radio" value="order" checked><span>Toàn đơn</span></label>
+                <label><input name="task" type="radio" value="marker"><span>Một sơ đồ</span></label>
               </div>
-            </div>
-            <div class="field">
-              <span id="directionLabel">Chiều hướng giác</span>
-              <div class="directions" id="directions" role="radiogroup" aria-labelledby="directionLabel"></div>
-              <select id="rotation" class="sr" tabindex="-1" aria-hidden="true">
-                <option value="free">Tự do · 0° hoặc 180°</option>
-                <option value="set">Mỗi bộ một chiều</option>
-                <option value="fixed">Tất cả một chiều · 0°</option>
-                <option value="any" disabled>Xoay mọi góc · ngoài đề</option>
-              </select>
-            </div>
-          </section>
-          <section class="panel-section">
-            <div class="row"><h2>Giới hạn</h2><div class="spacer"></div><button class="link" id="clearLimits" type="button">Đặt lại</button></div>
-            <label class="pair"><span>Số lớp tối đa / bàn</span><input type="number" id="max_layers" min="1" step="1" placeholder="Tự động"></label>
-            <label class="pair"><span>Số bộ tối đa / sơ đồ</span><input type="number" id="max_sets" min="1" step="1" placeholder="Tự động"></label>
-            <label class="pair"><span>Dài bàn cắt (mm)</span><input type="number" id="max_length_mm" min="0" step="any" data-step="100" placeholder="Tự động"></label>
-            <p class="note" id="limitNote">Để trống từng ô để nhận đề xuất.</p>
-          </section>
+              <div id="mixOptions" hidden>
+                <label class="check switch-row"><span>Nhập số bộ từng cỡ</span><input type="checkbox" class="switch" id="manualMix"></label>
+                <div class="sizes" id="mix" hidden></div>
+                <p class="note" id="mixHelp">Máy sẽ gợi ý số bộ từng cỡ và giác một lớp.</p>
+                <div id="mixSuggest" hidden>
+                  <div class="sizes" id="mixSuggested"></div>
+                  <button type="button" class="link" id="useSuggested">Nhập tay từ số này</button>
+                </div>
+              </div>
+              <div class="field">
+                <span id="directionLabel">Chiều hướng giác</span>
+                <div class="directions" id="directions" role="radiogroup" aria-labelledby="directionLabel"></div>
+                <select id="rotation" class="sr" tabindex="-1" aria-hidden="true">
+                  <option value="free">Tự do · 0° hoặc 180°</option>
+                  <option value="set">Mỗi bộ một chiều</option>
+                  <option value="fixed">Tất cả một chiều · 0°</option>
+                  <option value="any" disabled>Xoay mọi góc · ngoài đề</option>
+                </select>
+              </div>
+            </section>
+            <section class="panel-section">
+              <div class="row"><h2>Giới hạn</h2><div class="spacer"></div><button class="link" id="clearLimits" type="button">Đặt lại</button></div>
+              <label class="pair"><span>Số lớp tối đa / bàn</span><input type="number" id="max_layers" min="1" step="1" placeholder="Tự động"></label>
+              <label class="pair"><span>Số bộ tối đa / sơ đồ</span><input type="number" id="max_sets" min="1" step="1" placeholder="Tự động"></label>
+              <label class="pair"><span>Dài bàn cắt (mm)</span><input type="number" id="max_length_mm" min="0" step="any" data-step="100" placeholder="Tự động"></label>
+              <p class="note" id="limitNote">Để trống từng ô để nhận đề xuất.</p>
+            </section>
+            <section class="panel-section">
+              <div class="run-fields">
+                <label class="field">Thời gian (giây)<input id="seconds" type="number" value="60" min="1" step="1" data-step="5" required></label>
+                <div class="presets" id="presets" role="group" aria-label="Chọn nhanh thời gian">
+                  <button type="button" data-seconds="15">15 s</button>
+                  <button type="button" data-seconds="60">1 phút</button>
+                  <button type="button" data-seconds="300">5 phút</button>
+                </div>
+              </div>
+              <label class="pair"><span>Thiết bị</span>
+                <select id="device"><option value="cpu">CPU</option><option value="gpu" disabled>GPU</option></select>
+              </label>
+            </section>
+          </details>
         </div>
         <section class="panel-section run-section">
-          <div class="run-fields">
-            <label class="field">Thời gian (giây)<input id="seconds" type="number" value="60" min="1" step="1" data-step="5" required></label>
-            <div class="presets" id="presets" role="group" aria-label="Chọn nhanh thời gian">
-              <button type="button" data-seconds="15">15 s</button>
-              <button type="button" data-seconds="60">1 phút</button>
-              <button type="button" data-seconds="300">5 phút</button>
-            </div>
-          </div>
           <p class="time-hint" id="timeHint" hidden></p>
-          <select id="device" class="sr" tabindex="-1" aria-hidden="true"><option value="cpu">CPU</option><option value="gpu" disabled>GPU</option></select>
           <button class="primary" id="run" type="submit" data-tip="Bắt đầu tính" data-keys="Ctrl Enter" disabled><span data-icon="play"></span><span id="runLabel">Lập kế hoạch</span></button>
           <button id="stop" type="button" hidden><span data-icon="stop"></span>Dừng tối ưu</button>
           <p class="note" id="progressText" hidden></p>
@@ -206,7 +216,6 @@
 
         <div id="result" role="tabpanel" hidden>
           <div class="choices" id="choices" role="group" aria-label="Phương án cắt"></div>
-          <section id="metrics" class="metrics" aria-label="Chỉ tiêu phương án"></section>
           <section class="card marker-card" id="markerCard">
             <div class="card-head">
               <select id="marker" aria-label="Chọn sơ đồ"></select>
@@ -215,7 +224,6 @@
               <span id="setsOk" class="status good"></span>
               <button id="edit" class="compact"><span data-icon="edit"></span>Chỉnh tay</button>
             </div>
-            <div class="marker-tabs" id="markerTabs" role="group" aria-label="Các sơ đồ" hidden></div>
             <div class="stage">
               <div class="ruler" id="ruler" aria-hidden="true"></div>
               <div id="view" class="view"></div>
@@ -230,6 +238,7 @@
                 <button class="plain icon" id="fullscreen" aria-label="Xem toàn màn hình" title="Xem toàn màn hình"><span data-icon="expand"></span></button>
               </div>
             </div>
+            <div class="marker-tabs" id="markerTabs" role="group" aria-label="Các sơ đồ" hidden></div>
             <div class="spreads" id="spreads" aria-label="Các bàn trải"></div>
             <div class="card-foot">
               <select id="showSet" aria-label="Làm nổi bật một bộ"></select>

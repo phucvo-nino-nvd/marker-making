@@ -17,6 +17,7 @@ const rotationLabels = {
 const rotationOf = (f, candidate = getCandidate(f)) => candidate?.rotation || f.config?.rotation;
 const isAny = f => !!f?.plan && rotationOf(f) === "any";
 const paths = {
+  settings: "M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0",
   upload: "M4 15v5h16v-5M12 16V3M6 9l6-6 6 6",
   download: "M4 15v5h16v-5M12 3v13M6 10l6 6 6-6",
   folder: "M2.5 5h7l2 2h10v12h-19zM3 10h18",
@@ -323,13 +324,22 @@ const fieldRules = {
   max_sets: "Số bộ tối đa phải là số nguyên từ 1 trở lên.",
   max_length_mm: "Chiều dài bàn cắt phải là số lớn hơn 0."
 };
+function clearInvalidOption() {
+  $("configBox").querySelector("[aria-invalid]")?.removeAttribute("aria-invalid");
+}
+function invalidOption(field, text) {
+  clearInvalidOption();
+  $("configBox").open = true;
+  field.setAttribute("aria-invalid", "true");
+  field.focus({ preventScroll: true });
+  field.scrollIntoView({ block: "center" });
+  throw Error(text);
+}
 function checkFields() {
   for (const id of ["seconds", ...limitKeys]) {
     const input = $(id);
     if (input.checkValidity()) continue;
-    input.setAttribute("aria-invalid", "true");
-    input.focus();
-    throw Error(fieldRules[id] || `Thời gian phải là số nguyên từ 1 đến ${fmt(info.max_seconds)} giây.`);
+    invalidOption(input, fieldRules[id] || `Thời gian phải là số nguyên từ 1 đến ${fmt(info.max_seconds)} giây.`);
   }
 }
 function readOptions() {
@@ -338,7 +348,7 @@ function readOptions() {
   for (const key of limitKeys) {
     const input = $(key);
     if (!input.value) continue;
-    if (!(input.valueAsNumber > 0)) throw Error("Giới hạn nhập tay phải lớn hơn 0.");
+    if (!(input.valueAsNumber > 0)) invalidOption(input, "Giới hạn nhập tay phải lớn hơn 0.");
     limits[key] = input.valueAsNumber;
   }
   const options = {
@@ -349,31 +359,38 @@ function readOptions() {
     const mix = {};
     for (const size of sizes) {
       const field = $("mix" + size);
-      if (!field.checkValidity()) {
-        field.setAttribute("aria-invalid", "true");
-        field.focus();
-        throw Error(`Số bộ cỡ ${size} phải là số nguyên không âm.`);
-      }
+      if (!field.checkValidity()) invalidOption(field, `Số bộ cỡ ${size} phải là số nguyên không âm.`);
       mix[size] = field.valueAsNumber || 0;
     }
-    if (!count(mix)) throw Error("Nhập ít nhất một bộ trên sơ đồ.");
-    if (count(mix) > limits.max_sets) throw Error("Tổng số bộ vượt giới hạn trên một sơ đồ.");
+    if (!count(mix)) invalidOption($("mix").querySelector("input:enabled") || $("manualMix"), "Nhập ít nhất một bộ trên sơ đồ.");
+    if (count(mix) > limits.max_sets) invalidOption($("max_sets"), "Tổng số bộ vượt giới hạn trên một sơ đồ.");
     options.mix = mix;
   }
   return options;
 }
 
+// Make room for the fields inside the sidebar without scrolling the drawing.
+$("configBox").ontoggle = ({ currentTarget: box }) => {
+  if (!box.open || box.querySelector("[aria-invalid]")) return;
+  const pane = box.parentElement;
+  const bounds = pane.getBoundingClientRect();
+  const config = box.getBoundingClientRect();
+  if (config.bottom > bounds.bottom) pane.scrollTop += config.top - bounds.top;
+};
 function renderOptions() {
   const marker = task() === "marker";
   const selected = selectedFiles();
   const busy = selected.filter(active);
   const manual = marker && $("manualMix").checked;
+  const direction = rotationLabels[$("rotation").value].split(" · ")[0];
+  const duration = $("seconds").validity.valid ? `${$("seconds").value} giây` : "Kiểm tra thời gian";
+  $("configSummary").textContent = [marker ? "Một sơ đồ" : "Toàn đơn", direction, duration].join(" · ");
   $("mixOptions").hidden = !marker;
   for (const button of $("presets").children) {
     button.setAttribute("aria-pressed", button.dataset.seconds === $("seconds").value);
     button.disabled = +button.dataset.seconds > info.max_seconds;
   }
-  message("timeHint", $("seconds").valueAsNumber < 8 ? "Thời gian ngắn có thể làm giảm số phương án tìm được." : "");
+  message("timeHint", $("seconds").validity.valid && $("seconds").valueAsNumber < 8 ? "Thời gian ngắn có thể làm giảm số phương án tìm được." : "");
   $("mix").hidden = !manual;
   for (const input of $("mix").querySelectorAll("input")) {
     input.disabled = !manual || !current?.input.pieces.some(p => p.size === input.id.slice(3));
@@ -416,7 +433,7 @@ function showRecommendations() {
 }
 $("options").onchange = renderOptions;
 $("options").oninput = e => {
-  e.target.removeAttribute("aria-invalid");
+  clearInvalidOption();
   // Clear the message while typing. Clearing it on blur would move the button mid-click.
   message("optionError");
   if (limitKeys.includes(e.target.id) || e.target.id.startsWith("mix")) showRecommendations();
@@ -424,16 +441,19 @@ $("options").oninput = e => {
 };
 $("presets").onclick = e => {
   if (!e.target.dataset.seconds) return;
+  clearInvalidOption();
   $("seconds").value = e.target.dataset.seconds;
   renderOptions();
 };
 $("useSuggested").onclick = () => {
+  clearInvalidOption();
   const mix = getCandidate(current).score.markers[0].mix;
   $("manualMix").checked = true;
   for (const s of sizes) $("mix" + s).value = mix[s] || 0;
   renderOptions();
 };
 $("clearLimits").onclick = () => {
+  clearInvalidOption();
   for (const key of limitKeys) $(key).value = "";
   showRecommendations();
   message("optionError");
@@ -558,7 +578,6 @@ $("options").onsubmit = async e => {
   let options;
   try { options = readOptions(); } catch (err) {
     message("optionError", err.message);
-    $("options").querySelector("[aria-invalid]")?.scrollIntoView({ block: "center" });
     return;
   }
   if (options.task === "marker" && (selected.length !== 1 || selected[0] !== current)) {
@@ -801,61 +820,36 @@ function renderChoices(f) {
   // A plan outside the brief never counts as the best of plans within it.
   const comparable = f.custom && (f.custom.rotation || f.config.rotation) === f.config.rotation;
   const best = comparable && f.custom.score.utilization_pct > f.plan.candidates[f.plan.best].score.utilization_pct ? -1 : f.plan.best;
-  const top = index => index === best;
-  const lead = (best === -1 ? f.custom : f.plan.candidates[best]).score;
-  $("choices").hidden = options.length < 2;
-  $("choices").innerHTML = options.map(([c, index]) =>
-    `<button class="choice${top(index) ? " top" : ""}" data-choice="${index}" aria-pressed="${f.choice === index}">
-      <span class="row">${choiceLabel(f, index)}
-        ${top(index) ? `<span class="best">${icon("check")}Cao nhất</span>` :
-          `<small class="delta">${fmt(c.score.utilization_pct - lead.utilization_pct, 2)} điểm</small>`}
-      </span>
-      <span class="row"><strong>${pct(c.score.utilization_pct)}</strong><small>${meters(c.score.length_mm)}</small></span>
-      <span class="meter"><i style="width:${c.score.utilization_pct}%"></i></span>
-    </button>`).join("");
+  const choices = $("choices");
+  const focused = choices.contains(document.activeElement) ? document.activeElement.dataset.choice : null;
+  choices.innerHTML = options.map(([candidate, index]) => {
+    const score = candidate.score;
+    const efficiency = fmt(score.utilization_pct, 3) + "%";
+    const length = meters(score.length_mm);
+    const label = choiceLabel(f, index);
+    const caption = options.length === 1 ? "value-caption" : "sr";
+    const values = `<span class="choice-values">
+      <strong><span class="${caption}">Hiệu suất </span>${efficiency}</strong>
+      <span><span class="${caption}">Tổng vải </span>${length}</span>
+    </span>`;
+    if (options.length === 1) {
+      return `<div class="choice single"><span>${label}</span>${values}</div>`;
+    }
+    const highlight = index === best ? `<span class="best">${icon("check")}<span>Cao nhất</span></span>` : "";
+    return `<button class="choice" type="button" data-choice="${index}" aria-pressed="${f.choice === index}">
+      <span class="choice-label">${label}${highlight}</span>${values}
+    </button>`;
+  }).join("");
+  if (focused != null) choices.querySelector(`[data-choice="${focused}"]`)?.focus({ preventScroll: true });
 }
 $("choices").onclick = e => {
   const button = e.target.closest("[data-choice]");
-  if (!button) return;
+  if (!button || current.choice === Number(button.dataset.choice)) return;
   current.choice = Number(button.dataset.choice);
   if (active(current)) current.job.picked = current.choice;
   current.marker = 0;
   renderPlan();
 };
-
-function metrics(f, candidate) {
-  const s = candidate.score;
-  const elapsed = candidate.elapsed ?? f.elapsed;
-  const ring = 194.8;
-  return `<div class="metric main">
-      <svg class="gauge" viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="31"/>
-        <circle class="arc" cx="36" cy="36" r="31" transform="rotate(-90 36 36)" stroke-dasharray="${ring}" stroke-dashoffset="${ring * (1 - (metrics.last ?? 0) / 100)}"/></svg>
-      <span>Hiệu suất sử dụng vải</span><strong data-count="${s.utilization_pct}">${fmt(s.utilization_pct, 3)} <small>%</small></strong></div>` + [
-    ["fabric", "Tổng vải", fmt(s.length_mm / 1000, 3), "m"],
-    ["ruler", "Định mức", fmt(s.average_m, 4), "m/sp"],
-    ["waste", "Vải thừa", fmt(s.waste_m, 3), "m"],
-    ["layers", "Sơ đồ", fmt(s.marker_count), "sơ đồ"],
-    ["table", "Bàn trải", fmt(s.spread_count), "bàn"],
-    ["clock", "Xử lý", fmt(elapsed / 60, 3), "phút"]
-  ].map(([glyph, name, value, unit]) =>
-    `<div class="metric"><span>${icon(glyph)}${name}</span><strong>${value} <small>${unit}</small></strong></div>`
-  ).join("");
-}
-// Count the headline from the previous plan to this one so the change is visible.
-function animateMetrics(score) {
-  const from = metrics.last ?? 0, to = score.utilization_pct;
-  metrics.last = to;
-  const arc = $("metrics").querySelector(".arc"), node = $("metrics").querySelector("[data-count]").firstChild;
-  requestAnimationFrame(() => { arc.style.strokeDashoffset = 194.8 * (1 - to / 100); });
-  if (calm() || Math.abs(from - to) < .0005) return;
-  const start = performance.now();
-  (function step(now) {
-    const k = Math.min(1, (now - start) / 650), eased = 1 - (1 - k) ** 3;
-    if (!node.isConnected) return;
-    node.textContent = fmt(from + (to - from) * eased, 3) + " ";
-    if (k < 1) requestAnimationFrame(step);
-  })(start);
-}
 
 // What the independent checker measured on this result, in the order of the brief.
 function checkItems(input, result, score, { rotation, limits, manual, marker }) {
@@ -1062,8 +1056,6 @@ function renderPlan() {
   renderChoices(f);
   renderSubtitle();
   showRecommendations();
-  $("metrics").innerHTML = metrics(f, candidate);
-  animateMetrics(score);
   $("tableTitle").textContent = f.config.task === "order" ? "Kế hoạch cắt" : "Phối cỡ một lớp";
   $("first").textContent = `Có kết quả đầu tiên sau ${fmt(f.first, 2)} giây`;
   $("table").innerHTML = planTable(score, f.marker, f.config.task === "order" ? f.input.order : null);
