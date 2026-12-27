@@ -2,6 +2,7 @@
 __pycache__/
 runs/
 solver/cutting/native/*.so
+solver/cutting/native-rs/target/
 solver/target/
 solver/target-static/
 solver/bin/

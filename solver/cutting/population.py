@@ -17,13 +17,13 @@ import time
 import numpy as np
 
 from . import device
-from .native import LIB_DIR, native_available
+from .native import LIB_DIR, POPULATION_LIB, native_available
 
 SCALE = 2048
 
 
 def population_available():
-    return native_available() and (LIB_DIR / "libpopulation.so").is_file()
+    return native_available() and POPULATION_LIB.is_file()
 
 
 @lru_cache(maxsize=2)
@@ -284,7 +284,7 @@ class _BasePopulation:
         if not 32 <= rows <= 512 or rows%32 or restart<1:
             raise ValueError("Invalid grid or restart interval")
         if population_available():
-            self.lib = _library(LIB_DIR/"libpopulation.so")
+            self.lib = _library(POPULATION_LIB)
             self.ptr = self.lib.pop_create(native.ptr, rows)
 
     def close(self):
@@ -517,7 +517,7 @@ class Fragments:
 @lru_cache(maxsize=1)
 def _decoder():
     p,i=ct.c_void_p,ct.c_int
-    lib=ct.CDLL(str(LIB_DIR/"libpopulation.so"))
+    lib=ct.CDLL(str(POPULATION_LIB))
     lib.repair_batch.argtypes=[p,i,i,i,p,p,p,p,p]
     lib.repair_batch.restype=i
     lib.repair_launch.argtypes=lib.repair_batch.argtypes+[p,p]

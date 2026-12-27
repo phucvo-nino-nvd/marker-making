@@ -9,7 +9,15 @@ from functools import lru_cache
 from pathlib import Path
 
 LIB_DIR = Path(os.getenv("CUTTING_LIB_DIR", Path(__file__).resolve().parent)).resolve()
-LIB = LIB_DIR / "libcutting.so"
+BACKEND = os.getenv("CUTTING_BACKEND", "cpp")
+if BACKEND not in ("cpp", "rust"):
+    raise ValueError("CUTTING_BACKEND must be cpp or rust")
+# pop_create borrows the object owned by iu_create. Never pass one backend's
+# opaque pointer to the other, even if stale libraries exist side by side.
+LIB = LIB_DIR / ("libcutting_rust.so" if BACKEND == "rust" else "libcutting.so")
+POPULATION_LIB = LIB if BACKEND == "rust" else LIB_DIR / "libpopulation.so"
+if BACKEND == "rust" and not LIB.is_file():
+    raise RuntimeError(f"Missing {LIB}. Run CUTTING_BACKEND=rust ./script/native/build.sh")
 
 
 @lru_cache(maxsize=2)
