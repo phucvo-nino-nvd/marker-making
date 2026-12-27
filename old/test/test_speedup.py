@@ -12,6 +12,27 @@ from old.solve import v27_command
 
 
 class Launcher(unittest.TestCase):
+    def test_pair_isolation(self):
+        with patch.dict(os.environ, {"IU_C_ROT_CACHE": "1", "IU_CUDA_LAUNCHER": "rust"}):
+            for first, second, flag in (("cpu", "cpu-rot", "IU_C_ROT_CACHE"),
+                                        ("hybrid", "hybrid-rust", "IU_CUDA_LAUNCHER")):
+                a, b = [speedup.settings(speedup.MODES[name]) for name in (first, second)]
+                self.assertEqual({k for k in a if a[k] != b[k]}, {flag})
+                self.assertEqual(a[flag], "0" if first == "cpu" else "cpp")
+                self.assertEqual(b[flag], "1" if first == "cpu" else "rust")
+
+    def test_manifest_is_repeatable_and_excludes_profile_inputs(self):
+        fit, available = pgo.split()
+        choose = speedup.evaluation_files
+        subset = choose(available, 100, 941)
+        self.assertEqual(len(set(subset)), 100)
+        self.assertFalse(set(fit) & set(subset))
+        self.assertEqual(subset, choose(available[::-1], 100, 941))
+        self.assertNotEqual(subset, choose(available, 100, 223))
+        self.assertEqual(choose(available, 20, None), available[::len(available)//20][:20])
+        with self.assertRaises(ValueError):
+            choose(available, len(available)+1, None)
+
     def test_isolation_and_binary_selection(self):
         with patch.dict(os.environ, {"IU_CUDA": "1", "IU_CUDA_CACHE": "1", "IU_C_RUST": "1",
                                     "IU_FAST_CHECK": "1", "CARGO_BUILD_TARGET": "stale",
@@ -83,7 +104,7 @@ class Launcher(unittest.TestCase):
 
     def test_orders_pass_selected_binary_and_flags(self):
         with TemporaryDirectory() as tmp:
-            for label in ("baseline", "avx", "cpu", "pgo"):
+            for label in ("baseline", "avx", "cpu", "cpu-rot", "pgo"):
                 output = Path(tmp) / label
                 args = ["speedup", "orders", label, "--output", str(output)]
                 binary = Path(sys.executable)
@@ -97,7 +118,8 @@ class Launcher(unittest.TestCase):
                 env = run.call_args.kwargs["env"]
                 self.assertEqual(env["IU_NEST_BIN"], str(binary))
                 self.assertEqual(env["IU_C_RUST"], str(int(label != "baseline")))
-                self.assertEqual(env["IU_FAST_CHECK"], str(int(label in ("cpu", "pgo"))))
+                self.assertEqual(env["IU_FAST_CHECK"], str(int(label in ("cpu", "cpu-rot", "pgo"))))
+                self.assertEqual(env["IU_C_ROT_CACHE"], str(int(label == "cpu-rot")))
                 self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "")
                 self.assertTrue(json.loads((output / "speedup.json").read_text())["completed"])
 

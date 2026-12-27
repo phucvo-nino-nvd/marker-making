@@ -5,6 +5,7 @@ mod edge;
 mod error;
 mod point;
 mod rect;
+mod rotation_cache;
 mod simple_polygon;
 mod vertex_avx;
 
@@ -18,6 +19,8 @@ pub use error::GeometryError;
 pub use point::Point;
 #[doc(inline)]
 pub use rect::Rect;
+#[doc(hidden)]
+pub use rotation_cache::RotationCache;
 #[doc(inline)]
 pub use simple_polygon::SPolygon;
 pub(crate) use simple_polygon::ray_crosses;

@@ -1,4 +1,4 @@
-"""Run the 11 cutting orders by default, or use 'train' for fixed sheets."""
+"""Run final orders by default, 'train' for sheets, or 'native' for CPU parity."""
 import argparse
 import csv
 import glob
@@ -76,6 +76,10 @@ def select():
 
 def solve(path,cpus):
     start=clock()
+    measure = os.getenv("IU_ORDER_TIMINGS") == "1"
+    # Workers own distinct counters. Summed lane times overlap and must not
+    # be added to wall time. Capture subprocess wait separately from Python.
+    lanes = [Counter() for _ in cpus] if measure else None
     folder=home/path.stem
     folder.mkdir(exist_ok=True)
     data=read(path)
@@ -95,6 +99,7 @@ def solve(path,cpus):
     assert len(jobs)==16
     def lane(i):
         mix,target=jobs[i]
+        metrics = lanes[i] if measure else None
         piece_map={str(j):p for j,p in enumerate(data['pieces']) if p['size'] in mix}
         problem=dict(W=data['W'],pieces=[dict(p,id=j) for j,p in piece_map.items()])
         ideal=sum(chk.unit[s] for s in mix)/data['W']
@@ -108,6 +113,9 @@ def solve(path,cpus):
         with (work/'log.txt').open('w') as log:
             while clock()<start+84:
                 trial+=1
+                if measure:
+                    tick = time.perf_counter()
+                    metrics['trials'] += 1
                 problem['L']=target*ideal/goal
                 inp=work/f'{trial}.json'
                 out=work/f'{trial}.out'
@@ -116,9 +124,16 @@ def solve(path,cpus):
                 if sec<2:break
                 args=['taskset','-c',str(cpus[i]),str(binary),str(inp),str(out),'--threads','1','--seed','223','--blocks','1','--rot-step','180','--time-limit',str(sec)]
                 print('trial',trial,mix,target,goal,sec,file=log,flush=True)
+                if measure:
+                    launched = time.perf_counter()
+                    metrics['prepare_s'] += launched - tick
                 try:
                     rc=subprocess.run(args,timeout=min(sec+.4,start+87.8-clock()),stdout=log,stderr=subprocess.STDOUT).returncode
                 except subprocess.TimeoutExpired: rc=124
+                if measure:
+                    returned = time.perf_counter()
+                    metrics['subprocess_s'] += returned - launched
+                    metrics['nonzero_exit'] += int(rc != 0)
                 n=0
                 if out.exists():
                     original=read(out)['placements']
@@ -130,7 +145,13 @@ def solve(path,cpus):
                         places.append(dict(marker_id=1,piece_id=p['id'],size=p['size'],set_id=sid,vertices=r['vertices']))
                     if places:
                         counts=Counter(s for _,s in ids)
+                        if measure:
+                            checking = time.perf_counter()
+                            metrics['convert_s'] += checking - returned
                         score=chk.check(dict(markers=[dict(marker_id=1,spreads=[1])],placements=places),mix=dict(counts))
+                        if measure:
+                            metrics['candidate_check_s'] += time.perf_counter() - checking
+                            metrics['valid_candidates'] += int(score['valid'])
                         if score['valid']:
                             n=counts[next(iter(mix))]
                             key=tuple(counts[s] for s in SIZES)
@@ -148,10 +169,14 @@ def solve(path,cpus):
                 goal=min(.986,lb+min(.055,.5*(ub-lb))) if n>=target or lb>.4 else max(.34,goal-.06)
         return best
     pool={}
+    if measure:
+        search_start = time.perf_counter()
     with ThreadPoolExecutor(max_workers=16) as executor:
         for group in executor.map(lane,range(16)):
             for k,v in group.items():
                 if k not in pool or v[0]<pool[k][0]:pool[k]=v
+    if measure:
+        milp_start = time.perf_counter()
     counts=np.array(list(pool)).T
     c=np.array([p[0] for p in pool.values()])
     solution=milp(c=c,integrality=1,constraints=LinearConstraint(counts,demand,demand),options={'time_limit':.6,'threads':1,'mip_rel_gap':0.0})
@@ -166,12 +191,20 @@ def solve(path,cpus):
         placements.extend(dict(r,marker_id=mid) for r in rows)
         sources.append(dict(marker_id=mid,source=origin,mix=k,layers=int(h),length=length))
     result=dict(markers=markers,placements=placements)
+    if measure:
+        final_start = time.perf_counter()
     # Never promote cached candidate geometry to a final result in fast mode.
     total=(Checker(data,cache=False) if fast_check else chk).check(result)
+    if measure:
+        final_end = time.perf_counter()
     if not total['valid']:
         raise AssertionError(total['errors'])
     save(folder/'result.json',result)
     desc=dict(file=path.name,candidates=len(pool),inputs=digest(path),sources=sources,seconds=clock()-start)
+    if measure:
+        desc["timings"] = dict(search_wall_s=milp_start-search_start,
+                               milp_and_assembly_s=final_start-milp_start,
+                               final_check_s=final_end-final_start, lanes=lanes)
     assert desc['seconds']<=90
     save(folder/'record.json',desc)
     return desc
@@ -218,7 +251,7 @@ def run_orders(argv):
     warnings.filterwarnings("ignore", message="Unrecognized options detected.*")
     parser = argparse.ArgumentParser(
         description="Run the 11 orders on 16 physical CPU cores (0 mm).",
-        epilog="For fixed sheets (1 mm), run python bench.py train --help.")
+        epilog="For fixed sheets use bench.py train --help. For C++/Rust use bench.py native --help.")
 
     parser.add_argument('--output',type=Path,default=home)
     mode = parser.add_mutually_exclusive_group()
@@ -254,6 +287,8 @@ def run_orders(argv):
                 binary=digest(binary),runner=digest(Path(__file__)),checker=digest(REPO/'checker.py'))
     if os.environ.get('IU_FAST_CHECK')=='1':
         config['candidate_checker']='FastChecker'
+    config['rotation_cache_requested'] = os.getenv("IU_C_ROT_CACHE") == "1"
+    config['order_timings'] = os.getenv("IU_ORDER_TIMINGS") == "1"
     save(home/'config.json',config)
     for path in sorted((root/'data/orders').glob('*.json')):
         print(now(),path.name,flush=True)
@@ -399,10 +434,13 @@ def train(argv=None, *, inputs=None, output_dir=None, build=solver_command, time
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    if args and args[0] == "native":
+        from solver.cutting.native.compare import main as compare
+        return compare(args[1:])
     if _sheet_args(args):
         return train(args[1:] if args[0] == "train" else args)
     return run_orders(args[1:] if args and args[0] == "orders" else args)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
