@@ -1,0 +1,2 @@
+# bench11 --verify-archive compares the exact input bytes with docs/orders.
+data/orders/*.json text eol=lf

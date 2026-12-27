@@ -61,20 +61,52 @@ __device__ int variation(int profile, int width, const Interval *gaps, const int
         return 14 * voids;
     return 9 * voids + 26 * fragments;
 }
+#ifdef IU_CUDA_CACHE
+// PR #1 "cache". launch.cpp limits batches to 2048 rows and checks that
+// each section in a form writes a different row. Only probes use the cache.
+struct RowIndex {
+    int counts[2048];
+    unsigned tail[2048];
+    int previous[2048];
+
+    __device__ void refresh(const Interval *gaps, const int *lengths, int stride, int row) {
+        int n = lengths[row];
+        counts[row] = n;
+        Interval last = n ? gaps[(n - 1) * stride + row] : Interval{0, 0};
+        tail[row] = unsigned(last.l) | (unsigned(last.r) << 16);
+        previous[row] = n > 1 ? int(gaps[(n - 2) * stride + row].r) : -1;
+    }
+};
+#else
+struct RowIndex {
+    const int *counts;
+};
+#endif
 // At a fixed ordinate each slab must lie inside a single free interval.
 // A violated constraint jumps to the left boundary of the next usable
 // gap. Earlier probes then have to be satisfied again at the new x.
-__device__ int start_at(const Interval *__restrict__ base, int stride, int count, Section s, int x) {
+__device__ int start_at(const Interval *__restrict__ base, int stride, const RowIndex &rows, int u,
+                        Section s, int x) {
+    int count = rows.counts[u];
     if (!count)
         return reject;
     const int end = x + s.r;
     const int length = int(s.r) - s.l;
+#ifdef IU_CUDA_CACHE
+    unsigned packed = rows.tail[u];
+    Interval a = {uint16_t(packed), uint16_t(packed >> 16)};
+#else
     Interval a = base[stride * (count - 1)];
+#endif
     if (end > a.r)
         return reject;
     if (x + s.l >= a.l)
         return x;
+#ifdef IU_CUDA_CACHE
+    if (count == 1 || rows.previous[u] < end)
+#else
     if (count == 1 || base[stride * (count - 2)].r < end)
+#endif
         return int(a.r) - a.l >= length ? int(a.l) - s.l : reject;
     int lo = 0, hi = count - 1;
     while (lo < hi) {
@@ -150,6 +182,15 @@ extern "C" __global__ void fill_slots(SlotBatch p, Plan w, int first, int end) {
     Interval *gaps = w.gaps + b * p.rows * p.capacity;
     int *counts = w.length + b * p.rows;
     uint32_t *lower = w.lower + b * p.rotations * p.rows;
+#ifdef IU_CUDA_CACHE
+    // Each launch resumes a batch from global memory, including first > 0.
+    __shared__ RowIndex rows;
+    for (int row = t; row < p.rows; row += threads)
+        rows.refresh(gaps, counts, p.rows, row);
+    __syncthreads();
+#else
+    const RowIndex rows{counts};
+#endif
     __shared__ Key choices[threads / 32];
     __shared__ int failed;
     __shared__ int saturated;
@@ -205,8 +246,8 @@ extern "C" __global__ void fill_slots(SlotBatch p, Plan w, int first, int end) {
                     Section gap = w.slices[f.start + probe + s.pocket];
                     Section left{s.l, gap.l, s.dy, 0};
                     Section right{gap.r, s.r, s.dy, 0};
-                    next = max(start_at(gaps + u, p.rows, counts[u], left, x),
-                               start_at(gaps + u, p.rows, counts[u], right, x));
+                    next = max(start_at(gaps + u, p.rows, rows, u, left, x),
+                               start_at(gaps + u, p.rows, rows, u, right, x));
                     // Taking the max can invalidate the half that did not
                     // force the jump. Recheck this slab at the new origin.
                     if (next != x) {
@@ -216,7 +257,7 @@ extern "C" __global__ void fill_slots(SlotBatch p, Plan w, int first, int end) {
                         continue;
                     }
                 } else {
-                    next = start_at(gaps + u, p.rows, counts[u], s, x);
+                    next = start_at(gaps + u, p.rows, rows, u, s, x);
                 }
                 if (next != x)
                     checked = 0;
@@ -287,6 +328,10 @@ extern "C" __global__ void fill_slots(SlotBatch p, Plan w, int first, int end) {
                 ok = split(gaps + u, p.rows, counts[u], left, x, p.capacity)
                     && split(gaps + u, p.rows, counts[u], right, x, p.capacity);
             }
+#ifdef IU_CUDA_CACHE
+            // Publish both splits of a pocket before the existing block barrier.
+            rows.refresh(gaps, counts, p.rows, u);
+#endif
             if (!ok)
                 atomicExch(&failed, 1);
         }

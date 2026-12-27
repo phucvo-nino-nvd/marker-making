@@ -73,7 +73,7 @@ def run(path, out_dir, slots, *, command=None):
     return row, row["WA"]
 
 
-def main():
+def main(*, inputs=None, output_dir=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("count", nargs="?", type=int, default=DEFAULT_FILES)
     parser.add_argument("per_job", nargs="?", type=int, default=DEFAULT_CORES_PER_JOB)
@@ -84,7 +84,7 @@ def main():
         parser.error("count and per_job must be positive")
     if args.time_limit > TIME_LIMIT:
         parser.error(f"--time-limit cannot exceed {TIME_LIMIT}s")
-    paths = sorted(glob.glob(DATA_GLOB))
+    paths = sorted(glob.glob(DATA_GLOB) if inputs is None else inputs)
     if not paths:
         parser.error(f"no inputs matched {DATA_GLOB}")
     paths = paths[:: max(1, len(paths) // count)][:count]
@@ -99,7 +99,7 @@ def main():
     slots = Queue()
     for j in range(jobs):
         slots.put(",".join(map(str, cpus[j * per_job:(j + 1) * per_job])))
-    out_dir = os.path.join(RUNS_DIR, time.strftime("%Y%m%d-%H%M%S"))
+    out_dir = output_dir or os.path.join(RUNS_DIR, time.strftime("%Y%m%d-%H%M%S"))
     os.makedirs(out_dir)
     print(f"v27: {len(paths)} files, {jobs} jobs x {per_job} cores -> {out_dir}", flush=True)
     Path(out_dir, "command.json").write_text(json.dumps(command))

@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import os
 import shutil
 import subprocess
 import tempfile
@@ -27,6 +28,19 @@ def v27_command(budget=TIME_BUDGET, seed=1, threads=2):
         raise ValueError("threads must be positive")
     if not isinstance(seed, int) or not 0 <= seed < 1 << 64:
         raise ValueError("seed must be an unsigned 64-bit integer")
+    binary = _nest_binary()
+    return [str(binary), "--time-limit", str(budget), "--seed", str(seed), "--threads", str(threads), "-v"]
+
+
+def _nest_binary():
+    # The performance runner builds isolated CPU / CUDA / PGO artifacts.
+    # Rebuilding in the default directory here would silently discard the selected one.
+    override = os.environ.get("IU_NEST_BIN")
+    if override:
+        binary = Path(override)
+        if not binary.is_absolute() or not binary.is_file() or not os.access(binary, os.X_OK):
+            raise ValueError("IU_NEST_BIN must be an absolute path to an executable")
+        return binary
     target = SOLVER_DIR / "target"
     binary = target / "release" / "nest"
     cargo = shutil.which("cargo") or Path.home() / ".cargo/bin/cargo"
@@ -35,7 +49,7 @@ def v27_command(budget=TIME_BUDGET, seed=1, threads=2):
                        cwd=SOLVER_DIR, check=True)
     elif not binary.is_file():
         raise FileNotFoundError("Install Rust/Cargo to build solver/ or provide solver/target/release/nest")
-    return [str(binary), "--time-limit", str(budget), "--seed", str(seed), "--threads", str(threads), "-v"]
+    return binary
 
 
 def solve(inp, path, budget=TIME_BUDGET, *, seed=1, threads=2):

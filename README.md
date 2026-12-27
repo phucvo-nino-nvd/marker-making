@@ -1,4 +1,18 @@
-# Resonance · 7a55fff
+# Resonance · Tăng tốc solver trên nhánh `old`
+
+[**Hướng dẫn benchmark từng cấu hình**](perf/README.md) · [Bản gốc để đối chiếu](https://github.com/phucvo-nino-nvd/marker-making/tree/08cb3c713e7f51e33fb2ea04f993a7329181cb2d)
+
+Trên Linux, sau khi cài các gói bên dưới, chạy từ gốc repo. Lệnh đầu kiểm tra 11 nghiệm lưu sẵn. Hai lệnh tiếp theo tự biên dịch rồi giải lại trên 16 lõi vật lý, tối đa 90 giây mỗi đơn, mỗi lần dùng một thư mục mới.
+
+```bash
+.venv/bin/python -B bench11.py --verify-archive
+.venv/bin/python -m perf.speedup orders baseline --output runs/base-01
+.venv/bin/python -m perf.speedup orders cpu --output runs/cpu-01
+```
+
+`cpu` bật AVX khi phần cứng hỗ trợ và tăng tốc kiểm tra sơ đồ ứng viên. Checker gốc xác nhận phương án cuối. Hướng dẫn riêng có các lệnh cho PGO, CUDA và tập train. Các cờ tăng tốc mặc định tắt khi dùng lệnh cũ.
+
+## Số liệu lưu trên nhánh gốc
 
 Nhánh `old` lưu mã solver của phiên bản `7a55fff714988fb0afad5b9d04779296296b664e`. Mã Git của thư mục `solver/` là `aa574d48e8e2ca7fa6d5f1586e5d0c8d797326cb`. Hai lượt dùng cùng mã nguồn Rust, seed 223 và khe 1 mm.
 
@@ -41,6 +55,8 @@ Lượt gốc dùng CUDA 12.8 trên A100. [Báo cáo](docs/results/report.html) 
 
 ```bash
 export CUDA_HOME=/usr/local/cuda-12.8 IU_CUDA=1
+export IU_CUDA_UUID="$(nvidia-smi -i "${GPU_INDEX:-0}" --query-gpu=uuid --format=csv,noheader)"
+export CUDA_VISIBLE_DEVICES="$IU_CUDA_UUID"
 export IU_CUDA_GATES="$PWD/runs/gpu-gates"
 mkdir -p "$IU_CUDA_GATES"
 touch "$IU_CUDA_GATES/0"

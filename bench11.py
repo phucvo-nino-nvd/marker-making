@@ -16,7 +16,7 @@ import orjson
 import numpy as np
 from scipy.optimize import milp,LinearConstraint
 warnings.filterwarnings('ignore',message='Unrecognized options detected.*')
-binary=root/'solver/target/release/nest'
+binary=Path(os.environ.get('IU_NEST_BIN') or root/'solver/target/release/nest')
 def now():
     return datetime.now(timezone.utc).isoformat()
 def save(path,data):
@@ -40,7 +40,12 @@ def solve(path,cpus):
     folder=home/path.stem
     folder.mkdir(exist_ok=True)
     data=read(path)
-    chk=Checker(data)
+    fast_check=os.environ.get('IU_FAST_CHECK')=='1'
+    if fast_check:
+        from fast_checker import FastChecker
+        chk=FastChecker(data)
+    else:
+        chk=Checker(data)
     demand=tuple(chk.order[s] for s in SIZES)
     active=[s for s in SIZES if chk.order[s]]
     jobs=[({s:1},n) for n in (1,4,7) for s in active]
@@ -122,8 +127,10 @@ def solve(path,cpus):
         placements.extend(dict(r,marker_id=mid) for r in rows)
         sources.append(dict(marker_id=mid,source=origin,mix=k,layers=int(h),length=length))
     result=dict(markers=markers,placements=placements)
-    total=chk.check(result)
-    assert total['valid'],total['errors']
+    # Never promote cached candidate geometry to a final result in fast mode.
+    total=(Checker(data,cache=False) if fast_check else chk).check(result)
+    if not total['valid']:
+        raise AssertionError(total['errors'])
     save(folder/'result.json',result)
     desc=dict(file=path.name,candidates=len(pool),inputs=digest(path),sources=sources,seconds=clock()-start)
     assert desc['seconds']<=90
@@ -182,14 +189,24 @@ if __name__=='__main__':
             parser.error('No results found in the output directory')
         print(audit())
         sys.exit()
+    if not binary.is_absolute():
+        parser.error('IU_NEST_BIN must be an absolute path')
     if not binary.is_file():
+        if os.environ.get('IU_NEST_BIN'):
+            parser.error(f'IU_NEST_BIN does not point to a file: {binary}')
         parser.error('Build solver/target/release/nest first')
     if home.exists() and any(home.iterdir()):
         parser.error('Use a new output directory for each run')
     cpus=select()
     os.sched_setaffinity(0,set(cpus))
     home.mkdir(parents=True,exist_ok=True)
-    save(home/'config.json',dict(started=now(),cpus=cpus,seed=223,budget=90,source=source_commit,binary=digest(binary),runner=digest(Path(__file__)),checker=digest(root/'final_checker.py')))
+    config=dict(started=now(),cpus=cpus,seed=223,budget=90,source=source_commit,binary=digest(binary),runner=digest(Path(__file__)),checker=digest(root/'final_checker.py'))
+    if os.environ.get('IU_NEST_BIN') or os.environ.get('IU_C_RUST')=='1' or os.environ.get('IU_FAST_CHECK')=='1':
+        config['solver_base']=config.pop('source')
+        config['avx_requested']=os.environ.get('IU_C_RUST')=='1'
+    if os.environ.get('IU_FAST_CHECK')=='1':
+        config['candidate_checker']=digest(root/'fast_checker.py')
+    save(home/'config.json',config)
     for path in sorted((root/'data/orders').glob('*.json')):
         print(now(),path.name,flush=True)
         solve(path,cpus)

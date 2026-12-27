@@ -8,7 +8,7 @@ fn run(tool: &mut Command) {
 
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(iu_cuda)");
-    for key in ["IU_CUDA", "CUDA_HOME", "CXX"] {
+    for key in ["IU_CUDA", "IU_CUDA_CACHE", "CUDA_HOME", "CXX"] {
         println!("cargo::rerun-if-env-changed={key}");
     }
     for file in ["build.rs", "cuda/model.h", "cuda/slots.h", "cuda/slots.cu", "cuda/compress.cu", "cuda/launch.cpp"] {
@@ -22,7 +22,11 @@ fn main() {
     run(Command::new(cuda.join("bin/nvcc"))
         .args(["--fatbin", "--std=c++17", "-O3", "-arch=sm_80", "cuda/compress.cu", "-o"])
         .arg(out.join("compress.fatbin")));
-    run(Command::new(cuda.join("bin/nvcc"))
+    let mut slots = Command::new(cuda.join("bin/nvcc"));
+    if env::var("IU_CUDA_CACHE").as_deref() == Ok("1") {
+        slots.arg("-DIU_CUDA_CACHE=1");
+    }
+    run(slots
         .args(["--fatbin", "--std=c++17", "-O3", "-arch=sm_80", "cuda/slots.cu", "-o"])
         .arg(out.join("slots.fatbin")));
     run(Command::new(env::var_os("CXX").unwrap_or_else(|| "c++".into()))
