@@ -506,7 +506,7 @@ fn main() -> Result<()> {
     }
     let cfg = EngineConfig { threads: args.threads, seed: args.seed, rot_step: args.rot_step, rot_rect: args.rot_rect, insert_eps: args.insert_eps, sep_samples: args.sep_samples, sep_iters: args.sep_iters, splits: args.splits, split_free: args.split_free, ..EngineConfig::default() };
     let cfg = EngineConfig {
-        sep: args.sep.unwrap_or(cfg.sep).max(1.002),
+        sep: args.sep.unwrap_or(cfg.sep).max(GAP as f32 + 0.002),
         intense_frac: args.intense / 100.0,
         explore: args.explore,
         attempt_stall: args.attempt_stall,

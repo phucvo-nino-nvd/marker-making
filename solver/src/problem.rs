@@ -5,7 +5,7 @@ use serde::Deserialize;
 use std::path::Path;
 
 /// Cutting gap required between any two pieces (mm). Fixed by the problem statement.
-pub const GAP: f64 = 1.0;
+pub const GAP: f64 = 0.0;
 
 #[derive(Debug, Clone)]
 pub enum Shape {

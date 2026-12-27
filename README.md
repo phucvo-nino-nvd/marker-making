@@ -1,21 +1,24 @@
-# Resonance · 7a55fff
+# Resonance · 11 đơn không yêu cầu khe 1 mm
 
-Nhánh `old` lưu mã solver của phiên bản `7a55fff714988fb0afad5b9d04779296296b664e`. Mã Git của thư mục `solver/` là `aa574d48e8e2ca7fa6d5f1586e5d0c8d797326cb`. Hai lượt dùng cùng mã nguồn Rust, seed 223 và khe 1 mm.
+Nhánh `old` dùng solver nền `7a55fff` với khoảng cách yêu cầu giữa hai chi tiết là **0 mm**. Trong lúc tìm kiếm, solver giữ biên số học 0,03 mm để hạn chế lỗi làm tròn. Các chi tiết phải nằm trong khổ vải và không được chồng lên nhau.
 
-| Tập | Cấu hình đã đo | Hợp lệ | Hiệu suất |
-|---|---|---|---|
-| [1.000 mẫu train](docs/results/summary.json) | 2 luồng CPU mỗi mẫu, dùng chung A100, 290 giây/mẫu | 1.000/1.000 | **85,6973%** |
-| [11 đơn test](docs/orders/verified.csv) | 16 lõi vật lý, CPU, tối đa 90 giây/đơn | 11/11 | **86,1626%** |
+| Tập | Khe yêu cầu | Cấu hình đã đo | Hợp lệ | Hiệu suất |
+|---|---:|---|---|---:|
+| [11 đơn test](docs/orders-gap0/verified.csv) | 0 mm | CPU, 16 lõi vật lý, tối đa 90 giây/đơn | 11/11 | **86,6665%** |
+| [11 đơn test](docs/orders/verified.csv) | 1 mm | CPU, 16 lõi vật lý, tối đa 90 giây/đơn | 11/11 | 86,1626% |
+| [1.000 mẫu train](docs/results/summary.json) | 1 mm | 2 luồng CPU mỗi mẫu, dùng chung A100, 290 giây/mẫu | 1.000/1.000 | 85,6973% |
+
+Cả hai lượt test dùng seed 223 và cùng 11 đơn. Khi bỏ khe 1 mm, hiệu suất gộp tăng **0,5039 điểm phần trăm**. Tổng chiều dài vải giảm từ 7.078,38 m xuống 7.037,41 m, tiết kiệm **40,97 m**. Hiệu suất tăng ở 10 đơn và giảm nhẹ ở `IN51`. Xem [so sánh từng đơn](docs/orders-gap0/comparison.csv) và [tổng hợp](docs/orders-gap0/comparison.json).
 
 Trên tập train, solver tối đa hóa số bộ hoàn chỉnh trên tấm 6.000 × 1.500 mm. Báo cáo lấy trung bình hiệu suất của 1.000 tấm, tổng cộng 19.884 bộ. [Bảng kết quả](docs/results/results.csv) lưu số bộ, diện tích thừa và thời gian của từng mẫu.
 
-Trên tập test, `bench11.py` chuyển đơn hàng thành nhiều bài toán xếp rập cho từng cỡ và phối cỡ. Mỗi lõi chạy một tiến trình `nest` với góc xoay 0° hoặc 180°. Sau khi kiểm tra các sơ đồ, chương trình chọn số lớp nguyên sao cho đủ chính xác từng cỡ và tổng chiều dài vải nhỏ nhất trong các phương án tìm được. [Bộ kiểm tra](final_checker.py) kiểm tra lại toàn bộ đơn. Điểm chung bằng tổng diện tích rập chia tổng diện tích vải sử dụng. Cả 11 đơn gồm 9.120 bộ, dùng 7.078,38 m vải.
+Trên tập test, `bench11.py` chuyển đơn hàng thành nhiều bài toán xếp rập cho từng cỡ và phối cỡ. Mỗi lõi chạy một tiến trình `nest` với góc xoay 0° hoặc 180°. Sau khi kiểm tra các sơ đồ, chương trình chọn số lớp nguyên sao cho đủ chính xác từng cỡ và tổng chiều dài vải nhỏ nhất trong các phương án tìm được. [Bộ kiểm tra](final_checker.py) kiểm tra lại toàn bộ đơn. Điểm chung bằng tổng diện tích rập chia tổng diện tích vải sử dụng. Cả 11 đơn gồm 9.120 bộ.
 
 Hai tập có mục tiêu và cách tính điểm khác nhau. Thời gian thực và kết quả khi chạy lại có thể thay đổi theo tải máy.
 
 ## Kiểm tra 11 đơn đã lưu
 
-Dùng Python 3.12 trên Linux. Mỗi tệp trong [docs/orders](docs/orders) lưu mã băm đầu vào, thời gian và toàn bộ tọa độ. Lệnh này chỉ kiểm tra dữ liệu đã lưu.
+Dùng Python 3.12 trên Linux. Các tệp nén của [lượt 0 mm](docs/orders-gap0) và [lượt 1 mm](docs/orders) lưu mã băm đầu vào, thời gian và toàn bộ tọa độ. Lệnh `--verify-archive` dùng bộ kiểm tra vòng chung kết để tính lại điểm cả hai lượt mà không chạy solver.
 
 ```bash
 python3.12 -m venv .venv
@@ -31,15 +34,19 @@ Cần Rust hỗ trợ edition 2024, trình biên dịch C++17, taskset và 16 l�
 ```bash
 unset IU_CUDA
 cargo build --locked --release --manifest-path solver/Cargo.toml --target-dir solver/target
-.venv/bin/python -Bu bench11.py --output runs/orders-90s
-.venv/bin/python -B bench11.py --audit --output runs/orders-90s
+.venv/bin/python -Bu bench11.py --output runs/orders-gap0-90s
+.venv/bin/python -B bench11.py --audit --output runs/orders-gap0-90s
 ```
 
 ## Cấu hình lượt train đã lưu
 
-Lượt gốc dùng CUDA 12.8 trên A100. [Báo cáo](docs/results/report.html) và [CSV gốc](docs/results/original.csv) được lưu cùng mã nguồn. `bench.py` mặc định giới hạn 120 giây. Lệnh dưới đây đặt giới hạn ngoài 300 giây cho riêng tiến trình benchmark và cấp 290 giây cho solver. Chạy sau khi chọn GPU và cấp phát CPU phù hợp.
+Tập train vẫn yêu cầu khe 1 mm trong `checker.py`. Để tái hiện lượt gốc, dùng [commit 08cb3c7](https://github.com/phucvo-nino-nvd/marker-making/tree/08cb3c713e7f51e33fb2ea04f993a7329181cb2d) trong thư mục riêng. Lượt gốc dùng CUDA 12.8 trên A100. [Báo cáo](docs/results/report.html) và [CSV gốc](docs/results/original.csv) được lưu cùng mã nguồn. `bench.py` mặc định giới hạn 120 giây. Lệnh dưới đây đặt giới hạn ngoài 300 giây cho riêng tiến trình benchmark và cấp 290 giây cho solver. Chạy sau khi chọn GPU và cấp phát CPU phù hợp.
 
 ```bash
+git worktree add --detach ../resonance-1mm 08cb3c713e7f51e33fb2ea04f993a7329181cb2d
+cd ../resonance-1mm
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
 export CUDA_HOME=/usr/local/cuda-12.8 IU_CUDA=1
 export IU_CUDA_GATES="$PWD/runs/gpu-gates"
 mkdir -p "$IU_CUDA_GATES"
