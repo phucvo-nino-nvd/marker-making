@@ -137,7 +137,7 @@ class Planner:
         if length > self.lengths.get(mix, math.inf) - 1e-7:
             return False
         trial = simple_marker(mix, self.order, items, poses)
-        score = self.s.checker.check(trial, rotation=self.order.rotation, limits=self.order.limits,
+        score = self.s.checker.check(trial, rotation=self.s.rotation, limits=self.order.limits,
                                      mix=by_size(mix), angles=self.s.angles)
         if not score["valid"]:
             self.s.failures.update(score["errors"])

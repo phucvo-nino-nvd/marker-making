@@ -5,13 +5,14 @@ from types import SimpleNamespace
 from itertools import product
 import json
 import random
+from pathlib import Path
 import unittest
 
 from checker import Checker
-from solver.cutting import master,periodic,transfer
+from solver.cutting import master,periodic,transfer,turn
 from solver.cutting.explore import Portfolio
 from unittest.mock import patch
-from solver.cutting.model import Order,by_size
+from solver.cutting.model import Order,Shape,by_size
 from solver.cutting.native import Native,native_available
 from solver.cutting.planner import Planner
 from solver.cutting.pricing import Pricing
@@ -96,6 +97,82 @@ class CuttingAngles(unittest.TestCase):
         req = dict(self.req, input=model(dict(S=200, M=1)), seconds=60)
         self.assertTrue(periodic.eligible(Session(dict(req, angles=[]))))
         self.assertFalse(periodic.eligible(Session(req)))
+
+
+class AnyRotation(unittest.TestCase):
+    def solve(self, req, **options):
+        published = []
+        reply = Session(dict(req, rotation="any", seconds=options.pop("seconds", .6)), publish=published.append).run()
+        for response in [*published, reply]:
+            self.assertEqual(response["rotation"], "any")
+            for c in response["candidates"]:
+                score = Checker(req["input"]).check(c["result"], rotation="any", limits=req.get("limits"),
+                                                    mix=req.get("mix"), constraints=req.get("constraints"))
+                self.assertTrue(score["valid"], score)
+        return reply
+
+    @unittest.skipUnless(turn.available(), "cargo build --release")
+    def test_turns_pieces_and_never_loses_the_half_turn_plan(self):
+        inp = model(dict(S=4, M=2))
+        for extra in ({}, dict(task="marker", mix=dict(S=2, M=1))):
+            calls = []
+
+            def improve(*args):
+                calls.append(args)
+                yield from original(*args)
+
+            original = turn.improve
+            with patch("solver.cutting.turn.improve", improve):
+                reply = self.solve(dict(input=inp, **extra), seconds=1.5)
+            self.assertTrue(calls)
+            self.assertTrue(any(a % 180 for a in reply["candidates"][0]["score"]["angles"]))
+            for _, rows, angles, length, *_ in calls:
+                self.assertEqual(len(rows), len(angles))
+                self.assertGreaterEqual(length, reply["candidates"][0]["score"]["markers"][0]["length_mm"] - 1e-6
+                                        if extra else 0)
+
+    def test_missing_program_falls_back_to_half_turns(self):
+        with patch.object(turn, "BINARY", Path("/missing/turn")):
+            reply = self.solve(dict(input=model(dict(S=2))), seconds=.2)
+        self.assertTrue(all(a in (0, 180) for c in reply["candidates"] for a in c["score"]["angles"]))
+        self.assertIn("0° và 180°", " ".join(reply["warnings"]))
+
+    def test_piece_that_only_fits_after_turning(self):
+        box = dict(size="S", id="A", quantity=1, vertices=[[0, 0], [20, 0], [20, 80], [0, 80]])
+        tilted = Shape.read(box).turned(322.5)
+        inp = dict(W=55, order=dict(S=2), pieces=[dict(box, vertices=[list(p) for p in tilted.points])])
+        limits = dict(max_length_mm=85)
+        with self.assertRaisesRegex(ValueError, "khổ vải"):
+            Session(dict(input=inp, limits=limits, seconds=.1)).run()
+        self.solve(dict(input=inp, limits=limits))
+        with self.assertRaisesRegex(ValueError, "mọi góc"):
+            Session(dict(input=inp, limits=dict(max_length_mm=15), rotation="any", seconds=.1))
+
+    def test_repack_keeps_odd_angles_and_locks(self):
+        inp = dict(W=100, order=dict(S=1), pieces=[
+            dict(size="S", id="A", quantity=2, vertices=[[0, 0], [40, 0], [40, 12], [0, 12]])])
+        shape = Shape.read(inp["pieces"][0])
+        row = dict(marker_id=1, set_id=1, size="S", piece_id="A")
+        first = shape.turned(37.5).vertices((3, 4, 0))
+        initial = dict(markers=[dict(marker_id=1, spreads=[1])], placements=[
+            dict(row, vertices=first), dict(row, vertices=shape.turned(22.8).vertices((140, 10, 0)))])
+        lock = dict(row, copy=0, x=3, y=4, angle=37.5)
+        req = dict(input=inp, initial=initial, target_marker=1, constraints=[lock])
+        best = self.solve(req)["candidates"][0]
+        self.assertLess(best["score"]["length_mm"], 100)
+        for a, b in zip(best["result"]["placements"][0]["vertices"], first):
+            self.assertAlmostEqual(a[0], b[0], places=6)
+            self.assertAlmostEqual(a[1], b[1], places=6)
+        # A kept angle may move, and may differ from the present one.
+        req["constraints"] = [lock, dict(row, copy=1, angle=228.25)]
+        reply = Session(dict(req, rotation="any", seconds=.3)).run()
+        self.assertAlmostEqual(reply["candidates"][0]["score"]["angles"][1], 228.25, places=4)
+        for angle in (360, -1, True, None, float("inf")):
+            with self.assertRaises(ValueError):
+                Session(dict(req, rotation="any", seconds=.1, constraints=[dict(lock, angle=angle)])).run()
+        # Without locks the free search continues from the edited layout.
+        free = self.solve(dict(req, constraints=[]))["candidates"][0]
+        self.assertLessEqual(free["score"]["length_mm"], best["score"]["length_mm"] + 1e-6)
 
 
 class CuttingMaster(unittest.TestCase):

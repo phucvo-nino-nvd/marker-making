@@ -11,9 +11,11 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import NamedTuple
 
+from shapely.geometry import Polygon
+
 SIZES = ("S", "M", "L", "XL")
 Mix = tuple[int, int, int, int]
-Pose = tuple[float, float, int]
+Pose = tuple[float, float, float]
 KEYS = ("max_layers", "max_sets", "max_length_mm")
 
 
@@ -81,6 +83,35 @@ class Shape:
             raise ValueError("Góc giác khác 0° và 180°.")
         return [[x+u, y+v] for u, v in self.points]
 
+    def turned(self, angle):
+        """Rotate counterclockwise, then anchor the new bounding box at (0, 0)."""
+        if angle == 0:
+            return self
+        radians = math.radians(angle)
+        c, s = math.cos(radians), math.sin(radians)
+        if angle in (90, 180, 270):
+            c, s = round(c), round(s)
+        return Shape.read(dict(size=self.size, id=self.pid, quantity=self.quantity,
+                               vertices=[(c*x - s*y, s*x + c*y) for x, y in self.points]))
+
+    def fitting_angle(self, width, length):
+        """Shortest turn that fits the table, for a piece too tall at 0° and 180°."""
+        def fit(angle):
+            p = self.turned(angle)
+            return (p.height > width + 1e-8 or p.width > length + 1e-8, p.width, angle)
+        # Hull edges parallel to either axis give the extreme bounding boxes.
+        hull = list(Polygon(self.points).convex_hull.exterior.coords)
+        angles = {0., 90.}
+        for (x, y), (u, v) in zip(hull, hull[1:]):
+            angle = -math.degrees(math.atan2(v-y, u-x))
+            angles.update((angle % 180, (angle+90) % 180))
+        best = min(map(fit, angles))
+        if best[0]:
+            best = min(map(fit, range(180)))
+        if best[0]:
+            raise ValueError(f"Chi tiết {self.pid} cỡ {self.size} vượt khổ vải hoặc chiều dài bàn cắt ở mọi góc.")
+        return best[2]
+
 
 class Item(NamedTuple):
     shape: int
@@ -108,7 +139,7 @@ def from_placement(shape, pl):
 
 
 class Order:
-    def __init__(self, inp, rotation, limits, angles=None):
+    def __init__(self, inp, rotation, limits, angles=None, turn=False):
         self.inp = inp
         self.width = inp["W"]
         self.demand = parse_mix(inp["order"])
@@ -117,6 +148,16 @@ class Order:
         self.max_length = limits.get("max_length_mm", math.inf)
         self.max_sets = limits.get("max_sets", math.inf)
         self.shapes = tuple(Shape.read(p) for p in inp["pieces"])
+        # Any-angle jobs reuse the half-turn search. A piece that only fits the
+        # table after turning enters it as a pre-turned outline.
+        self.turn = turn
+        self.source = self.shapes
+        if turn:
+            self.shapes = tuple(
+                p.turned(p.fitting_angle(self.width, self.max_length))
+                if self.demand[SIZES.index(p.size)] and (
+                    p.height > self.width + 1e-8 or p.width > self.max_length + 1e-8) else p
+                for p in self.shapes)
         self.angles = tuple(0 if rotation == "fixed" else (angles or {}).get((p.size, p.pid), -1)
                             for p in self.shapes)
         self.lookup = {(p.size, p.pid): i for i, p in enumerate(self.shapes)}
@@ -168,7 +209,21 @@ class Order:
                              size=p.size, piece_id=p.pid, vertices=p.vertices(pose)))
         return rows
 
-    def edit(self, initial, target, constraints):
+    def turned_piece(self, i, row, rule, angle_of):
+        """Add the outline at its present angle, so that angle is 0° to the search."""
+        current, angle = angle_of(row), rule.get("angle")
+        if self.shapes[i] is self.source[i] and current in (0, 180) and angle in (None, 0, 180):
+            return i, from_placement(self.shapes[i], row), rule
+        vertices = [tuple(p) for p in row["vertices"]]
+        shape = Shape.read(dict(size=row["size"], id=row["piece_id"],
+                                quantity=self.shapes[i].quantity, vertices=vertices))
+        if angle is not None and abs((angle - current + 180) % 360 - 180) > 1e-9:
+            shape = self.source[i].turned(angle)
+        self.shapes += (shape,)
+        pose = min(x for x, _ in vertices), min(y for _, y in vertices), 0
+        return len(self.shapes) - 1, pose, dict(rule, angle=0) if rule else rule
+
+    def edit(self, initial, target, constraints, angle_of=None):
         """Keep the set and occurrence identifiers even for duplicate shapes."""
         if not isinstance(initial, dict) or not isinstance(initial.get("placements"), list):
             raise ValueError("Cần sơ đồ gốc để giác lại.")
@@ -179,7 +234,10 @@ class Order:
             if rule.get("marker_id") != target:
                 continue
             key = (rule["set_id"], rule["size"], rule["piece_id"], rule["copy"])
-            if key in locked or rule.get("angle") not in (0, 180):
+            angle = rule.get("angle")
+            if self.turn and not (type(angle) in (int, float) and 0 <= angle < 360):
+                raise ValueError("Góc khóa phải từ 0° đến dưới 360°.")
+            if key in locked or not (self.turn or angle in (0, 180)):
                 raise ValueError("Khóa chi tiết trùng hoặc sai góc.")
             if self.rotation == "fixed" and rule["angle"] != 0:
                 raise ValueError("Chế độ một chiều chỉ cho phép góc 0°.")
@@ -197,7 +255,11 @@ class Order:
             pos = seen[sid, i]
             seen[sid, i] += 1
             rule = locked.pop((sid, s, pid, pos), {})
-            pose = from_placement(self.shapes[i], row)
+            shape = i
+            if self.turn:
+                shape, pose, rule = self.turned_piece(i, row, rule, angle_of)
+            else:
+                pose = from_placement(self.shapes[i], row)
             angle = rule.get("angle", self.angles[i])
             if self.angles[i] != -1 and angle != self.angles[i]:
                 raise ValueError(f"Góc khóa của chi tiết {pid} cỡ {s} khác góc đã chọn.")
@@ -209,7 +271,7 @@ class Order:
                 if not all(type(v) in (int, float) and math.isfinite(v) for v in (x, y)):
                     raise ValueError("Khóa vị trí cần đủ hai tọa độ hữu hạn.")
                 lock = (x, y, angle)
-            items.append(Item(i, sid, pos, angle, lock))
+            items.append(Item(shape, sid, pos, angle, lock))
             poses.append(pose)
         if locked or not items:
             raise ValueError("Không tìm thấy sơ đồ hoặc chi tiết cần khóa.")

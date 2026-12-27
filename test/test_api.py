@@ -160,11 +160,12 @@ class ApiTest(unittest.TestCase):
                     dict(name="small.json", products=1, sizes={"S": 1}, width=140, pieces=1),
                     dict(name="big.json", products=48, sizes={"S": 31, "L": 17}, width=140, pieces=1)])
                 self.assertIs(info["angle_presets"], True)
-                for flag in ("any_rotation", "any_angles", "large_sets"):
+                self.assertIs(info["any_rotation"], True)
+                for flag in ("any_angles", "large_sets"):
                     self.assertFalse(info[flag])
         rule = dict(size="S", piece_id="A", angle=180)
         for route in ("/api/plan", "/api/check"):
-            for option in (dict(rotation="any"), dict(large_sets=True), dict(angles=None),
+            for option in (dict(rotation="any", angles=[rule]), dict(large_sets=True), dict(angles=None),
                            dict(angles=[dict(piece_id="A", angle=180)]), dict(angles=[dict(rule, angle=False)]),
                            dict(angles=[dict(rule, angle=90)]), dict(angles=[dict(rule, size="M")]),
                            dict(angles=[rule, rule]), dict(angles=[rule], rotation="fixed"),

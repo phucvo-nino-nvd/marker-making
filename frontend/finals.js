@@ -1888,14 +1888,19 @@ class EditSession {
       if (odd.length) toast(`Còn ${odd.length} chi tiết ở góc lẻ, ví dụ ${odd[0].pl.piece_id}. Đưa về 0° hoặc 180° trước`, "alert");
       return;
     }
+    if (any) this.parts = this.parts.map(p => p.preset ? { ...p, fixedAngle: true } : p);
+    this.selected = this.parts.find(p => p.key === this.selected.key);
     this.setMode(any);
     this.draw();
     this.validate();
   }
   payload() {
-    const { input, config } = this.file;
+    const { input, config: { angles, ...config } } = this.file;
+    // Presets are 0° or 180° rules of the free mode. At any angle they become locks.
+    if (this.any) config.rotation = "any";
+    else if (angles) config.angles = angles;
     const req = {
-      ...config, input, rotation: this.any ? "any" : config.rotation,
+      ...config, input,
       constraints: [...this.lockedElsewhere, ...this.parts.filter(p => p.pinned || p.fixedAngle).map(requires)]
     };
     if (req.task === "marker") req.mix = this.marker.mix;
@@ -1944,7 +1949,7 @@ class EditSession {
     $("pin").checked = part.pinned;
     $("angle").options[0].textContent = this.free ? `Tự động · ${part.angle}°` : `Theo chế độ · ${part.angle}°`;
     $("angle").value = this.free && (part.fixedAngle || part.preset) ? String(part.angle) : "auto";
-    message("presetNote", part.preset ? `Góc ${part.angle}° đã đặt trong Bộ rập. Muốn đổi, hãy sửa ở đó rồi tính lại.` : "");
+    message("presetNote", part.preset && !this.any ? `Góc ${part.angle}° đã đặt trong Bộ rập. Muốn đổi, hãy sửa ở đó rồi tính lại.` : "");
     if (this.any) {
       this.showAngle(part.angle);
       $("keepAngle").checked = part.fixedAngle || part.pinned;

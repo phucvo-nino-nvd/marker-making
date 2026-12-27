@@ -32,6 +32,7 @@ def eligible(session):
         and not session.angles
         and not order.limits
         and order.rotation == "free"
+        and not order.turn
         and session.req.get("device", "cpu") == "cpu"
         and strip.available()
         and (

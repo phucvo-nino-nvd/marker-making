@@ -32,6 +32,13 @@ def placed(piece, sid=1, mid=1, x=0, y=0, angle=0):
                 vertices=[[sign * u - x0 + x, sign * v - y0 + y] for u, v in vs])
 
 
+def turned(piece, angle, x=0., y=0.):
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    pts = [(u*c-v*s, u*s+v*c) for u, v in piece["vertices"]]
+    left, bottom = map(min, zip(*pts))
+    return dict(placed(piece), vertices=[[u-left+x, v-bottom+y] for u, v in pts])
+
+
 def plan(placements, *spreads):
     markers = [dict(marker_id=i, spreads=h) for i, h in enumerate(spreads or [[1]], 1)]
     return dict(markers=markers, placements=placements)
@@ -262,6 +269,54 @@ class GeometryTests(CheckCase):
         res["placements"][0] = placed(p, angle=180)
         self.good(inp, res, rotation="set", constraints=[lock])
         self.bad(inp, res, rotation="fixed")
+
+    def test_any_angle_is_rigid_and_isolated_from_official_modes(self):
+        p = pattern(vertices=[[-10, 400], [87, 398], [83, 440], [21, 456], [-9, 430]])
+        inp = dict(W=200, order={"M": 1}, pieces=[p])
+        checker = Checker(inp)
+        for angle in (0, 180, 37.5, 92.123, 270., 359.98):
+            res = plan([turned(p, angle, 2, 3)])
+            score = checker.check(res, rotation="any")
+            self.assertTrue(score["valid"], score)
+            self.assertAlmostEqual(score["angles"][0], angle)
+            self.assertIs(type(score["angles"][0]), int if angle in (0, 180) else float)
+            if angle not in (0, 180):
+                for mode in ("free", "fixed", "set"):
+                    error = checker.check(res, rotation=mode)
+                    self.assertFalse(error["valid"])
+                    self.assertIn("0°/180°", error["errors"][0])
+        for angle in (0, 37.5):
+            row = turned(p, angle, 2, 3)
+            for bad in ([[150-x, y] for x, y in row["vertices"]],
+                        [[x*1.01, y*1.01] for x, y in row["vertices"]], row["vertices"][::-1]):
+                for mode in ("any", "free"):
+                    self.bad(inp, plan([dict(row, vertices=bad)]), rotation=mode)
+
+    def test_continuous_lock_tolerance_and_limits(self):
+        p = pattern(vertices=rect(25, 8))
+        inp = dict(W=40, order={"M": 3}, pieces=[p])
+        row = turned(p, 37.5, 2, 3)
+        out = plan([row], [2, 1])
+        lock = dict(marker_id=1, set_id=1, size="M", piece_id="R1", copy=0, angle=37.5, x=2, y=3)
+        check_args = dict(rotation="any", constraints=[lock])
+        r = self.good(inp, out, limits=dict(max_sets=1, max_layers=2, max_length_mm=30), **check_args)
+        self.assertAlmostEqual(r["angles"][0], 37.5)
+        for wrong in (37, -1, 360, math.nan, math.inf, True, "37.5"):
+            self.bad(inp, out, rotation="any", constraints=[dict(lock, angle=wrong)])
+        self.bad(inp, out, rotation="any", constraints=[dict(lock, x=2.02)])
+        self.bad(inp, out, limits=dict(max_length_mm=22), **check_args)
+        self.bad(inp, out, limits=dict(max_layers=1), **check_args)
+        self.bad(dict(inp, W=19), out, **check_args)
+        self.bad(dict(inp, order={"M": 4}), out, **check_args)
+        self.assertIn("Tự do", self.bad(inp, out, rotation="any", angles=[dict(size="M", piece_id="R1", angle=0)]))
+        for mode in ("free", "fixed", "set"):
+            self.bad(inp, plan([placed(p, x=2, y=3)], [3]), rotation=mode, constraints=[lock])
+        # Rounded exports may need a translation other than the first vertex.
+        row["vertices"][0][0] += .0099
+        row["vertices"][2][0] -= .0099
+        self.good(inp, out, **check_args)
+        row["vertices"][1][0] += .12
+        self.bad(inp, out, rotation="any")
 
     def test_original_offsets_and_vertex_order(self):
         p = pattern(vertices=[[-1.25, 2000.1], [4, 1999.6], [1.125, 2002], [-1, 2001]])

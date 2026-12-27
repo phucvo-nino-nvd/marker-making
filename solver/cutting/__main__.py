@@ -40,7 +40,7 @@ def run():
     p.add_argument("--workers", type=int, default=2, help="Periodic search workers (1 to 32)")
     p.add_argument("--task", choices=["order", "marker"], default="order")
     p.add_argument("--mix", type=json.loads, help='One marker, e.g. \'{"S":1,"L":2}\'')
-    p.add_argument("--rotation", choices=["free", "fixed", "set"], default="free")
+    p.add_argument("--rotation", choices=["free", "fixed", "set", "any"], default="free")
     p.add_argument("--seconds", type=float, default=15)
     p.add_argument("--seed", type=int, default=223)
     p.add_argument("--device", choices=["cpu", "gpu"], default="cpu")

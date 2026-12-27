@@ -231,7 +231,7 @@ class CuttingService:
             return reply(handler, 200, dict(gpu=self.gpu, max_parallel=self.parallel,
                                             max_seconds=self.max_seconds, sample_info=samples,
                                             samples=[s["name"] for s in samples],
-                                            any_rotation=False, any_angles=False,
+                                            any_rotation=True, any_angles=False,
                                             angle_presets=True, large_sets=False))
         if route == "/api/sample":
             path = SAMPLES.get(query.get("name", [""])[0])
@@ -261,10 +261,8 @@ class CuttingService:
             if not isinstance(req, dict):
                 raise ValueError("Yêu cầu phải là một đối tượng JSON.")
             if route in ("/api/plan", "/api/check"):
-                # These options are absent from solver.cutting and checker.check.
+                # This option is absent from solver.cutting and checker.check.
                 # Never let the UI mistake an ignored setting for an enforced one.
-                if req.get("rotation") == "any":
-                    raise ValueError("Máy chủ chỉ hỗ trợ góc 0° hoặc 180°.")
                 if req.get("large_sets"):
                     raise ValueError("Máy chủ chưa hỗ trợ chế độ ghép nhiều bộ.")
             if route == "/api/plan":

@@ -1,16 +1,21 @@
 """Application entry point. Every published candidate has passed the independent checker."""
 from __future__ import annotations
 
+import marshal
 import math
 import time
 from collections import Counter
 from typing import Callable
 
 from checker import Checker
-from . import periodic
+from . import periodic, turn
 from .model import KEYS, Order, by_size, parse_limits, parse_mix, positive
 from .quick import pack
 from .explore import Portfolio
+
+
+# Part of the time kept for turning pieces freely after the 0° and 180° search.
+TURN_SHARE = .5
 
 
 def validate_request(req):
@@ -18,7 +23,7 @@ def validate_request(req):
         raise ValueError("Yêu cầu phải là một đối tượng JSON.")
     if req.get("task", "order") not in ("marker", "order"):
         raise ValueError("Chọn một sơ đồ hoặc lập kế hoạch cắt.")
-    if req.get("rotation", "free") not in ("free", "fixed", "set"):
+    if req.get("rotation", "free") not in ("free", "fixed", "set", "any"):
         raise ValueError("Chế độ chiều hướng không hợp lệ.")
     if req.get("device", "cpu") not in ("cpu", "gpu"):
         raise ValueError("Thiết bị không hợp lệ.")
@@ -35,7 +40,9 @@ def validate_request(req):
     checker = Checker(req.get("input"))
     rotation = req.get("rotation", "free")
     angles = checker.angle_rules(req["angles"], rotation) if "angles" in req else {}
-    order = Order(req["input"], rotation, limits, angles)
+    # Any angle starts from the same 0° and 180° search as the free mode.
+    order = Order(req["input"], "free" if rotation == "any" else rotation, limits, angles,
+                  turn=rotation == "any")
     mix = None
     if req.get("task") == "marker" and req.get("mix") is not None:
         mix = parse_mix(req["mix"])
@@ -58,6 +65,7 @@ class Session:
         self.start = time.monotonic() if start is None else start
         self.checker, self.order, self.mix = validate_request(req)
         self.req = req
+        self.rotation = req.get("rotation", "free")
         self.duration = req.get("seconds", 15)
         self.deadline = self.start + self.duration
         self.single = req.get("task") == "marker"
@@ -82,7 +90,7 @@ class Session:
         return max(0., self.deadline-time.monotonic())
 
     def check(self, result, mix):
-        return self.checker.check(result, rotation=self.order.rotation, limits=self.order.limits,
+        return self.checker.check(result, rotation=self.rotation, limits=self.order.limits,
                                   mix=by_size(mix) if self.single else None,
                                   constraints=self.constraints, angles=self.angles, elapsed_s=self.elapsed())
 
@@ -124,16 +132,19 @@ class Session:
         warnings = []
         if self.req.get("device")=="gpu" and not self.stats["gpu_layouts"] and final:
             warnings.append("CPU đã xử lý đơn này. Chưa có lô CUDA nào hoàn tất trong thời gian đã chọn.")
+        if self.order.turn and final and not turn.available():
+            warnings.append("Chưa có bộ xoay mọi góc nên máy chỉ dùng 0° và 180°. Vẫn xoay tay được ở Chỉnh tay.")
         if len(candidates) < self.limit:
             warnings.append(f"Đã tìm được {len(candidates)}/3 phương án khác nhau trong điều kiện hiện tại.")
-        return dict(task="marker" if self.single else "order", rotation=self.order.rotation,
+        return dict(task="marker" if self.single else "order", rotation=self.rotation,
                     limits=limits, warnings=warnings, best=0, candidates=candidates)
 
     def marker(self):
         order = self.order
         target = self.req.get("target_marker")
         if self.initial is not None:
-            mix, items, previous = order.edit(self.initial, target, self.constraints)
+            mix, items, previous = order.edit(self.initial, target, self.constraints,
+                                                self.checker.piece_angle)
             if self.single and self.mix is not None and self.mix != mix:
                 raise ValueError("Phối cỡ đã thay đổi. Tạo sơ đồ mới để thay đổi số bộ.")
             self.accept("Bản đã chỉnh", self.initial, 0, mix)
@@ -214,12 +225,61 @@ class Session:
             raise ValueError("Không có cỡ nào đáp ứng khổ vải và giới hạn bàn cắt.")
         return choices
 
+    def refine_turns(self):
+        """Turn pieces freely in the markers that consume the most fabric."""
+        target = self.req.get("target_marker")
+        work = {}
+        for rank, (_, key, row) in enumerate(self.accepted):
+            for marker in row["score"]["markers"]:
+                mid = marker["marker_id"]
+                if self.initial is not None and mid != target:
+                    continue
+                ids = [i for i, p in enumerate(row["result"]["placements"]) if p["marker_id"] == mid]
+                rows = [row["result"]["placements"][i] for i in ids]
+                # Plans often share a marker. Improve it once for all of them.
+                same = marshal.dumps([(p["size"], p["piece_id"], p["vertices"]) for p in rows])
+                entry = work.setdefault(same, [0., marker["length_mm"], rows,
+                                               [row["score"]["angles"][i] for i in ids], []])
+                entry[0] += marker["layers"] * marker["length_mm"] / (rank+1)**2
+                entry[-1].append((key, ids))
+        work = sorted(work.values(), key=lambda entry: -entry[0])
+        remaining = sum(entry[0] for entry in work)
+        improved = False
+        for weight, length, rows, angles, uses in work:
+            seconds = self.left() * weight / remaining
+            remaining -= weight
+            if self.stop() or self.left() < .08:
+                break
+            if seconds < .08:
+                continue
+            for outlines in turn.improve(self.order, rows, angles, length, seconds, self.seed, self.stop):
+                for key, ids in uses:
+                    result = next((r["result"] for _, k, r in self.accepted if k == key), None)
+                    if result is None:
+                        continue
+                    placements = result["placements"].copy()
+                    for i, vertices in zip(ids, outlines, strict=True):
+                        placements[i] = dict(placements[i], vertices=vertices)
+                    mix = parse_mix(self.accepted[0][2]["score"]["markers"][0]["mix"]) if self.single else None
+                    improved |= self.accept("Xoay mọi góc", dict(result, placements=placements), key, mix)
+        self.seed += 1
+        return improved
+
     def run(self):
+        locked = any(r.get("marker_id") == self.req.get("target_marker") for r in self.constraints)
+        turning = self.order.turn and turn.available() and not locked
+        end = self.deadline
+        if turning:
+            self.deadline -= TURN_SHARE * self.left()
         if self.single or self.initial is not None:
             self.marker()
         else:
             from .planner import plan
             plan(self)
+        self.deadline = end
+        if turning:
+            while self.accepted and self.left() > .3 and not self.stop() and self.refine_turns():
+                pass
         return self.response(final=True)
 
 
