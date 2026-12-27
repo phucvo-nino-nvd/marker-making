@@ -8,6 +8,11 @@
 #include <cuda.h>
 #include <dlfcn.h>
 
+// CUDA 13 hides the v2 declaration. LOAD resolves the same driver ABI.
+#if CUDA_VERSION >= 13000
+extern "C" CUresult CUDAAPI cuCtxCreate_v2(CUcontext *, unsigned int, CUdevice);
+#endif
+
 namespace {
 using Clock = std::chrono::steady_clock;
 struct Library {

@@ -9,6 +9,7 @@ publish = false
 [features]
 default = ["replay", "speed2"]
 train-gap-1mm = []
+slots-diff = []
 replay = ["rand/serde"]
 loss-cut = ["sparrow/loss-cut"]
 speed2 = ["loss-cut", "sparrow/speed2", "jagua-rs/speed2"]

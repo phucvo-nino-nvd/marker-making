@@ -7,6 +7,10 @@
 mod columns;
 mod compact;
 mod contact;
+#[cfg(iu_rust_cuda)]
+mod cuda_driver {
+    include!(concat!(env!("IU_CUDA_SRC"), "/driver.rs"));
+}
 mod engine;
 mod rows;
 mod geom;

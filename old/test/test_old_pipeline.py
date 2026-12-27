@@ -23,7 +23,8 @@ class Pipeline(unittest.TestCase):
         for fast in ("0", "1"):
             with (TemporaryDirectory() as tmp, patch.object(bench, "home", Path(tmp)),
                   patch.object(bench, "binary", binary),
-                  patch.dict(os.environ, IU_FAST_CHECK=fast, IU_C_RUST=fast),
+                  patch.dict(os.environ, IU_FAST_CHECK=fast, IU_C_RUST=fast,
+                             IU_C_ROT_CACHE=fast, IU_ORDER_TIMINGS=fast),
                   patch.object(bench, "ThreadPoolExecutor") as pool,
                   patch.object(bench, "clock", side_effect=[0, 0, 0, 0, 85, 86])):
                 pool.return_value.__enter__.return_value.map.side_effect = lambda lane, _: [lane(0)]
@@ -31,6 +32,12 @@ class Pipeline(unittest.TestCase):
                 bench.save(inp, order)
                 report = bench.solve(inp, [cpu])
                 self.assertEqual(report["candidates"], 1)
+                self.assertEqual("timings" in report, fast == "1")
+                if fast == "1":
+                    timing = report["timings"]
+                    self.assertGreaterEqual(timing["search_wall_s"], timing["lanes"][0]["subprocess_s"])
+                    self.assertEqual(timing["lanes"][0]["valid_candidates"], 1)
+                    self.assertEqual(timing["lanes"][0]["trials"], 1)
                 result = bench.read(Path(tmp) / "one/result.json")
                 score = bench.Checker(order, cache=False).check(result)
                 self.assertTrue(score["valid"], score["errors"])

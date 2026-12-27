@@ -51,6 +51,14 @@ const _: () = {
             && size_of::<Pick>() == 8
     );
 };
+#[cfg(iu_rust_cuda)]
+mod rust_launch {
+    use super::{Form, Pick, SlotBatch, Stats};
+    include!(concat!(env!("IU_CUDA_SRC"), "/slots.rs"));
+}
+#[cfg(iu_rust_cuda)]
+use rust_launch::iu_slots;
+#[cfg(all(iu_cuda, not(iu_rust_cuda)))]
 unsafe extern "C" {
     fn iu_slots(
         image: *const u8,
@@ -462,6 +470,9 @@ impl crate::engine::Engine<'_> {
         Ok(None)
     }
 }
+
+#[cfg(all(test, feature = "slots-diff"))]
+mod slots_diff;
 
 #[cfg(test)]
 mod tests {

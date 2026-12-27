@@ -1,4 +1,4 @@
-//! Fixed-work regression for the process-wide IU_C_RUST switch. No order files or timers.
+//! Fixed-work regression for the process-wide transform switches. No order files or timers.
 #![cfg(not(target_arch = "wasm32"))]
 
 use jagua_rs::geometry::DTransformation as Dt;
@@ -168,8 +168,8 @@ fn trajectory() -> Vec<Sweep> {
     sweeps
 }
 
-fn child(mode: &str) -> Vec<Sweep> {
-    // Sparrow caches IU_C_RUST on first use. Never mutate the test harness environment.
+fn child(mode: &str, cache: &str) -> Vec<Sweep> {
+    // Sparrow caches flags on first use. Never mutate the test harness environment.
     let output = Command::new(std::env::current_exe().unwrap())
         .args([
             "--exact",
@@ -179,11 +179,12 @@ fn child(mode: &str) -> Vec<Sweep> {
         ])
         .env(CHILD, "1")
         .env("IU_C_RUST", mode)
+        .env("IU_C_ROT_CACHE", cache)
         .output()
         .unwrap();
     assert!(
         output.status.success(),
-        "IU_C_RUST={mode}: {}\n{}",
+        "IU_C_RUST={mode} IU_C_ROT_CACHE={cache}: {}\n{}",
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
@@ -201,11 +202,16 @@ fn worker_equivalence() {
         println!("\nWORKER {}", serde_json::to_string(&trajectory()).unwrap());
         return;
     }
-    let stock = child("0");
-    let avx = child("1");
+    let stock = child("0", "0");
     assert_eq!(stock.len(), SWEEPS);
-    assert_eq!(avx.len(), SWEEPS);
-    for step in 0..SWEEPS {
-        assert_eq!(stock[step], avx[step], "IU_C_RUST differs at sweep {step}");
+    for (mode, cache) in [("1", "0"), ("0", "1"), ("1", "1")] {
+        let other = child(mode, cache);
+        assert_eq!(other.len(), SWEEPS);
+        for step in 0..SWEEPS {
+            assert_eq!(
+                stock[step], other[step],
+                "IU_C_RUST={mode} IU_C_ROT_CACHE={cache} differs at sweep {step}"
+            );
+        }
     }
 }

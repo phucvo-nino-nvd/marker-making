@@ -3,7 +3,7 @@ use jagua_rs::geometry::{
     DTransformation as Dt, Transformation,
     fail_fast::SPSurrogateConfig,
     geo_traits::TransformableFrom,
-    primitives::{Circle, Point, Rect, SPolygon},
+    primitives::{Circle, Point, Rect, RotationCache, SPolygon},
 };
 use jagua_rs::io::ext_repr::{
     ExtItem as BaseItem, ExtOrientation, ExtRotation, ExtSPolygon, ExtShape,
@@ -226,4 +226,86 @@ fn check_samples(prob: &SPProblem) {
 #[test]
 fn phase4c_near_contact_and_early_exit() {
     check_samples(&fixture());
+}
+
+#[test]
+fn rotation_cache_preserves_points_poles_and_hull_across_fallbacks() {
+    let mut poly = SPolygon::new(vec![
+        Point(0., 0.),
+        Point(9., -0.),
+        Point(10., 4.),
+        Point(4., 2.),
+        Point(-0., 4.),
+    ])
+    .unwrap();
+    poly.generate_surrogate(SPSurrogateConfig {
+        n_pole_limits: [(4, 0.), (3, 0.75), (2, 0.85)],
+        ff_pole_area_ratio: 0.75,
+    })
+    .unwrap();
+    let circle = |p: Circle| [p.center.0, p.center.1, p.radius].map(f32::to_bits);
+    for cached in [[(0., false), (-0., false)], [(PI, false), (0.7, true)]] {
+        let mut cache = RotationCache::new(&poly);
+        let (mut stock, mut actual) = (poly.clone(), poly.clone());
+        for (angle, reflected) in [cached[0], cached[1], (-PI, true), cached[0], cached[1]] {
+            for xy in [
+                (0., 0.),
+                (-0., -0.),
+                (1500_f32.next_down(), 0.002),
+                (1500_f32.next_up(), -0.002),
+                (-10., -4.),
+                (1_000_000., -10_000.),
+            ] {
+                let dt = Dt::new(angle, xy).with_reflection(reflected);
+                stock.transform_from(&poly, &dt.compose());
+                let hit = cache.try_transform(&mut actual, dt);
+                assert_eq!(hit, angle != -PI);
+                if !hit {
+                    actual.transform_from_avx(&poly, &dt.compose());
+                }
+                assert_same(
+                    stock.vertices(),
+                    actual.vertices(),
+                    stock.bbox(),
+                    actual.bbox(),
+                );
+                assert_eq!(circle(stock.poi()), circle(actual.poi()));
+                let (a, b) = (stock.surrogate(), actual.surrogate());
+                assert_eq!(a.convex_hull_indices, b.convex_hull_indices);
+                assert_eq!(a.poles.len(), b.poles.len());
+                for (&p, &q) in a.poles.iter().zip(&b.poles) {
+                    assert_eq!(circle(p), circle(q));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn rotation_cache_matches_bounded_samples_near_contact() {
+    let prob = fixture();
+    let layout = prob.layout();
+    let tracker = CollisionTracker::new(layout);
+    let (pk, p) = layout.placed_items().iter().next().unwrap();
+    let make = |cached, avx| {
+        SeparationEvaluator::new(layout, p.item(), pk, &tracker)
+            .with_vertex_avx(avx)
+            .with_rotation_cache(cached)
+    };
+    let mut stock = make(false, false);
+    let mut cached = [make(true, false), make(true, true)];
+    let code = |v| match v {
+        SampleEval::Invalid => (0, 0),
+        SampleEval::Clear { loss } => (1, loss.to_bits()),
+        SampleEval::Collision { loss } => (2, loss.to_bits()),
+    };
+    for (dt, limit) in samples(&prob).into_iter().cycle().take(96) {
+        for pose in [dt, dt.with_reflection(true), Dt::new(0.7, dt.translation())] {
+            let expected = code(stock.evaluate_sample(pose, limit));
+            for eval in &mut cached {
+                assert_eq!(code(eval.evaluate_sample(pose, limit)), expected);
+                assert_eq!(eval.n_evals(), stock.n_evals());
+            }
+        }
+    }
 }

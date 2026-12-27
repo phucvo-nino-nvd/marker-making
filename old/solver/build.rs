@@ -8,6 +8,8 @@ fn run(tool: &mut Command) {
 
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(iu_cuda)");
+    println!("cargo::rustc-check-cfg=cfg(iu_rust_cuda)");
+    println!("cargo::rerun-if-env-changed=IU_CUDA_LAUNCHER");
     for key in ["IU_CUDA", "IU_CUDA_CACHE", "CUDA_HOME", "CXX"] {
         println!("cargo::rerun-if-env-changed={key}");
     }
@@ -29,6 +31,17 @@ fn main() {
     run(slots
         .args(["--fatbin", "--std=c++17", "-O3", "-arch=sm_80", "cuda/slots.cu", "-o"])
         .arg(out.join("slots.fatbin")));
+    let launcher = env::var("IU_CUDA_LAUNCHER").unwrap_or_else(|_| "cpp".into());
+    if launcher == "rust" {
+        let dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap())
+            .join("../../shared/cuda-launch");
+        println!("cargo::rerun-if-changed={}", dir.display());
+        println!("cargo::rustc-env=IU_CUDA_SRC={}", dir.display());
+        println!("cargo::rustc-cfg=iu_rust_cuda");
+        println!("cargo::rustc-cfg=iu_cuda");
+        return;
+    }
+    assert_eq!(launcher, "cpp", "IU_CUDA_LAUNCHER must be cpp or rust");
     run(Command::new(env::var_os("CXX").unwrap_or_else(|| "c++".into()))
         .args(["-std=c++17", "-O3", "-Wall", "-Wextra", "-fPIC", "-fno-exceptions", "-fno-rtti", "-I"])
         .arg(cuda.join("include"))

@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass
 import json
 import os
 from pathlib import Path
+import random
 import re
 import subprocess
 import sys
@@ -19,15 +20,19 @@ class Mode:
     cuda: bool = False
     cache: bool = False
     pgo: bool = False
+    rotation_cache: bool = False
+    rust_launcher: bool = False
 
 
 MODES = {
     "baseline": Mode(),
     "avx": Mode(avx=True),
     "cpu": Mode(avx=True, checker=True),
+    "cpu-rot": Mode(avx=True, checker=True, rotation_cache=True),
     "gpu-base": Mode(cuda=True),
     "gpu-avx": Mode(avx=True, cuda=True),
     "hybrid": Mode(avx=True, cuda=True, cache=True),
+    "hybrid-rust": Mode(avx=True, cuda=True, cache=True, rust_launcher=True),
     "pgo": Mode(avx=True, checker=True, pgo=True),
     "all": Mode(avx=True, cuda=True, cache=True, pgo=True),
 }
@@ -45,6 +50,8 @@ def settings(mode):
     for key, value in (("IU_C_RUST", mode.avx), ("IU_FAST_CHECK", mode.checker),
                        ("IU_CUDA", mode.cuda), ("IU_CUDA_CACHE", mode.cache)):
         env[key] = str(int(value))
+    env["IU_C_ROT_CACHE"] = str(int(mode.rotation_cache))
+    env["IU_CUDA_LAUNCHER"] = "rust" if mode.rust_launcher else "cpp"
     if not mode.cuda:
         env["CUDA_VISIBLE_DEVICES"] = ""
     return env
@@ -76,6 +83,8 @@ def artifact(mode, env, fit=False, *, train=False):
         sha = pgo.digest(profile)
         return pgo.build(folder / sha, env, train=train, use=profile), sha
     flavor = "cuda-cache" if mode.cache else ("cuda" if mode.cuda else "cpu")
+    if mode.rust_launcher:
+        flavor += "-rust"
     return pgo.build(base / flavor, env, train=train), None
 
 
@@ -101,17 +110,21 @@ def gpu_activity(folder):
                 compression_calls=compress, reported_errors=errors)
 
 
-def run_train(args, env):
+def evaluation_files(available, count, sample_seed):
+    if not 1 <= count <= len(available):
+        raise ValueError(f"Choose between 1 and {len(available)} evaluation cases")
+    if sample_seed is None:
+        return sorted(available)[::max(1, len(available) // count)][:count]
+    return sorted(random.Random(sample_seed).sample(sorted(available), count))
+
+
+def run_train(args, env, files):
     import bench
     from old.solve import v27_command
 
-    # All variants see the same ordered list, even if the user benchmarks baseline first.
-    _, available = pgo.split()
-    if not 1 <= args.count <= len(available):
-        raise ValueError(f"Choose between 1 and {len(available)} evaluation cases")
     os.environ.update(env)
     bench.train([str(args.count), str(args.threads), "--time-limit", str(args.seconds),
-                 "--seed", str(args.seed)], inputs=available, output_dir=args.output,
+                 "--seed", str(args.seed)], inputs=files, output_dir=args.output,
                 build=v27_command, timeout=args.seconds + 10)
 
 
@@ -133,6 +146,8 @@ def main():
             sub.add_argument("--threads", type=int, default=2)
             sub.add_argument("--seconds", type=int, default=110)
             sub.add_argument("--seed", type=int, default=223)
+            sub.add_argument("--sample-seed", type=int,
+                             help="Sample without replacement after excluding the PGO set")
     args = parser.parse_args()
     mode = MODES[args.mode]
     env = settings(mode)
@@ -148,6 +163,8 @@ def main():
         cpus = sorted(os.sched_getaffinity(0))
         if args.threads > len(cpus):
             parser.error("Requested threads exceed CPU affinity")
+        excluded, available = pgo.split()
+        files = evaluation_files(available, args.count, args.sample_seed)
         if mode.cuda:
             check_gpu(env)
     train = mode.cuda or args.action == "train" or getattr(args, "train", False)
@@ -171,8 +188,9 @@ def main():
         else:
             report.update(seed=args.seed, seconds=args.seconds, threads=args.threads,
                           cpus=cpus, jobs=len(cpus) // args.threads, count=args.count,
-                          excluded=[p.name for p in pgo.split()[0]])
-            run_train(args, env)
+                          excluded=[p.name for p in excluded], sample_seed=args.sample_seed,
+                          inputs={p.name: pgo.digest(p) for p in files})
+            run_train(args, env, files)
         report["completed"] = True
     finally:
         if args.output.is_dir():

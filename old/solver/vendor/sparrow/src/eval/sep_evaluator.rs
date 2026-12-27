@@ -11,13 +11,16 @@ use jagua_rs::collision_detection::hazards::filter::NoFilter;
 use jagua_rs::collision_detection::hazards::{BasicHazardEntity, HazKey};
 use jagua_rs::entities::{Item, Layout, PItemKey};
 use jagua_rs::geometry::geo_traits::TransformableFrom;
-use jagua_rs::geometry::primitives::SPolygon;
+use jagua_rs::geometry::geo_enums::RotationRange;
+use jagua_rs::geometry::primitives::{RotationCache, SPolygon};
 use jagua_rs::geometry::DTransformation;
 use std::sync::LazyLock;
 
 // Read once per process; keep the environment lookup outside the sample loop.
 static USE_AVX: LazyLock<bool> =
     LazyLock::new(|| std::env::var("IU_C_RUST").as_deref() == Ok("1"));
+static USE_ROT_CACHE: LazyLock<bool> =
+    LazyLock::new(|| std::env::var("IU_C_ROT_CACHE").as_deref() == Ok("1"));
 
 pub struct SeparationEvaluator<'a> {
     layout: &'a Layout,
@@ -27,6 +30,7 @@ pub struct SeparationEvaluator<'a> {
     loss_evaluator: CollisionLossEvaluator<'a>,
     shape_buff: SPolygon,
     use_avx: bool,
+    rotations: Option<RotationCache<'a>>,
     n_evals: usize,
 }
 
@@ -52,6 +56,8 @@ impl<'a> SeparationEvaluator<'a> {
             loss_evaluator: CollisionLossEvaluator::new(layout, ct, current_pk),
             shape_buff: item.shape_cd().as_ref().clone(),
             use_avx: *USE_AVX,
+            rotations: (*USE_ROT_CACHE && item.allowed_orientations().rotations() != &RotationRange::Continuous)
+                .then(|| RotationCache::new(item.shape_cd())),
             n_evals: 0,
         }
     }
@@ -60,6 +66,12 @@ impl<'a> SeparationEvaluator<'a> {
     #[doc(hidden)]
     pub fn with_vertex_avx(mut self, enabled: bool) -> Self {
         self.use_avx = enabled;
+        self
+    }
+
+    #[doc(hidden)]
+    pub fn with_rotation_cache(mut self, enabled: bool) -> Self {
+        self.rotations = enabled.then(|| RotationCache::new(self.item.shape_cd()));
         self
     }
 }
@@ -77,13 +89,16 @@ impl<'a> SampleEvaluator for SeparationEvaluator<'a> {
             Some(SampleEval::Clear { .. }) => 0.0,
             _ => f32::INFINITY,
         };
-        let reference = self.item.shape_cd().as_ref();
-        let t = dt.compose();
-        let shape = if self.use_avx {
-            self.shape_buff.transform_from_avx(reference, &t)
-        } else {
-            self.shape_buff.transform_from(reference, &t)
-        };
+        let shape = &mut self.shape_buff;
+        if !self.rotations.as_mut().is_some_and(|cache| cache.try_transform(shape, dt)) {
+            let reference = self.item.shape_cd().as_ref();
+            let t = dt.compose();
+            if self.use_avx {
+                shape.transform_from_avx(reference, &t);
+            } else {
+                shape.transform_from(reference, &t);
+            }
+        }
         self.collector.clear();
         // Mark the moving item's existing hazard as already collected so traversal skips it.
         self.collector.insert(self.current_hazard.0, self.current_hazard.1);

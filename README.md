@@ -15,6 +15,8 @@ Both solvers share [requirements.txt](requirements.txt). On Linux with `uv`, Rus
 
 Choose a new output directory for each run. For paired measurements with AVX, the fast candidate checker or PGO, see the [configuration guide](old/perf/README.md).
 
+The [Rust CPU backend and CUDA launcher guide](docs/rustification.md) covers the optional web and offline search library, the 11-order rotation cache and the fixed-sheet GPU launcher. The C++ implementations remain available as the default references. Keep the two solvers in separate Cargo target directories.
+
 ## Quick start
 
 Use a Linux x86-64 machine with internet access, `curl` and the standard C/C++ build tools (`cc`, `c++`, `ar`). Run the following command from the project root.
