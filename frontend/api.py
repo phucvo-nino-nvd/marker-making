@@ -172,7 +172,9 @@ class Job:
 class CuttingService:
     def __init__(self, work):
         self.work = work
-        self.parallel = max(1, int(os.getenv("CUTTING_PARALLEL", "2")))
+        from solver.cutting import portfolio
+        capacity = len(portfolio.slots()) if portfolio.ready() and not portfolio.rust_only() else 2
+        self.parallel = min(max(1, capacity), max(1, int(os.getenv("CUTTING_PARALLEL", "2"))))
         self.max_seconds = max(1, int(os.getenv("CUTTING_WEB_SECONDS", "3600")))
         self.jobs = {}
         self.lock = threading.RLock()

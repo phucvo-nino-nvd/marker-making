@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import signal
 import sys
 import tempfile
 import orjson
@@ -93,7 +94,13 @@ def run():
                               warnings=result["warnings"]), ensure_ascii=False))
 
 
+def cancel_worker(signum, frame):
+    # Unwind the portfolio's finally block before leaving the web worker.
+    raise SystemExit(128 + signum)
+
+
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, cancel_worker)
     try:
         run()
     except (ValueError, TypeError, LookupError, ArithmeticError, OSError) as exc:

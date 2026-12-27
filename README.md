@@ -23,7 +23,7 @@ Set options as environment variables, for example `GPU_ID=none PASSWORD=secret .
 
 ## Benchmarks
 
-The [web planner](solver/README.md#cutting-plans) and [11-order benchmark](docs/order-benchmark.md) share the Rust `nest` engine for unrestricted CPU orders with 0°/180° rotation. Run `./script/setup.sh` to build the 0 mm order and 1 mm fixed-sheet binaries locally. See the [benchmark profiles](perf/README.md) for `cpu-rot` and other configurations.
+The [web planner](solver/README.md#cutting-plans) and [order benchmark](bench.py) race B911 + NFP2 against Rustification on unrestricted 0°/180° CPU orders. Each solver gets 16 physical cores. The scheduler runs up to two orders concurrently and returns the highest-utilization valid plan per order. Run `./script/setup.sh` from a checkout containing commit `4871fda` to build the solvers. The table below records historical single-engine benchmarks. See the [benchmark profiles](perf/README.md) for `cpu-rot` and other configurations.
 
 Utilization is piece area divided by fabric area. "Pooled" sums both areas over all files first.
 

@@ -183,7 +183,7 @@ def main():
     try:
         if args.action == "orders":
             report.update(seed=223, seconds=90, cores=16)
-            command = [sys.executable, "-B", str(pgo.ROOT / "bench.py"), "--output", args.output]
+            command = [sys.executable, "-B", str(pgo.ROOT / "bench.py"), "--rust-only", "--output", args.output]
             subprocess.run(command, env=env, check=True)
         else:
             report.update(seed=args.seed, seconds=args.seconds, threads=args.threads,

@@ -10,3 +10,5 @@ solver/bin/
 .lavish/
 *.log
 docs/01*
+
+/b911/solver/target/

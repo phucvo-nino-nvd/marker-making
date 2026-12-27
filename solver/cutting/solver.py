@@ -102,6 +102,8 @@ class Session:
         if not score["valid"]:
             self.failures.update(score["errors"])
             return False
+        if self.engine == "portfolio" and (self.stop() or self.left() <= .08):
+            return False
         value = -score["utilization_pct"]
         if any(k == key and v <= value + 1e-11 for v, k, _ in self.accepted):
             return False
@@ -136,7 +138,7 @@ class Session:
             warnings.append("CPU đã xử lý đơn này. Chưa có lô CUDA nào hoàn tất trong thời gian đã chọn.")
         if self.order.turn and final and not turn.available():
             warnings.append("Chưa có bộ xoay mọi góc nên máy chỉ dùng 0° và 180°. Vẫn xoay tay được ở Chỉnh tay.")
-        if len(candidates) < self.limit:
+        if len(candidates) < self.limit and self.engine != "portfolio":
             warnings.append(f"Đã tìm được {len(candidates)}/3 phương án khác nhau trong điều kiện hiện tại.")
         return dict(task="marker" if self.single else "order", rotation=self.rotation,
                     engine=self.engine, nest_trials=self.stats["nest_trials"],
@@ -288,8 +290,11 @@ class Session:
 
 
 def solve(request, **kwargs):
-    from . import order_search
+    from . import order_search, portfolio
     session = Session(request, **kwargs)
     if order_search.supports(session):
+        if (session.duration >= portfolio.MIN_SECONDS and portfolio.ready()
+                and portfolio.slots() and not portfolio.rust_only()):
+            return portfolio.run(session)
         return order_search.run(session)
     return session.run()

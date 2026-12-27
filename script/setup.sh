@@ -10,6 +10,7 @@ done
 [[ -x .venv/bin/python ]] || uv venv --python "${IU_PYTHON_VERSION:-3.12}" .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 ./script/native/build.sh
+./script/portfolio.sh
 
 # The two nest binaries have different compile-time gaps. A train build must
 # never overwrite the orders binary (or the strip and turn helpers).

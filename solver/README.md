@@ -11,9 +11,18 @@ solver/target-train/release/nest --print-gap-mm  # 1
 
 ## Cutting plans
 
-By default, a full CPU order with free 0°/180° rotation and no extra constraints uses [the Rust order search](cutting/order_search.py). Its [shared adapter](cutting/nest.py) converts size mixes into sheets, restores piece IDs and selects integer layer counts. The web worker allocates trials within its time budget. The [11-order benchmark](../perf/README.md) uses 16 physical cores and 90 seconds per order. Both use the 0 mm build. Set `IU_NEST_BIN` to an absolute path to override it.
+Default full CPU orders with free 0°/180° rotation and no extra constraints run [B911 + NFP2 and Rustification](cutting/portfolio.py) concurrently. The same scheduler serves the CLI, web and order benchmark. Each solver receives 16 distinct physical cores. A 64-core host processes two orders at once, a 32-core host processes one. Queuing does not consume the per-order budget. Both workers use the same monotonic deadline and the independent checker ranks valid plans by utilization.
 
-Run `./script/setup.sh` first. For a single order, run `python -m solver.cutting data/orders/IN51.json runs/IN51.json --seconds 60 --seed 223 --report runs/IN51-report.json` with the virtual environment active. Use `--report` to check `engine`, `nest_trials`, `nest_markers`, `warnings` and each candidate’s `nest_used` (the number of Rust markers used in that plan). An order can return a checked starter before Rust finds a marker. When the default order executable is missing, the planner reports a fallback. A wrong gap or invalid explicit override is rejected.
+Run `./script/portfolio.sh` to rebuild the two CPU engines. The Rustification build extracts commit `4871fda` from local Git history. In a shallow checkout, supply an absolute `IU_RUSTIFICATION_BIN` pointing to its 0 mm build at setup and runtime. B911 + NFP2 uses seed 911 and Rustification uses the requested seed (223 by default). The default benchmark budget is 90 seconds. For example, run three orders with a 60-second limit per order and verify the outputs with the following commands.
+
+```sh
+.venv/bin/python bench.py --seconds 60 --case 228 --case 232161 --case 282626 --output runs/dual-example
+.venv/bin/python bench.py --audit --output runs/dual-example
+```
+
+Omit the case filters to run all 11 orders. The winning plan is in each order’s `result.json`. Its `record.json` includes the CPU allocation, elapsed time, checked scores, errors and winner. For one order use `.venv/bin/python -m solver.cutting data/orders/IN51.json runs/IN51.json --seconds 60 --report runs/IN51-report.json`. The final report includes `portfolio` with the same selection details.
+
+The web and CLI keep the existing [interactive Rust search](cutting/order_search.py) for budgets below 8 seconds, missing portfolio builds, fewer than 32 physical cores, an explicit `IU_NEST_BIN` override or `IU_ORDER_ENGINE=rust`. Use `bench.py --rust-only` for the original 16-core benchmark. Explicit performance profiles still measure the requested Rust build alone.
 
 The [cutting planner](cutting/solver.py) handles GPU jobs, individual markers, edits, locks, per-piece angles, limits, fixed or set rotation, arbitrary angles and explicit periodic search. Its [C++](cutting/native/) and [Rust](cutting/native-rs/) CPU libraries are selected by `CUTTING_BACKEND=cpp` (default) or `CUTTING_BACKEND=rust`. This setting is independent of the `nest` binary. The [turn helper](src/bin/turn.rs) supports arbitrary-angle search. See the [backend comparison guide](../docs/rustification.md).
 

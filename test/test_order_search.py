@@ -60,6 +60,7 @@ class OrderSearchTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "Expected gap 0"):
                         solve(dict(input=order(), seconds=1))
 
+    @patch.dict(os.environ, IU_ORDER_ENGINE="rust")
     def test_nonworking_binary_stops_after_one_pass(self):
         with patch.object(nest, "order_binary", return_value=Path(__file__).resolve()), \
              patch.object(order_search, "require_gap"), \

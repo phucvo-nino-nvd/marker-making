@@ -74,8 +74,10 @@ def select():
         raise SystemExit("The order benchmark needs 16 physical cores.")
     return list(groups.values())[:16]
 
-def solve(path,cpus):
-    start=clock()
+def solve(path, cpus, *, start=None, budget=90, seed=223):
+    if start is None:
+        start = clock()
+    deadline = start + budget
     measure = os.getenv("IU_ORDER_TIMINGS") == "1"
     # Workers own distinct counters. Summed lane times overlap and must not
     # be added to wall time. Capture subprocess wait separately from Python.
@@ -100,7 +102,7 @@ def solve(path,cpus):
         work.mkdir(exist_ok=True)
         best={}
         with (work/'log.txt').open('w') as log:
-            while clock()<start+84:
+            while clock()<deadline-6:
                 if measure:
                     tick = time.perf_counter()
                     metrics['trials'] += 1
@@ -108,15 +110,15 @@ def solve(path,cpus):
                 inp = work / f"{search.trial}.json"
                 out = work / f"{search.trial}.out"
                 save(inp, problem)
-                sec = min(search.seconds(), start + 87 - clock())
+                sec = min(search.seconds(), deadline - 3 - clock())
                 if sec<2:break
-                args = ["taskset", "-c", str(cpus[i]), *search.command(binary, inp, out, sec, 223)]
+                args = ["taskset", "-c", str(cpus[i]), *search.command(binary, inp, out, sec, seed)]
                 print('trial', search.trial, mix, target, search.goal, sec, file=log, flush=True)
                 if measure:
                     launched = time.perf_counter()
                     metrics['prepare_s'] += launched - tick
                 try:
-                    rc=subprocess.run(args,timeout=min(sec+.4,start+87.8-clock()),stdout=log,stderr=subprocess.STDOUT).returncode
+                    rc=subprocess.run(args,timeout=min(sec+.4,deadline-2.2-clock()),stdout=log,stderr=subprocess.STDOUT).returncode
                 except subprocess.TimeoutExpired: rc=124
                 if measure:
                     returned = time.perf_counter()
@@ -164,12 +166,12 @@ def solve(path,cpus):
     if not total['valid']:
         raise AssertionError(total['errors'])
     save(folder/'result.json',result)
-    desc=dict(file=path.name,candidates=len(pool),inputs=digest(path),sources=sources,seconds=clock()-start)
+    desc=dict(file=path.name,candidates=len(pool),inputs=digest(path),sources=sources,seconds=clock()-start,budget=budget)
     if measure:
         desc["timings"] = dict(search_wall_s=milp_start-search_start,
                                milp_and_assembly_s=final_start-milp_start,
                                final_check_s=final_end-final_start, lanes=lanes)
-    assert desc['seconds']<=90
+    assert desc['seconds']<=budget
     save(folder/'record.json',desc)
     return desc
 
@@ -180,7 +182,7 @@ def audit():
         folder=home/path.stem
         if not (folder/'record.json').exists():continue
         desc=read(folder/'record.json')
-        assert desc['inputs']==digest(path) and desc['seconds']<=90
+        assert desc['inputs']==digest(path) and desc['seconds']<=desc.get('budget',90)
         score=Checker(read(path)).check(read(folder/'result.json'),elapsed_s=desc['seconds'])
         assert score['valid'],score
         scores.append(score)
@@ -210,14 +212,53 @@ def verify_archive(folder):
         assert math.isclose(summary[key],expected[key],rel_tol=1e-10)
     print(summary)
 
+def run_portfolio(paths, seconds):
+    from solver.cutting import portfolio
+    from solver.cutting.solver import Session
+    from perf.gap import require_gap
+
+    slots = portfolio.slots()
+    if not slots or not portfolio.ready():
+        raise SystemExit("Need at least 32 physical cores and both builds (./script/portfolio.sh).")
+    require_gap(portfolio.rust_binary(), 0)
+    home.mkdir(parents=True, exist_ok=True)
+    save(home/'config.json', dict(started=now(), slots=slots, budget=seconds, gap_mm=0,
+         seeds=dict(b911=911, rustification=223), binary=digest(portfolio.rust_binary()),
+         runner=digest(Path(__file__)), checker=digest(REPO/'checker.py')))
+
+    def run_one(path):
+        folder = home / path.stem
+        folder.mkdir()
+        print(now(), path.name, flush=True)
+        session = Session(dict(input=read(path), seconds=seconds, seed=223))
+        response = portfolio.run(session, folder)
+        report = response['portfolio']
+        save(folder/'result.json', response['candidates'][response['best']]['result'])
+        elapsed = session.elapsed()
+        if elapsed > seconds:
+            raise TimeoutError(f"{path.name} exceeded {seconds}s")
+        save(folder/'record.json', dict(file=path.name, inputs=digest(path), seconds=elapsed,
+                                         budget=seconds, **report))
+        print(now(), path.name, report['winner'], report['checked'], report['errors'], flush=True)
+
+    with ThreadPoolExecutor(max_workers=len(slots)) as pool:
+        list(pool.map(run_one, paths))
+    report = audit()
+    assert report['valid_count'] == len(paths)
+    print(report)
+
+
 def run_orders(argv):
     global home
     warnings.filterwarnings("ignore", message="Unrecognized options detected.*")
     parser = argparse.ArgumentParser(
-        description="Run the 11 orders on 16 physical CPU cores (0 mm).",
+        description="Race B911 + NFP2 and Rustification on 32 physical cores per order (0 mm).",
         epilog="For fixed sheets use bench.py train --help. For C++/Rust use bench.py native --help.")
 
     parser.add_argument('--output',type=Path,default=home)
+    parser.add_argument('--rust-only', action='store_true', help='Original 16-core Rust benchmark')
+    parser.add_argument('--seconds', type=int, default=90, help='Wall budget per order')
+    parser.add_argument('--case', action='append', help='Order stem, repeat to select more orders')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--verify-archive',action='store_true')
     mode.add_argument('--audit',action='store_true',help='Check an existing run in --output')
@@ -233,20 +274,30 @@ def run_orders(argv):
             parser.error('No results found in the output directory')
         print(audit())
         return
+    if home.exists() and any(home.iterdir()):
+        parser.error('Use a new output directory for each run')
+    paths = sorted((root/'data/orders').glob('*.json'))
+    if args.case:
+        lookup = {p.stem: p for p in paths}
+        if any(k not in lookup for k in args.case):
+            parser.error("Unknown order name")
+        paths = [lookup[k] for k in dict.fromkeys(args.case)]
+    if args.seconds < 8:
+        parser.error('Allow at least 8 seconds per order')
+    if not args.rust_only:
+        return run_portfolio(paths, args.seconds)
     if not binary.is_absolute():
         parser.error('IU_NEST_BIN must be an absolute path')
     if not binary.is_file():
         if os.environ.get('IU_NEST_BIN'):
             parser.error(f'IU_NEST_BIN does not point to a file: {binary}')
         parser.error('Build solver/target/release/nest first')
-    if home.exists() and any(home.iterdir()):
-        parser.error('Use a new output directory for each run')
     from perf.gap import require_gap
     require_gap(binary, 0)
     cpus=select()
     os.sched_setaffinity(0,set(cpus))
     home.mkdir(parents=True,exist_ok=True)
-    config=dict(started=now(),cpus=cpus,seed=223,budget=90,base_commit=source_commit,
+    config=dict(started=now(),cpus=cpus,seed=223,budget=args.seconds,base_commit=source_commit,
                 gap_mm=0,search_margin_mm=0.03,avx_requested=os.environ.get('IU_C_RUST')=='1',
                 binary=digest(binary),runner=digest(Path(__file__)),checker=digest(REPO/'checker.py'))
     if os.environ.get('IU_FAST_CHECK')=='1':
@@ -254,11 +305,11 @@ def run_orders(argv):
     config['rotation_cache_requested'] = os.getenv("IU_C_ROT_CACHE") == "1"
     config['order_timings'] = os.getenv("IU_ORDER_TIMINGS") == "1"
     save(home/'config.json',config)
-    for path in sorted((root/'data/orders').glob('*.json')):
+    for path in paths:
         print(now(),path.name,flush=True)
-        solve(path,cpus)
+        solve(path,cpus,budget=args.seconds)
         print(now(),audit(),flush=True)
-    assert audit()['valid_count']==11
+    assert audit()['valid_count']==len(paths)
 
 
 # Fixed-sheet commands always require a 1 mm binary.
