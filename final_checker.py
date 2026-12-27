@@ -67,14 +67,19 @@ def _vertices(points, label, count=None):
     return coords
 
 
-def _identity(obj, field):
-    size, pid = obj.get("size"), obj.get(field)
-    _require(size in SIZES, "Cỡ phải là S, M, L hoặc XL.")
-    _require((isinstance(pid, str) and pid.strip()) or type(pid) is int,
+def _piece_id(obj, field):
+    pid = obj.get(field)
+    _require((isinstance(pid, str) and pid.strip()) or _number(pid),
              f"Tên chi tiết {field} bị thiếu hoặc sai kiểu.")
     if isinstance(pid, str):
         pid.encode("utf-8")  # reject lone surrogate escapes before printing or export
-    return size, pid
+    return pid
+
+
+def _identity(obj, field):
+    size = obj.get("size")
+    _require(size in SIZES, "Cỡ phải là S, M, L hoặc XL.")
+    return size, _piece_id(obj, field)
 
 
 def _limits(limits):
@@ -96,7 +101,7 @@ def _limits(limits):
     return out
 
 
-def _locks(constraints):
+def _locks(constraints, rotation):
     if constraints is None:
         return {}
     _require(isinstance(constraints, list), "Cần một danh sách khóa chi tiết.")
@@ -110,7 +115,10 @@ def _locks(constraints):
         key = mid, sid, *_identity(row, "piece_id"), copy
         _require(key not in locks, f"Trùng khóa chi tiết {key}.")
         angle = row.get("angle")
-        _require(_number(angle) and angle in (0, 180), "Góc khóa phải là 0° hoặc 180°.")
+        if rotation == "any":
+            _require(_number(angle) and 0 <= angle < 360, "Góc khóa phải từ 0° đến dưới 360°.")
+        else:
+            _require(_number(angle) and angle in (0, 180), "Góc khóa phải là 0° hoặc 180°.")
         if "x" in row or "y" in row:
             _require(_number(row.get("x")) and _number(row.get("y")), "Khóa vị trí cần cả x và y hữu hạn.")
         locks[key] = row
@@ -123,9 +131,14 @@ class _Pattern:
     far: int
     area: float
 
-    def angle(self, placed, label):
+    def angle(self, placed, label, continuous=False):
         """Check Q_i - sign * P_i against a single translation, in vertex order."""
         rel = placed - placed[0]
+        if continuous:
+            # A reflection reverses winding even on a strip thinner than EPS.
+            def ccw(v):
+                return v[:-1, 0] @ v[1:, 1] > v[:-1, 1] @ v[1:, 0]
+            _require(ccw(rel) == ccw(self.offsets), f"{label} bị lật hoặc sai thứ tự đỉnh.")
         sign = 1 if rel[self.far] @ self.offsets[self.far] >= 0 else -1
         delta = rel - sign * self.offsets
         # A single translation covering every point is a cheap certificate.
@@ -134,8 +147,51 @@ class _Pattern:
             if np.max(np.abs(delta)) > 2 * _TOL or not (
                 shapely.minimum_bounding_radius(shapely.MultiPoint(delta)) <= _TOL
             ):
+                if continuous:
+                    return self.fit_angle(rel, label)
                 raise ValueError(f"{label} sai hình, thứ tự đỉnh hoặc góc xoay 0°/180°.")
         return 0 if sign == 1 else 180
+
+    def rotation_error(self, rel, radians):
+        """Smallest possible maximum vertex error at this precise angle."""
+        c, s = math.cos(radians), math.sin(radians)
+        delta = rel - self.offsets @ np.array([[c, s], [-s, c]])
+        if np.max(np.abs(delta)) <= _TOL:
+            error = math.sqrt(np.square(delta).sum(axis=1).max())
+            if error <= _TOL:
+                return error
+        # The translation can be anywhere in the intersection of the
+        # tolerance disks. Its minimax error is the enclosing circle radius.
+        return float(shapely.minimum_bounding_radius(shapely.MultiPoint(delta)))
+
+    def fit_angle(self, rel, label):
+        """Least-squares proper rotation of corresponding centered vertices."""
+        p = self.offsets - self.offsets.mean(axis=0)
+        q = rel - rel.mean(axis=0)
+        dot = np.sum(p * q)
+        cross = p[:, 0] @ q[:, 1] - p[:, 1] @ q[:, 0]
+        theta = math.atan2(cross, dot)
+        if self.rotation_error(rel, theta) > _TOL:
+            # Rounding can put a single vertex just outside the least-squares
+            # fit. Search the short arc where the RMS error still permits a fit.
+            c, s = math.cos(theta), math.sin(theta)
+            residual = q - p @ np.array([[c, s], [-s, c]])
+            slack = len(p) * _TOL**2 - np.square(residual).sum()
+            message = f"{label} sai hình, thứ tự đỉnh hoặc góc xoay."
+            strength = math.hypot(cross, dot)
+            _require(slack >= 0 and strength > 0, message)
+            arc = 2 * math.asin(math.sqrt(min(1., slack / (4 * strength))))
+            lo, hi = theta - arc, theta + arc
+            for _ in range(48):
+                left, right = (2*lo + hi) / 3, (lo + 2*hi) / 3
+                if self.rotation_error(rel, left) < self.rotation_error(rel, right):
+                    hi = right
+                else:
+                    lo = left
+            theta = (lo + hi) / 2
+            _require(self.rotation_error(rel, theta) <= _TOL, message)
+        angle = math.degrees(theta) % 360.0
+        return angle if angle < 360.0 else 0.0
 
 
 def _too_deep(a, b):
@@ -246,19 +302,57 @@ class Checker:
             self.unit[s] = math.fsum(self.patterns[s, k].area * n for k, n in self.need[s].items())
             _require(math.isfinite(self.unit[s]), f"Diện tích rập cỡ {s} quá lớn.")
 
-    def check(self, result, *, rotation="free", limits=None, mix=None, constraints=None, elapsed_s=0.0):
+    def angle_rules(self, angles, rotation):
+        """Expand a piece rule to each matching pattern in this catalogue."""
+        _require(rotation in ("free", "any"),
+                 "Chỉ được đặt góc riêng cho chi tiết ở chế độ Tự do hoặc Xoay mọi góc.")
+        _require(isinstance(angles, list), "Góc xoay phải là danh sách chi tiết.")
+        rules = {}
+        for row in angles:
+            _require(isinstance(row, dict) and row.keys() <= {"size", "piece_id", "angle"},
+                     "Quy định góc xoay sai cấu trúc.")
+            pid = _piece_id(row, "piece_id")
+            size, angle = row.get("size"), row.get("angle")
+            if rotation == "any":
+                _require(_number(angle) and 0 <= angle < 360,
+                         f"Góc xoay của chi tiết {pid} phải từ 0° đến dưới 360°.")
+            else:
+                _require(type(angle) is int and angle in (0, 180),
+                         f"Góc xoay của chi tiết {pid} phải là số nguyên 0° hoặc 180°.")
+            matches = [s for s in SIZES if (size is None or s == size) and (s, pid) in self.patterns]
+            _require(matches, f"Không có chi tiết {pid}" + (f" cỡ {size}." if size is not None else "."))
+            for s in matches:
+                _require((s, pid) not in rules, f"Trùng quy định góc xoay của chi tiết {pid} cỡ {s}.")
+                if rotation == "any":
+                    theta = math.radians(angle)
+                    y = self.patterns[s, pid].offsets @ [math.sin(theta), math.cos(theta)]
+                    _require(np.ptp(y) <= self.width + 1e-8,
+                             f"Chi tiết {pid} cỡ {s} vượt khổ vải khi xoay {angle}°.")
+                rules[s, pid] = angle
+        return rules
+
+    def piece_angle(self, row):
+        """Infer a pose for the editor even if other pieces currently overlap."""
+        size, pid = _identity(row, "piece_id")
+        pattern = self.patterns[size, pid]
+        label = f"Chi tiết {pid} cỡ {size}"
+        pts = _vertices(row["vertices"], label, len(pattern.offsets))
+        return pattern.angle(pts, label, continuous=True)
+
+    def check(self, result, *, rotation="free", limits=None, mix=None, constraints=None, angles=None, elapsed_s=0.0):
         try:
             if not _number(elapsed_s) or elapsed_s < 0:
                 return _invalid("Thời gian không hợp lệ.", 0.0)
             with np.errstate(over="raise", invalid="raise"):
-                return self._check(result, rotation, limits, mix, constraints, elapsed_s)
+                rules = self.angle_rules(angles, rotation) if angles is not None else {}
+                return self._check(result, rotation, limits, mix, constraints, rules, elapsed_s)
         except _BAD_DATA as exc:
             return _invalid(exc, elapsed_s if type(elapsed_s) in (int, float) else 0.0)
 
-    def _check(self, result, rotation, limits, mix, constraints, elapsed_s):
-        _require(rotation in ("fixed", "set", "free"), "Chế độ chiều hướng không hợp lệ.")
+    def _check(self, result, rotation, limits, mix, constraints, rules, elapsed_s):
+        _require(rotation in ("fixed", "set", "free", "any"), "Chế độ chiều hướng không hợp lệ.")
         max_layers, max_sets, table = _limits(limits)
-        locks = _locks(constraints)
+        locks = _locks(constraints, rotation)
         target = self.order if mix is None else _mix(mix, "Phối cỡ")
         _require(isinstance(result, dict) and result.keys() == {"markers", "placements"},
                  "Kết quả chỉ gồm markers và placements.")
@@ -322,7 +416,7 @@ class Checker:
         used = defaultdict(list)
         for info in summaries:
             mid = info["marker_id"]
-            length = self._geometry(mid, records[mid], rotation, angles, locks, table)
+            length = self._geometry(mid, records[mid], rotation, angles, locks, rules, table)
             areas = {s: n * self.unit[s] for s, n in info["mix"].items()}
             area = math.fsum(areas.values())
             info.update(length_mm=length, area_mm2=area, utilization_pct=_utilization(area, self.width * length))
@@ -345,12 +439,12 @@ class Checker:
                     waste_m=waste_m, average_m=length / products / 1000,
                     per_size_m={s: math.fsum(used[s]) / n / 1000 for s, n in produced.items() if n})
 
-    def _positions(self, mid, records):
+    def _positions(self, mid, records, continuous):
         # Cache only geometry within this order, never a score. Compare the
         # complete typed bytes, not a digest or mutable list identity. marshal
         # is only used to *write* an in-memory key, no data is deserialized.
         if self._cache is not None:
-            key = marshal.dumps([(r[2], r[3], r[5]) for r in records])
+            key = marshal.dumps((continuous, [(r[2], r[3], r[5]) for r in records]))
             with self._lock:
                 if key in self._cache:
                     self._cache.move_to_end(key)
@@ -361,7 +455,7 @@ class Checker:
             label = f"Sơ đồ {mid} · bộ {sid} · {size} · {pid} #{copy+1}"
             pattern = self.patterns[size, pid]
             pts = _vertices(points, label, len(pattern.offsets))
-            angles.append(pattern.angle(pts, label))
+            angles.append(pattern.angle(pts, label, continuous))
             labels.append(label)
             shapes.append(pts)
         # Construct all GEOS polygons in one pass, preserving vertex order.
@@ -385,24 +479,35 @@ class Checker:
                     self._cache.popitem(last=False)
         return positions
 
-    def _geometry(self, mid, records, rotation, angles, locks, table):
+    def _geometry(self, mid, records, rotation, angles, locks, rules, table):
         # Check every mutable setting and set assignment on every invocation.
         length, by_set = 0, {}
-        positions = self._positions(mid, records)
-        for (i, sid, size, pid, copy, _), (angle, x, y, right) in zip(records, positions):
+        positions = self._positions(mid, records, rotation == "any")
+        for (i, sid, size, pid, copy, points), (angle, x, y, right) in zip(records, positions):
             label = f"Sơ đồ {mid} · bộ {sid} · {size} · {pid} #{copy+1}"
             if rotation == "fixed" and angle:
                 raise ValueError(f"{label} phải giữ nguyên hướng 0°.")
             if rotation == "set" and by_set.setdefault(sid, angle) != angle:
                 raise ValueError(f"{label} khác hướng với các chi tiết cùng bộ.")
+            required = rules.get((size, pid))
+            if required is not None and angle != required:
+                _require(rotation == "any" and self._matches_angle(size, pid, points, required),
+                         f"{label} phải xoay {required}° theo góc đã chọn.")
             angles[i] = angle
             _require(right <= table + _TOL, f"{label} vượt chiều dài bàn cắt.")
             length = max(length, right)
             if lock := locks.pop((mid, sid, size, pid, copy), None):
-                _require(angle == lock["angle"], f"{label} sai góc đã khóa.")
+                if rotation == "any":
+                    _require(self._matches_angle(size, pid, points, lock["angle"]), f"{label} sai góc đã khóa.")
+                else:
+                    _require(angle == lock["angle"], f"{label} sai góc đã khóa.")
                 if "x" in lock:
                     _require(math.hypot(x - lock["x"], y - lock["y"]) <= _TOL, f"{label} lệch vị trí đã khóa.")
         return length
+
+    def _matches_angle(self, size, pid, points, angle):
+        rel = np.asarray(points, dtype=np.float64) - points[0]
+        return self.patterns[size, pid].rotation_error(rel, math.radians(angle)) <= _TOL
 
 
 def validate_input(inp):
@@ -410,14 +515,14 @@ def validate_input(inp):
     Checker(inp)
 
 
-def check(inp, result, *, rotation="free", limits=None, mix=None, constraints=None, elapsed_s=0.0):
+def check(inp, result, *, rotation="free", limits=None, mix=None, constraints=None, angles=None, elapsed_s=0.0):
     """Check an order, or one marker with exactly the specified mix and one layer."""
     try:
         checker = Checker(inp, cache=False)
     except ValueError as exc:
         return _invalid(exc, elapsed_s if _number(elapsed_s) and elapsed_s >= 0 else 0.0)
     return checker.check(result, rotation=rotation, limits=limits, mix=mix,
-                         constraints=constraints, elapsed_s=elapsed_s)
+                         constraints=constraints, angles=angles, elapsed_s=elapsed_s)
 
 
 def aggregate(scores):
@@ -436,7 +541,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
     parser.add_argument("result", type=Path)
-    parser.add_argument("--rotation", choices=["fixed", "set", "free"], default="free")
+    parser.add_argument("--rotation", choices=["fixed", "set", "free", "any"], default="free")
     parser.add_argument("--max-layers", type=int)
     parser.add_argument("--max-sets", type=int)
     parser.add_argument("--max-length-mm", type=float)
