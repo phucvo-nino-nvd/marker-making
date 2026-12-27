@@ -1,6 +1,6 @@
 # Benchmark trên nền old
 
-**Trên nhánh `main`, chạy `cd old` từ gốc repo trước khi bắt đầu.** Giữ thư mục làm việc là `old/` cho toàn bộ lệnh dưới đây. Kết quả được ghi vào `old/runs/`. Dùng Linux x86-64, Python 3.12, Rust hỗ trợ edition 2024, trình biên dịch C++17 và `taskset`.
+**Chạy mọi lệnh dưới đây từ gốc repo.** Hai solver dùng chung `requirements.txt`, `bench.py` và `checker.py`. Kết quả được ghi vào thư mục chỉ định bằng `--output`. Dùng Linux x86-64, Python 3.12, Rust hỗ trợ edition 2024, trình biên dịch C++17 và `taskset`.
 
 Mốc đối chiếu cho 11 đơn là [`old@f410bd8`](https://github.com/phucvo-nino-nvd/marker-making/tree/f410bd849e0d6d27b724a7fa2826785ad994336e). Tập train giữ khe của [`08cb3c7`](https://github.com/phucvo-nino-nvd/marker-making/tree/08cb3c713e7f51e33fb2ea04f993a7329181cb2d).
 
@@ -14,21 +14,21 @@ Mốc đối chiếu cho 11 đơn là [`old@f410bd8`](https://github.com/phucvo-
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-orders.txt
-python -B bench11.py --verify-archive
+python -m pip install -r requirements.txt
+python -B bench.py --verify-archive
 ```
 
-Lệnh cuối chỉ kiểm tra hai bộ nghiệm đã lưu ở khe 0 mm và 1 mm. Git cần giữ LF cho `data/orders/*.json` vì mã băm tính trên từng byte. Mỗi lệnh giải bên dưới cần đường dẫn đầu ra mới. Build diễn ra trước khi tính giờ. Mặc định Cargo dùng thư mục con của `solver/target/old-speedup`. Có thể đặt `IU_PERF_DIR` thành một thư mục riêng trên ổ Linux. Tránh dùng chung thư mục build giữa các worktree.
+Lệnh cuối chỉ kiểm tra hai bộ nghiệm đã lưu ở khe 0 mm và 1 mm. Git cần giữ LF cho `old/data/orders/*.json` vì mã băm tính trên từng byte. Mỗi lệnh giải bên dưới cần đường dẫn đầu ra mới. Build diễn ra trước khi tính giờ. Mặc định Cargo dùng thư mục con của `old/solver/target/old-speedup`. Có thể đặt `IU_PERF_DIR` thành một thư mục riêng trên ổ Linux. Tránh dùng chung thư mục build giữa các worktree.
 
 ## 11 đơn theo cỡ
 
-`bench11.py` giữ 16 lõi vật lý, một luồng cho mỗi tiến trình Rust, seed 223, góc 0°/180° và 90 giây cho từng đơn. CUDA luôn tắt ở luồng này. Chạy tuần tự trong cùng điều kiện, đổi thứ tự các cấu hình ở lần lặp tiếp theo.
+`bench.py` giữ 16 lõi vật lý, một luồng cho mỗi tiến trình Rust, seed 223, góc 0°/180° và 90 giây cho từng đơn. CUDA luôn tắt ở luồng này. Chạy tuần tự trong cùng điều kiện, đổi thứ tự các cấu hình ở lần lặp tiếp theo.
 
 ```bash
-python -m perf.speedup orders baseline --output runs/base-01
-python -m perf.speedup orders avx      --output runs/avx-01
-python -m perf.speedup orders cpu      --output runs/cpu-01
-python -B bench11.py --audit --output runs/cpu-01
+python -m old.perf.speedup orders baseline --output runs/base-01
+python -m old.perf.speedup orders avx      --output runs/avx-01
+python -m old.perf.speedup orders cpu      --output runs/cpu-01
+python -B bench.py --audit --output runs/cpu-01
 ```
 
 | Cấu hình | Thay đổi so với dòng trước |
@@ -42,16 +42,18 @@ Xem `verified.json`, `verified.csv` và `speedup.json` trong mỗi thư mục. X
 
 ## PGO
 
+Nếu đã tạo profile trước lần gộp checker, hãy chạy lại `fit` cho từng cấu hình cần dùng. Mã nguồn tạo profile đã thay đổi nên bộ đếm cũ sẽ bị từ chối.
+
 ```bash
 rustup component add llvm-tools-preview
-python -m perf.speedup fit pgo
-python -m perf.speedup orders pgo --output runs/pgo-01
+python -m old.perf.speedup fit pgo
+python -m old.perf.speedup orders pgo --output runs/pgo-01
 ```
 
 `fit` build hai lần. Nếu dùng LLVM cài riêng, đặt `LLVM_PROFDATA` trỏ tới `llvm-profdata` khớp phiên bản LLVM của `rustc -vV`. Mỗi profile dùng seed 941, tối đa 2 giây mỗi mẫu, một luồng CPU, kể cả khi biên dịch kèm CUDA. Không dùng nghiệm lưu sẵn hoặc 11 đơn BTC để tạo profile.
 
-- `fit pgo` dùng 8 đơn tổng hợp một cỡ, khe 0 mm, `--blocks 1 --rot-step 180`, xác nhận bằng `final_checker.py`.
-- `fit pgo --train` và `fit all` dùng 8 tệp từ `data/train`, chọn cố định theo SHA-256 của tên tệp, khe 1 mm, xác nhận bằng `checker.py`. Một nửa số tệp dùng `--blocks 1 --rot-step 180`.
+- `fit pgo` dùng 8 đơn tổng hợp một cỡ, khe 0 mm, `--blocks 1 --rot-step 180`, xác nhận bằng `checker.py`.
+- `fit pgo --train` và `fit all` dùng 8 tệp từ `old/data/train`, chọn cố định theo SHA-256 của tên tệp, khe 1 mm, xác nhận bằng hàm nội bộ trong `solver/_sheet.py`. Một nửa số tệp dùng `--blocks 1 --rot-step 180`.
 
 Các lệnh `build`, `orders` và `train` kiểm tra lại profile, mã nguồn, phiên bản rustc và đầu vào. Nếu thay đổi, chạy `fit` lại. Giữ nguyên cùng file `merged.profdata` trong một vòng so sánh. `training.json` ghi các mã băm. Việc thu profile có giới hạn thời gian nên hai lần tạo có thể cho kết quả khác nhau.
 
@@ -60,8 +62,8 @@ Các lệnh `build`, `orders` và `train` kiểm tra lại profile, mã nguồn,
 Mọi lệnh `train` của trình chạy này loại cùng 8 tệp dùng cho PGO, còn 992 tệp trong bộ hiện tại. Cách chọn mẫu sau đó giữ theo `bench.py`. Đây là tách theo tệp, vẫn có thể có họ rập tương tự ở cả hai phần. Không gộp U của tấm cố định với U của đơn hàng theo cỡ.
 
 ```bash
-python -m perf.speedup train baseline --count 100 --threads 2 --seconds 290 --output runs/train-base
-python -m perf.speedup train avx      --count 100 --threads 2 --seconds 290 --output runs/train-avx
+python -m old.perf.speedup train baseline --count 100 --threads 2 --seconds 290 --output runs/train-base
+python -m old.perf.speedup train avx      --count 100 --threads 2 --seconds 290 --output runs/train-avx
 ```
 
 GPU cần CUDA toolkit và thiết bị tương thích fatbin SM80. Chọn đúng thiết bị đã được cấp bằng `GPU_INDEX`. Dùng chung một file khóa cho mọi worker chia sẻ GPU. Giữ nguyên số CPU khả dụng, số luồng, thời gian và seed cho từng cặp.
@@ -75,11 +77,11 @@ export IU_CUDA_GATES="$PWD/runs/gpu-gates"
 mkdir -p "$IU_CUDA_GATES"
 touch "$IU_CUDA_GATES/0"
 
-python -m perf.speedup train gpu-base --count 100 --threads 2 --seconds 290 --output runs/gpu-base
-python -m perf.speedup train gpu-avx  --count 100 --threads 2 --seconds 290 --output runs/gpu-avx
-python -m perf.speedup train hybrid   --count 100 --threads 2 --seconds 290 --output runs/hybrid
-python -m perf.speedup fit all
-python -m perf.speedup train all      --count 100 --threads 2 --seconds 290 --output runs/all
+python -m old.perf.speedup train gpu-base --count 100 --threads 2 --seconds 290 --output runs/gpu-base
+python -m old.perf.speedup train gpu-avx  --count 100 --threads 2 --seconds 290 --output runs/gpu-avx
+python -m old.perf.speedup train hybrid   --count 100 --threads 2 --seconds 290 --output runs/hybrid
+python -m old.perf.speedup fit all
+python -m old.perf.speedup train all      --count 100 --threads 2 --seconds 290 --output runs/all
 ```
 
 | Cặp so sánh | Thành phần cần đo |
@@ -105,22 +107,22 @@ python -m perf.speedup train all      --count 100 --threads 2 --seconds 290 --ou
 ## Kiểm tra nhanh
 
 ```bash
-cargo test --locked --release --manifest-path solver/Cargo.toml
-python -m perf.speedup build cpu
-python -m perf.speedup build cpu --train
-export IU_ORDER_NEST_BIN="${IU_PERF_DIR:-$PWD/solver/target/old-speedup}/orders-gap0/cpu/release/nest"
-export IU_NEST_BIN="${IU_PERF_DIR:-$PWD/solver/target/old-speedup}/train-gap1/cpu/release/nest"
-python -B -m unittest discover -s test -p 'test_*.py' -v
+cargo test --locked --release --manifest-path old/solver/Cargo.toml
+python -m old.perf.speedup build cpu
+python -m old.perf.speedup build cpu --train
+export IU_ORDER_NEST_BIN="${IU_PERF_DIR:-$PWD/old/solver/target/old-speedup}/orders-gap0/cpu/release/nest"
+export IU_NEST_BIN="${IU_PERF_DIR:-$PWD/old/solver/target/old-speedup}/train-gap1/cpu/release/nest"
+python -B -m unittest discover -s old/test -p 'test_*.py' -v
 PYTHONPATH=. python -B test/test_checker.py
-PYTHONPATH=. python -B test/test_v27.py
+PYTHONPATH=. python -B old/test/test_v27.py
 unset IU_NEST_BIN IU_ORDER_NEST_BIN
 ```
 
 Kiểm thử worker dùng rập tổng hợp và tiến trình riêng cho từng cờ. Kiểm tra thứ tự di chuyển qua replay, tọa độ, loss, số lượt đánh giá và trạng thái RNG từng vòng. Bài kiểm tra pipeline chạy một tiến trình `nest` cho mỗi chế độ, qua MILP rồi checker độc lập trên đơn tổng hợp. Để kiểm tra CUDA trên một GPU đang trống, đặt UUID và gate như trên rồi chạy thêm hai lệnh sau.
 
 ```bash
-IU_CUDA=1 IU_CUDA_CACHE=1 cargo test --locked --release --manifest-path solver/Cargo.toml
-IU_CUDA=1 IU_CUDA_CACHE=1 cargo test --locked --release --manifest-path solver/Cargo.toml -- --ignored --test-threads=1
+IU_CUDA=1 IU_CUDA_CACHE=1 cargo test --locked --release --manifest-path old/solver/Cargo.toml
+IU_CUDA=1 IU_CUDA_CACHE=1 cargo test --locked --release --manifest-path old/solver/Cargo.toml -- --ignored --test-threads=1
 ```
 
 [Kiểm tra trực tiếp hai kernel](cuda/slots_diff.cpp) so sánh từng byte ở 5, 257 và 2.048 hàng. Kết quả đúng trên một thiết bị chưa xác nhận mức tăng tốc hoặc khả năng tổng quát hóa trên họ rập mới.

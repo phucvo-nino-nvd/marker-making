@@ -3,3 +3,4 @@ shapely==2.2.0
 tqdm==4.70.1
 highspy==1.16.1
 orjson==3.13.0
+scipy==1.18.1

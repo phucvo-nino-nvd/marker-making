@@ -23,7 +23,7 @@ try:
 except ImportError:
     sync_playwright = None
 
-from solver.cutting.checker import check
+from checker import check
 from frontend import server
 from frontend.api import CuttingService
 
@@ -170,7 +170,7 @@ class CuttingBrowser(unittest.TestCase):
 
     @unittest.skipUnless(server.NEST, "Build nest to test fixed sheets")
     def test_shared_controls_for_sheets_and_orders(self):
-        from checker import check as check_sheet
+        from solver._sheet import check as check_sheet
 
         self.file("order.json")
         self.solve()

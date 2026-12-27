@@ -1,4 +1,4 @@
-"""Candidate parity and bench11 integration, without invoking nest or MILP."""
+"""Candidate parity and bench integration, without invoking nest or MILP."""
 
 from concurrent.futures import ThreadPoolExecutor
 import gzip
@@ -17,8 +17,7 @@ import numpy as np
 from shapely import box
 from shapely.errors import GEOSException
 
-import fast_checker as fast
-import final_checker as reference
+import checker
 
 
 def diamond(t):
@@ -37,8 +36,8 @@ def layout(depth):
 
 class CandidateChecks(unittest.TestCase):
     def setUp(self):
-        self.baseline = reference.Checker(ORDER, cache=False)
-        self.candidate = fast.FastChecker(ORDER)
+        self.baseline = checker.Checker(ORDER, cache=False)
+        self.candidate = checker.FastChecker(ORDER)
 
     def compare(self, result, valid, **options):
         expected = self.baseline.check(result, **options)
@@ -58,50 +57,50 @@ class CandidateChecks(unittest.TestCase):
         self.compare(result, False)
 
     def test_early_certificate_and_fallback(self):
-        with patch.object(reference, "_too_deep", wraps=reference._too_deep) as slow:
+        with patch.object(checker, "_too_deep", wraps=checker._too_deep) as slow:
             self.assertTrue(self.candidate.check(layout(1e-9))["valid"])
             slow.assert_not_called()
             self.assertFalse(self.candidate.check(layout(.010001))["valid"])
             slow.assert_called_once()
-        with patch.object(fast, "_shift_separates", side_effect=GEOSException("failure")) as shift:
+        with patch.object(checker, "_shift_separates", side_effect=GEOSException("failure")) as shift:
             self.compare(layout(.005), True)
             shift.assert_called_once()
-        with patch.object(fast, "_shift_separates", side_effect=AssertionError("too soon")):
-            self.assertTrue(fast._too_deep(box(0, 0, 10, 10), box(5, 5, 5.000001, 5.000001)))
-        self.assertFalse(fast._shift_separates(box(0, 0, 1e9, 10), box(1e9, 0, 1e9 + 1, 10)))
+        with patch.object(checker, "_shift_separates", side_effect=AssertionError("too soon")):
+            self.assertTrue(checker._fast_too_deep(box(0, 0, 10, 10), box(5, 5, 5.000001, 5.000001)))
+        self.assertFalse(checker._shift_separates(box(0, 0, 1e9, 10), box(1e9, 0, 1e9 + 1, 10)))
 
     def test_lru_limits_and_settings_rechecked_on_hit(self):
         a, b, c = [layout(d) for d in (-1., -2., -3.)]
         self.compare(a, True)
         size = self.candidate._cache_bytes
-        with patch.object(fast, "_check_overlap", side_effect=AssertionError("expected hit")):
+        with patch.object(checker, "_fast_check_overlap", side_effect=AssertionError("expected hit")):
             self.compare(a, False, limits={"max_length_mm": 15})
             self.compare(a, True, elapsed_s=1.25)
         for capacity, budget in ((2, 32 << 20), (160, 2 * size)):
-            self.candidate = fast.FastChecker(ORDER)
-            with (patch.object(fast, "_CACHE_CAPACITY", capacity),
-                  patch.object(fast, "_CACHE_KEY_BUDGET", budget),
-                  patch.object(fast, "_check_overlap", wraps=fast._check_overlap) as checked):
+            self.candidate = checker.FastChecker(ORDER)
+            with (patch.object(checker, "_CACHE_CAPACITY", capacity),
+                  patch.object(checker, "_CACHE_KEY_BUDGET", budget),
+                  patch.object(checker, "_fast_check_overlap", wraps=checker._fast_check_overlap) as checked):
                 for result in (a, b, a, c, a, b):
                     self.compare(result, True)
                     self.assertLessEqual(self.candidate._cache_bytes, budget)
                     self.assertEqual(self.candidate._cache_bytes, sum(map(len, self.candidate._cache)))
                 self.assertEqual(checked.call_count, 4)
-        self.candidate = fast.FastChecker(ORDER)
-        with patch.object(fast, "_CACHE_KEY_LIMIT", 1):
+        self.candidate = checker.FastChecker(ORDER)
+        with patch.object(checker, "_CACHE_KEY_LIMIT", 1):
             self.compare(a, True)
             self.assertEqual(self.candidate._cache_bytes, 0)
 
     def test_two_concurrent_misses_charge_one_key(self):
         barrier = Barrier(2, timeout=5)
-        overlap = fast._check_overlap
+        overlap = checker._fast_check_overlap
 
         def race(*args):
             barrier.wait()
             return overlap(*args)
 
         result = layout(1e-9)
-        with patch.object(fast, "_check_overlap", side_effect=race), ThreadPoolExecutor(2) as pool:
+        with patch.object(checker, "_fast_check_overlap", side_effect=race), ThreadPoolExecutor(2) as pool:
             self.assertEqual(list(pool.map(self.candidate.check, [result] * 2)),
                              [self.baseline.check(result)] * 2)
         self.assertEqual(len(self.candidate._cache), 1)
@@ -113,27 +112,27 @@ class CandidateChecks(unittest.TestCase):
         inp = json.loads((root / "data/orders" / name).read_bytes())
         with gzip.open(root / "docs/orders" / (name + ".gz")) as f:
             result = json.load(f)["result"]
-        expected = reference.Checker(inp, cache=False).check(result)
+        expected = checker.Checker(inp, cache=False).check(result)
         self.assertTrue(expected["valid"])
-        subject = fast.FastChecker(inp)
+        subject = checker.FastChecker(inp)
         self.assertEqual(subject.check(result), expected)
         self.assertEqual(subject.check(result), expected)
 
     def test_runner_requires_cold_final_validation_in_fast_mode(self):
         with patch.dict(os.environ), warnings.catch_warnings():
-            import bench11
+            import bench
 
         # Simulate an invalid candidate slipping through the lane pool.
         invalid = layout(.3)["placements"]
         group = {(1, 0, 0, 0): (30, invalid, "test.out")}
-        with (TemporaryDirectory() as folder, patch.object(bench11, "home", Path(folder)),
+        with (TemporaryDirectory() as folder, patch.object(bench, "home", Path(folder)),
               patch.dict(os.environ),
-              patch.object(bench11, "ThreadPoolExecutor") as executor,
-              patch.object(bench11, "milp", return_value=SimpleNamespace(x=np.array([1]))),
-              patch.object(bench11, "Checker", wraps=reference.Checker) as cold,
-              patch.object(fast, "FastChecker", wraps=fast.FastChecker) as candidates):
+              patch.object(bench, "ThreadPoolExecutor") as executor,
+              patch.object(bench, "milp", return_value=SimpleNamespace(x=np.array([1]))),
+              patch.object(bench, "Checker", wraps=checker.Checker) as cold,
+              patch.object(checker, "FastChecker", wraps=checker.FastChecker) as candidates):
             path = Path(folder) / "order.json"
-            bench11.save(path, ORDER)
+            bench.save(path, ORDER)
             executor.return_value.__enter__.return_value.map.return_value = [group]
             for flag in (None, "0", "true"):
                 if flag is None:
@@ -141,13 +140,13 @@ class CandidateChecks(unittest.TestCase):
                 else:
                     os.environ["IU_FAST_CHECK"] = flag
                 with self.assertRaisesRegex(AssertionError, "chồng lên"):
-                    bench11.solve(path, range(16))
+                    bench.solve(path, range(16))
                 candidates.assert_not_called()
                 cold.assert_called_once_with(ORDER)
                 cold.reset_mock()
             os.environ["IU_FAST_CHECK"] = "1"
             with self.assertRaisesRegex(AssertionError, "chồng lên"):
-                bench11.solve(path, range(16))
+                bench.solve(path, range(16))
             candidates.assert_called_once_with(ORDER)
             cold.assert_called_once_with(ORDER, cache=False)
             self.assertFalse((Path(folder) / "order/result.json").exists())

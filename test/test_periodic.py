@@ -10,8 +10,8 @@ from unittest.mock import patch
 import numpy as np
 import orjson
 
+from checker import check
 from solver.cutting import periodic, strip
-from solver.cutting.checker import check
 from solver.cutting.periodic import Options
 from solver.cutting.periodic.assembly import (
     layout,

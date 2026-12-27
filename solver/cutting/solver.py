@@ -6,8 +6,8 @@ import time
 from collections import Counter
 from typing import Callable
 
+from checker import Checker
 from . import periodic
-from .checker import Checker
 from .model import KEYS, Order, by_size, parse_limits, parse_mix, positive
 from .quick import pack
 from .explore import Portfolio

@@ -1,6 +1,8 @@
 #!/usr/bin/env sh
-# Called by the root build.sh with solver/ as its working directory.
+# Build the static solver directly or via script/build.sh.
 set -eu
+script_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+cd "$script_dir/../../solver"
 target=x86_64-unknown-linux-musl
 toolchain=${RUSTUP_TOOLCHAIN:-1.99.1}
 export CARGO_TARGET_DIR="$PWD/target-static"
@@ -34,7 +36,7 @@ scratch=$(mktemp -d "$CARGO_TARGET_DIR/allocator.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 if [ "${NEST_STATIC_ALLOCATOR:-stock}" = mimalloc ]; then
     if [ -z "${NEST_MIMALLOC_LIB_DIR:-}" ]; then
-        sh static/mimalloc.sh "$scratch" "$CC_x86_64_unknown_linux_musl"
+        sh "$script_dir/mimalloc.sh" "$scratch" "$CC_x86_64_unknown_linux_musl"
         NEST_MIMALLOC_LIB_DIR="$scratch/build"
     fi
     # Link only the final executable to the musl build of mimalloc. Its malloc

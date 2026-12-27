@@ -2,16 +2,25 @@
 
 Resonance plans garment cuts and nests pattern pieces on fabric. The team built it for the IU IT Hackathon 2026.
 
-**[Benchmark the optimized old solver](old/perf/README.md)** — Run `cd old` from the repository root before following the benchmark guide. The [standalone solver](old/README.md) uses a 0 mm gap for the 11 orders and 1 mm for fixed sheets. The web app and R5/R6 commands below continue to use the main solver.
+**[Benchmark the 11 final orders](old/perf/README.md)** from the repository root. The [optimized old solver](old/README.md) uses a 0 mm gap for orders and 1 mm for fixed sheets. The web app and R5/R6 commands below continue to use the main solver.
 
-Keep the two Python environments separate. For test discovery, select `test/` from the root of the solver you are working on. Both solvers have a `test_checker.py` module.
+Both solvers share [requirements.txt](requirements.txt). On Linux with `uv`, Rust, a C++ toolchain and 16 physical cores, build the order solver, verify archived solutions and run a fresh benchmark in sequence.
+
+```bash
+./script/setup.sh
+.venv/bin/python bench.py --verify-archive
+.venv/bin/python bench.py --output runs/orders-01
+.venv/bin/python bench.py --audit --output runs/orders-01
+```
+
+Choose a new output directory for each run. For paired measurements with AVX, the fast candidate checker or PGO, see the [configuration guide](old/perf/README.md).
 
 ## Quick start
 
 Use a Linux x86-64 machine with internet access, `curl` and the standard C/C++ build tools (`cc`, `c++`, `ar`). Run the following command from the project root.
 
 ```bash
-./host.sh
+./script/host.sh
 ```
 
 The script installs dependencies, builds both solvers and starts the web app through a public HTTPS tunnel.
@@ -31,17 +40,17 @@ For an order, Resonance chooses size mixes, packs the pieces for each marker and
 
 ### Run one order locally
 
-After the setup above, run these commands from the project root. For an offline setup without a tunnel, create a Python virtual environment at `.venv`, install [the dependencies](requirements.txt), run `bash solver/cutting/native/build.sh` and build the Rust helper with `cargo build --locked --release --manifest-path solver/Cargo.toml --bin strip`.
+After the setup above, run these commands from the project root. For an offline setup without a tunnel, create a Python virtual environment at `.venv`, install [the dependencies](requirements.txt), run `bash script/native/build.sh` and build the Rust helper with `cargo build --locked --release --manifest-path solver/Cargo.toml --bin strip`.
 
 ```bash
 mkdir -p runs
 .venv/bin/python -m solver.cutting data/orders/IN51.json runs/IN51.json \
   --seconds 60 --seed 223 --device cpu --rotation free \
   --report runs/IN51-report.json
-.venv/bin/python -m solver.cutting.checker data/orders/IN51.json runs/IN51.json
+.venv/bin/python checker.py data/orders/IN51.json runs/IN51.json
 ```
 
-The first JSON file contains the best plan. The report includes up to three alternatives and their scores. Free rotation allows each piece to use 0° or 180°. The [checker](solver/cutting/checker.py) uses a 0.01 mm tolerance.
+The first JSON file contains the best plan. The report includes up to three alternatives and their scores. Free rotation allows each piece to use 0° or 180°. The [checker](checker.py) uses a 0.01 mm tolerance.
 
 ### Periodic cutting for large orders
 
@@ -53,7 +62,7 @@ To continue from the report above, use a new output path. The offline solver che
 .venv/bin/python -m solver.cutting data/orders/IN51.json runs/IN51-long.json \
   --seed-report runs/IN51-report.json --seconds 900 --workers 8 \
   --save-bands runs/IN51-bands.jsonl --report runs/IN51-long-report.json
-.venv/bin/python -m solver.cutting.checker data/orders/IN51.json runs/IN51-long.json
+.venv/bin/python checker.py data/orders/IN51.json runs/IN51-long.json
 ```
 
 * `--seconds` budgets the current invocation. Include earlier computation separately when comparing runs. `--workers` controls periodic searches only, defaults to two and accepts 1–32 within the CPU allocation.
@@ -96,9 +105,10 @@ solver/src/       Fixed-sheet and periodic strip solvers in Rust
 solver/cuda/      CUDA acceleration for fixed sheets
 frontend/         Web interface and local server
 old/              Standalone old solver, benchmark inputs and speedup configurations
-checker.py        Independent layout checker
-bench.py          Benchmark runner
-host.sh           Server setup and public tunnel
+checker.py        Independent checker for final cutting plans
+bench.py          Final order benchmark and fixed-sheet train mode
+requirements.txt  Shared Python dependencies
+script/           Build, setup and hosting scripts
 data/             Sample orders and fixed-sheet training cases
 test/             Python tests
 docs/             Proposal, results and GPU benchmark guide

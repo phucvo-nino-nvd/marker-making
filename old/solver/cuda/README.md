@@ -4,15 +4,15 @@ The default Cargo build stays CPU-only. The optional build embeds an A100 SM 80 
 
 ## Reproduce the build
 
-The experiment used Linux x86-64, Rust 1.100.1, NVIDIA driver 580.82.07 and CUDA 12.8. Run from the package root with the Cargo dependencies already cached. Use a separate target directory if keeping an existing CPU binary. The supplied Python benchmark expects the default target in its own worktree.
+The experiment used Linux x86-64, Rust 1.100.1, NVIDIA driver 580.82.07 and CUDA 12.8. Run from the repository root with Cargo dependencies already cached. These fixed-sheet commands require the 1 mm build. See the [paired benchmark guide](../../perf/README.md) for the shared Python runner.
 
 ```bash
 export CARGO_NET_OFFLINE=true
 export CUDA_HOME=/usr/local/cuda-12.8
 export IU_CUDA=1
 export CUDA_VISIBLE_DEVICES=""
-cargo build --locked --offline --release --manifest-path solver/Cargo.toml
-cargo test --locked --offline --release --manifest-path solver/Cargo.toml
+cargo build --locked --offline --release --manifest-path old/solver/Cargo.toml --features train-gap-1mm --target-dir old/solver/target/train-gap1
+cargo test --locked --offline --release --manifest-path old/solver/Cargo.toml --features train-gap-1mm --target-dir old/solver/target/train-gap1
 ```
 
 ## Assign one authorized card
@@ -29,7 +29,7 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export IU_CUDA_GATES="$PWD/runs/gpu-gates"
 mkdir -p "$IU_CUDA_GATES"
 touch "$IU_CUDA_GATES/0"
-cargo test --locked --offline --release --manifest-path solver/Cargo.toml \
+cargo test --locked --offline --release --manifest-path old/solver/Cargo.toml --features train-gap-1mm --target-dir old/solver/target/train-gap1 \
   -- --ignored --test-threads=1 device_result_passes
 ```
 
@@ -38,9 +38,8 @@ All workers in the same comparison must inherit the same gate directory. Use a s
 ## Run one instance
 
 ```bash
-timeout 300s solver/target/release/nest --time-limit 290 --seed 223 --threads 2 -v \
-  "$INPUT_JSON" "$OUTPUT_JSON"
-.venv/bin/python checker.py "$INPUT_JSON" "$OUTPUT_JSON"
+IU_NEST_BIN="$PWD/old/solver/target/train-gap1/release/nest" \
+  .venv/bin/python -m old.solve "$INPUT_JSON" "$OUTPUT_JSON" --time-limit 290 --seed 223 --threads 2
 ```
 
 The GPU only proposes translations and rotations. The CPU reconstructs the original input, checks quantities and verifies geometry with f64 before the usual checkpoint path. The solver watchdog and the independent checker are unchanged. Device or lease failure keeps the CPU path active. Simultaneous force accumulation uses floating-point atomics, so small numeric variations are possible even at a fixed seed. Compare complete, independently checked runs.
@@ -54,5 +53,5 @@ The optional slot kernel starts with a fixed set of rows already constructed on 
 Fixed-point coordinates are only used in the search. Returned placements are reconstructed and checked on the CPU. Run all five hardware tests under the same UUID and gate used above.
 
 ```bash
-cargo test --locked --offline --release --manifest-path solver/Cargo.toml -- --ignored --test-threads=1 device_
+cargo test --locked --offline --release --manifest-path old/solver/Cargo.toml --features train-gap-1mm --target-dir old/solver/target/train-gap1 -- --ignored --test-threads=1 device_
 ```

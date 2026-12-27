@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the geometry and population kernels next to the Python bindings.
 set -euo pipefail
-src="$(dirname "$0")"
+src=$(CDPATH= cd -- "$(dirname "$0")/../../solver/cutting/native" && pwd)
 dest="${CUTTING_LIB_DIR:-$src}"
 mkdir -p "$dest"
 build_library() {

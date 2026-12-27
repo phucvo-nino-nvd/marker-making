@@ -9,8 +9,13 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from checker import check_file
-from perf.gap import require_gap
+if __package__ in (None, ""):
+    # Also allow running old/solve.py directly.
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from solver._sheet import check_file
+from old.perf.gap import require_gap
 
 TIME_BUDGET = 110
 SOLVER_DIR = Path(__file__).resolve().parent / "solver"

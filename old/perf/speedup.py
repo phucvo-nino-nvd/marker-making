@@ -103,16 +103,16 @@ def gpu_activity(folder):
 
 def run_train(args, env):
     import bench
+    from old.solve import v27_command
 
     # All variants see the same ordered list, even if the user benchmarks baseline first.
     _, available = pgo.split()
     if not 1 <= args.count <= len(available):
         raise ValueError(f"Choose between 1 and {len(available)} evaluation cases")
-    bench.TIME_LIMIT = args.seconds + 10
-    sys.argv = ["bench.py", str(args.count), str(args.threads),
-                "--time-limit", str(args.seconds), "--seed", str(args.seed)]
     os.environ.update(env)
-    bench.main(inputs=[str(p.relative_to(pgo.ROOT)) for p in available], output_dir=args.output)
+    bench.train([str(args.count), str(args.threads), "--time-limit", str(args.seconds),
+                 "--seed", str(args.seed)], inputs=available, output_dir=args.output,
+                build=v27_command, timeout=args.seconds + 10)
 
 
 def main():
@@ -136,8 +136,8 @@ def main():
     args = parser.parse_args()
     mode = MODES[args.mode]
     env = settings(mode)
-    if Path.cwd().resolve() != pgo.ROOT:
-        parser.error("Run from the repository root")
+    if Path.cwd().resolve() not in (pgo.ROOT, pgo.ROOT.parent):
+        parser.error("Run from the repository root or old/")
     if args.action in ("train", "orders"):
         args.output = args.output.resolve()
         if args.output.exists():
@@ -158,7 +158,7 @@ def main():
                   binary_sha256=pgo.digest(binary), profile_sha256=profile_sha)
     report.update(action=args.action, gap_mm=int(train))
     if train:
-        report["flags"]["checker"] = False  # train uses checker.py, never the order checker
+        report["flags"]["checker"] = False  # The candidate checker applies only to orders.
     print(json.dumps(report), flush=True)
     if args.action not in ("train", "orders"):
         return
@@ -166,7 +166,7 @@ def main():
     try:
         if args.action == "orders":
             report.update(seed=223, seconds=90, cores=16)
-            command = [sys.executable, "-B", "bench11.py", "--output", args.output]
+            command = [sys.executable, "-B", str(pgo.ROOT.parent / "bench.py"), "--output", args.output]
             subprocess.run(command, env=env, check=True)
         else:
             report.update(seed=args.seed, seconds=args.seconds, threads=args.threads,

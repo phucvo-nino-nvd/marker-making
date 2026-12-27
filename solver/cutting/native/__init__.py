@@ -1,4 +1,4 @@
-"""Per-order native geometry cache. All results still go through solver.cutting.checker."""
+"""Per-order native geometry cache. All results still go through checker.py."""
 from __future__ import annotations
 
 import ctypes as ct

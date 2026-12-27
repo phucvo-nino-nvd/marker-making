@@ -14,7 +14,7 @@ The GPU tries many ways to place and compress the pieces. Before saving an impro
 
 Run all steps in the same Bash session on Linux x86-64. On macOS, connect over SSH to a Linux machine with an A100 to run the GPU build.
 
-Go to the project directory containing `solver/build.rs`, `solver/cuda/slots.cu`, `checker.py` and `data/train/`. You need Rust/Cargo, a C++17 compiler, `ar`, `taskset`, GNU `timeout` and [uv](https://docs.astral.sh/uv/). The GPU build also needs the CUDA Toolkit and an NVIDIA driver.
+Go to the project directory containing `solver/build.rs`, `solver/cuda/slots.cu`, `bench.py` and `data/train/`. You need Rust/Cargo, a C++17 compiler, `ar`, `taskset`, GNU `timeout` and [uv](https://docs.astral.sh/uv/). The GPU build also needs the CUDA Toolkit and an NVIDIA driver.
 
 The measured environment used Rust 1.100.1, Python 3.14, CUDA 12.8 and NVIDIA driver 580.82.07. The first setup may need network access to download packages.
 
@@ -66,14 +66,22 @@ out=$(mktemp -d runs/example.XXXXXXXX)
 echo "$out"
 timeout 300s solver/target/release/nest --time-limit 290 --seed 223 --threads 2 -v \
   "$input" "$out/solution.json" 2>"$out/solver.log" &&
-  python checker.py "$input" "$out/solution.json"
+  python - "$input" "$out/solution.json" <<'PY'
+import json, sys
+from pathlib import Path
+from solver._sheet import check_file
+
+result = check_file(json.loads(Path(sys.argv[1]).read_bytes()), sys.argv[2])
+print(json.dumps(result))
+raise SystemExit(0 if result["valid"] else 1)
+PY
 ```
 
 The checker should return `"valid": true`. The `n` field is the number of complete sets, `WA` is the wasted fabric area in mm² and `utilization` is a ratio from 0 to 1. A `[SLOT] code=0` or `[CUDA] n=` line in `solver.log` means a GPU computation completed. Some cases use only the CPU.
 
 ## 5. Benchmark all 1,000 cases
 
-By default, `bench.py` rejects budgets above 120 seconds. The command below sets a limit of **300 seconds per case** for this benchmark process only, matching the `7a55fff` run. The `--time-limit 290` argument gives the solver 290 seconds. `bench.py` and the checker remain unchanged.
+By default, `bench.py train` rejects budgets above 120 seconds. The command below sets a limit of **300 seconds per case** for this benchmark process only, matching the `7a55fff` run. The `--time-limit 290` argument gives the solver 290 seconds. The fixed-sheet runner uses the internal 1 mm validator.
 
 ```bash
 python -u - 1000 2 --time-limit 290 --seed 223 <<'PY'
@@ -84,7 +92,7 @@ files = sorted(Path("data/train").glob("set_*.json"))
 if [p.name for p in files] != [f"set_{i:06d}.json" for i in range(1000)]:
     raise SystemExit("Expected all 1,000 cases from set_000000.json to set_000999.json")
 bench.TIME_LIMIT = 300
-bench.main()
+bench.train()
 PY
 ```
 

@@ -7,6 +7,7 @@ import json
 import random
 import unittest
 
+from checker import Checker
 from solver.cutting import master,transfer
 from solver.cutting.explore import Portfolio
 from unittest.mock import patch
@@ -16,7 +17,6 @@ from solver.cutting.planner import Planner
 from solver.cutting.pricing import Pricing
 from solver.cutting.quick import pack
 from solver.cutting.solver import Session,simple_marker
-from solver.cutting.checker import Checker
 
 
 def model(order=None):

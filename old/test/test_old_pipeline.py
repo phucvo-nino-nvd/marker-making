@@ -10,8 +10,8 @@ from unittest.mock import patch
 class Pipeline(unittest.TestCase):
     def test_one_real_lane_milp_and_final_check(self):
         with patch.dict(os.environ):
-            import bench11
-        from perf.gap import require_gap
+            import bench
+        from old.perf.gap import require_gap
         binary = Path(os.environ["IU_ORDER_NEST_BIN"])
         require_gap(binary, 0)
 
@@ -21,18 +21,18 @@ class Pipeline(unittest.TestCase):
         cpu = min(os.sched_getaffinity(0))
         results = []
         for fast in ("0", "1"):
-            with (TemporaryDirectory() as tmp, patch.object(bench11, "home", Path(tmp)),
-                  patch.object(bench11, "binary", binary),
+            with (TemporaryDirectory() as tmp, patch.object(bench, "home", Path(tmp)),
+                  patch.object(bench, "binary", binary),
                   patch.dict(os.environ, IU_FAST_CHECK=fast, IU_C_RUST=fast),
-                  patch.object(bench11, "ThreadPoolExecutor") as pool,
-                  patch.object(bench11, "clock", side_effect=[0, 0, 0, 0, 85, 86])):
+                  patch.object(bench, "ThreadPoolExecutor") as pool,
+                  patch.object(bench, "clock", side_effect=[0, 0, 0, 0, 85, 86])):
                 pool.return_value.__enter__.return_value.map.side_effect = lambda lane, _: [lane(0)]
                 inp = Path(tmp) / "one.json"
-                bench11.save(inp, order)
-                report = bench11.solve(inp, [cpu])
+                bench.save(inp, order)
+                report = bench.solve(inp, [cpu])
                 self.assertEqual(report["candidates"], 1)
-                result = bench11.read(Path(tmp) / "one/result.json")
-                score = bench11.Checker(order, cache=False).check(result)
+                result = bench.read(Path(tmp) / "one/result.json")
+                score = bench.Checker(order, cache=False).check(result)
                 self.assertTrue(score["valid"], score["errors"])
                 self.assertEqual(score["products"], 3)
                 results.append(result)

@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from solver.cutting.checker import Checker, SIZES, aggregate, check, validate_input
+from checker import Checker, SIZES, aggregate, check, validate_input
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -441,7 +441,7 @@ class InputTests(CheckCase):
             c.write_text(json.dumps([dict(marker_id=1, set_id=2, size="S", piece_id="R1", copy=0, angle=180)]))
 
             def run(*options):
-                proc = subprocess.run([sys.executable, ROOT/"solver"/"cutting"/"checker.py", p, q, *options],
+                proc = subprocess.run([sys.executable, ROOT / "checker.py", p, q, *options],
                                       cwd=tmp, env={**os.environ, "OPENBLAS_NUM_THREADS": "1"},
                                       capture_output=True, text=True, timeout=20)
                 score = json.loads(proc.stdout)

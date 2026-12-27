@@ -2,7 +2,8 @@
 # Install the verified submission build on its target platform. Other hosts
 # build the same Rust features for their native target.
 set -eu
-cd "$(dirname "$0")/solver"
+script_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+cd "$script_dir/../solver"
 if [ "$(uname -s):$(uname -m)" = Linux:x86_64 ]; then
   export NEST_STATIC_ALLOCATOR="${NEST_STATIC_ALLOCATOR:-mimalloc}"
   case "$NEST_STATIC_ALLOCATOR" in
@@ -12,7 +13,7 @@ if [ "$(uname -s):$(uname -m)" = Linux:x86_64 ]; then
 
   if [ -e /etc/NIXOS ]; then
     # Native gcc links Cargo's host tools. The prefixed gcc links the solver.
-    set -- -c sh static/build-musl.sh "$@"
+    set -- -c sh "$script_dir/static/build-musl.sh" "$@"
     if [ "$NEST_STATIC_ALLOCATOR" = mimalloc ] && [ -z "${NEST_MIMALLOC_LIB_DIR:-}" ]; then
       version=$(nix --extra-experimental-features 'nix-command flakes' eval --raw nixpkgs#pkgsStatic.mimalloc.version)
       if [ "$version" = 3.5.3 ]; then
@@ -26,7 +27,7 @@ if [ "$(uname -s):$(uname -m)" = Linux:x86_64 ]; then
     nix --extra-experimental-features 'nix-command flakes' shell \
       nixpkgs#rustup nixpkgs#gcc nixpkgs#pkgsStatic.stdenv.cc nixpkgs#binutils "$@"
   else
-    sh static/build-musl.sh "$@"
+    sh "$script_dir/static/build-musl.sh" "$@"
   fi
 
   staged=$(mktemp bin/.nest.XXXXXX)

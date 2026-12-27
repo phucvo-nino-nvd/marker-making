@@ -78,7 +78,7 @@ def build(folder, env, *, train=False, generate=None, use=None):
 
 
 def _order_fixture(i):
-    # Deterministic, asymmetric polygons for the same one-size lane as bench11.
+    # Deterministic, asymmetric polygons for the same one-size lane as bench.py.
     # No train or competition input is ever solved at the wrong gap.
     w, h = 170 + 11*i, 240 + 13*i
     return dict(L=1800 + 220*i, W=950 + 40*i, pieces=[
@@ -89,7 +89,7 @@ def _order_fixture(i):
 
 
 def _check_order(problem, out):
-    from final_checker import Checker
+    from checker import Checker
 
     rows = json.loads(out.read_bytes())["placements"]
     if not rows:
@@ -103,7 +103,7 @@ def _check_order(problem, out):
 
 
 def fit(folder, env, cuda, train=False):
-    from checker import check_file
+    from solver._sheet import check_file
 
     tools = Path(rustc("--print", "target-libdir")).parent / "bin"
     merger = Path(os.environ.get("LLVM_PROFDATA", tools / "llvm-profdata"))

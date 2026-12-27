@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Install dependencies, build the solver, start the web app and open a public HTTPS tunnel.
 #
-#   ./host.sh              CPU, or the only GPU if the machine has exactly one
-#   GPU_ID=0 ./host.sh     use this GPU (required when there are several)
-#   GPU_ID=none ./host.sh  CPU only
+#   ./script/host.sh              CPU, or the only GPU if the machine has exactly one
+#   GPU_ID=0 ./script/host.sh     use this GPU (required when there are several)
+#   GPU_ID=none ./script/host.sh  CPU only
 #
 # Optional: PASSWORD, PORT (8765), MAX_PARALLEL (4), MAX_THREADS (2), CUDA_HOME, IU_CUDA_GATES.
 # Set TUNNEL_TOKEN to use a named Cloudflare tunnel with a fixed address (route it to
 # http://127.0.0.1:$PORT). Otherwise the address changes on every run.
 set -euo pipefail
-cd "$(dirname "$0")"
+CDPATH= cd -- "$(dirname "$0")/.."
 die() { echo "host.sh: $*" >&2; exit 1; }
 step() { printf '\n==> %s\n' "$*"; }
 
@@ -67,7 +67,7 @@ else
 fi
 
 step "Build cutting plan and nesting solvers"
-./solver/cutting/native/build.sh
+./script/native/build.sh
 cargo build --locked --release --manifest-path solver/Cargo.toml --target-dir solver/target
 if [ "$gpu" != none ]; then
   # The solver silently falls back to the CPU, so check the device here.

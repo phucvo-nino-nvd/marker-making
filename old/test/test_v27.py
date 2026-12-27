@@ -7,8 +7,8 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from bench import evaluate, run
-from checker import set_area
-from solve import solve, v27_command
+from solver._sheet import set_area
+from old.solve import solve, v27_command
 
 inp = {"L": 60, "W": 30, "pieces": [
     {"id": "R", "quantity": 1, "vertices": [[0, 0], [40, 0], [40, 25], [0, 25]]}]}
@@ -36,10 +36,10 @@ with TemporaryDirectory() as tmp:
     assert solve(inp, solution, budget=3, seed=0) == 1
     data = json.loads(solution.read_text())
     assert data["meta"]["solver"] == "nest-sparrow" and data["meta"]["seed"] == 0
-    with patch("solve.tempfile.TemporaryDirectory", side_effect=AssertionError):
+    with patch("old.solve.tempfile.TemporaryDirectory", side_effect=AssertionError):
         assert solve(source, solution, budget=3, seed=0) == 1
     assert json.loads(solution.read_text())["placements"] == data["placements"]
-    with patch("checker.set_area", side_effect=AssertionError):
+    with patch("solver._sheet.set_area", side_effect=AssertionError):
         assert evaluate(inp, solution, a_set=set_area(inp))[0] == "SUCCESS"
     try:
         solve(source, source)

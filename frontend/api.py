@@ -13,8 +13,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from checker import check
 from solver.cutting.solver import validate_request
-from solver.cutting.checker import check
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent

@@ -7,8 +7,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from perf import pgo, speedup
-from solve import v27_command
+from old.perf import pgo, speedup
+from old.solve import v27_command
 
 
 class Launcher(unittest.TestCase):
@@ -26,8 +26,8 @@ class Launcher(unittest.TestCase):
             with self.assertRaises(ValueError):
                 v27_command()
             os.environ["IU_NEST_BIN"] = sys.executable
-            with (patch("solve.subprocess.run", side_effect=AssertionError("unexpected rebuild")),
-                  patch("solve.require_gap") as gap):
+            with (patch("old.solve.subprocess.run", side_effect=AssertionError("unexpected rebuild")),
+                  patch("old.solve.require_gap") as gap):
                 self.assertEqual(v27_command()[0], sys.executable)
                 gap.assert_called_once_with(Path(sys.executable), 1)
 
@@ -93,7 +93,7 @@ class Launcher(unittest.TestCase):
                       patch.object(speedup.subprocess, "run", side_effect=lambda *a, **kw: output.mkdir()) as run):
                     speedup.main()
                 gap.assert_called_once_with(binary, 0)
-                self.assertIn("bench11.py", run.call_args.args[0])
+                self.assertIn(str(pgo.ROOT.parent / "bench.py"), run.call_args.args[0])
                 env = run.call_args.kwargs["env"]
                 self.assertEqual(env["IU_NEST_BIN"], str(binary))
                 self.assertEqual(env["IU_C_RUST"], str(int(label != "baseline")))

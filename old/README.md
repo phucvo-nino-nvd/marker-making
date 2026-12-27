@@ -2,14 +2,14 @@
 
 [**Hướng dẫn benchmark từng cấu hình**](perf/README.md) · [Bản gốc cho 11 đơn](https://github.com/phucvo-nino-nvd/marker-making/tree/f410bd849e0d6d27b724a7fa2826785ad994336e)
 
-Trên nhánh `main`, chạy `cd old` từ gốc repo rồi thực hiện các lệnh trong tài liệu này tại thư mục `old/`. Dùng môi trường Python riêng cho solver này. Ứng dụng web và R5/R6 vẫn chạy từ gốc repo.
+Chạy các lệnh dưới đây từ gốc repo. Có thể dùng `./script/setup.sh` để cài gói từ [requirements.txt](../requirements.txt) và build bản 0 mm. [bench.py](../bench.py) chạy 11 đơn mặc định, [checker.py](../checker.py) chấm phương án cuối.
 
 Trên Linux, sau khi cài các gói bên dưới, lệnh đầu kiểm tra hai bộ nghiệm lưu sẵn. Hai lệnh tiếp theo tự biên dịch rồi giải lại **11 đơn với khe 0 mm** trên 16 lõi vật lý, tối đa 90 giây mỗi đơn, mỗi lần dùng một thư mục mới. Lệnh `train` tự build riêng với khe **1 mm**.
 
 ```bash
-.venv/bin/python -B bench11.py --verify-archive
-.venv/bin/python -m perf.speedup orders baseline --output runs/base-01
-.venv/bin/python -m perf.speedup orders cpu --output runs/cpu-01
+.venv/bin/python -B bench.py --verify-archive
+.venv/bin/python -m old.perf.speedup orders baseline --output runs/base-01
+.venv/bin/python -m old.perf.speedup orders cpu --output runs/cpu-01
 ```
 
 `cpu` bật AVX khi phần cứng hỗ trợ và tăng tốc kiểm tra sơ đồ ứng viên. Checker gốc xác nhận phương án cuối. Hướng dẫn riêng có các lệnh cho PGO, CUDA và tập train. Các cờ tăng tốc mặc định tắt khi dùng lệnh cũ.
@@ -28,7 +28,7 @@ Cả hai lượt test dùng seed 223 và cùng 11 đơn. Khi bỏ khe 1 mm, hi�
 
 Trên tập train, solver tối đa hóa số bộ hoàn chỉnh trên tấm 6.000 × 1.500 mm. Báo cáo lấy trung bình hiệu suất của 1.000 tấm, tổng cộng 19.884 bộ. [Bảng kết quả](docs/results/results.csv) lưu số bộ, diện tích thừa và thời gian của từng mẫu.
 
-Trên tập test, `bench11.py` chuyển đơn hàng thành nhiều bài toán xếp rập cho từng cỡ và phối cỡ. Mỗi lõi chạy một tiến trình `nest` với góc xoay 0° hoặc 180°. Sau khi kiểm tra các sơ đồ, chương trình chọn số lớp nguyên sao cho đủ chính xác từng cỡ và tổng chiều dài vải nhỏ nhất trong các phương án tìm được. [Bộ kiểm tra](final_checker.py) kiểm tra lại toàn bộ đơn. Điểm chung bằng tổng diện tích rập chia tổng diện tích vải sử dụng. Cả 11 đơn gồm 9.120 bộ.
+Trên tập test, `bench.py` chuyển đơn hàng thành nhiều bài toán xếp rập cho từng cỡ và phối cỡ. Mỗi lõi chạy một tiến trình `nest` với góc xoay 0° hoặc 180°. Sau khi kiểm tra các sơ đồ, chương trình chọn số lớp nguyên sao cho đủ chính xác từng cỡ và tổng chiều dài vải nhỏ nhất trong các phương án tìm được. [Bộ kiểm tra](../checker.py) kiểm tra lại toàn bộ đơn. Điểm chung bằng tổng diện tích rập chia tổng diện tích vải sử dụng. Cả 11 đơn gồm 9.120 bộ.
 
 Hai tập có mục tiêu và cách tính điểm khác nhau. Thời gian thực và kết quả khi chạy lại có thể thay đổi theo tải máy.
 
@@ -38,9 +38,9 @@ Dùng Python 3.12 trên Linux. Các tệp nén của [lượt 0 mm](docs/orders-
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements-orders.txt
-.venv/bin/python bench11.py --verify-archive
-(cd docs/results && sha256sum --check SHA256SUMS)
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python bench.py --verify-archive
+(cd old/docs/results && sha256sum --check SHA256SUMS)
 ```
 
 ## Chạy lại 11 đơn trên CPU
@@ -49,14 +49,14 @@ Cần Rust hỗ trợ edition 2024, trình biên dịch C++17, taskset và 16 l�
 
 ```bash
 unset IU_CUDA
-cargo build --locked --release --manifest-path solver/Cargo.toml --target-dir solver/target
-.venv/bin/python -Bu bench11.py --output runs/orders-gap0-90s
-.venv/bin/python -B bench11.py --audit --output runs/orders-gap0-90s
+cargo build --locked --release --manifest-path old/solver/Cargo.toml --target-dir old/solver/target
+.venv/bin/python -Bu bench.py --output runs/orders-gap0-90s
+.venv/bin/python -B bench.py --audit --output runs/orders-gap0-90s
 ```
 
 ## Cấu hình lượt train đã lưu
 
-Tập train vẫn yêu cầu khe 1 mm trong `checker.py`. Để tái hiện lượt gốc, dùng [commit 08cb3c7](https://github.com/phucvo-nino-nvd/marker-making/tree/08cb3c713e7f51e33fb2ea04f993a7329181cb2d) trong thư mục riêng. Lượt gốc dùng CUDA 12.8 trên A100. [Báo cáo](docs/results/report.html) và [CSV gốc](docs/results/original.csv) được lưu cùng mã nguồn. `bench.py` mặc định giới hạn 120 giây. Lệnh dưới đây đặt giới hạn ngoài 300 giây cho riêng tiến trình benchmark và cấp 290 giây cho solver. Chạy sau khi chọn GPU và cấp phát CPU phù hợp.
+Tập train vẫn yêu cầu khe 1 mm, được kiểm tra nội bộ trong `solver/_sheet.py`. Các lệnh trong mục này dùng phiên bản lịch sử cùng các tệp riêng của phiên bản đó. Để tái hiện lượt gốc, dùng [commit 08cb3c7](https://github.com/phucvo-nino-nvd/marker-making/tree/08cb3c713e7f51e33fb2ea04f993a7329181cb2d) trong thư mục riêng. Lượt gốc dùng CUDA 12.8 trên A100. [Báo cáo](docs/results/report.html) và [CSV gốc](docs/results/original.csv) được lưu cùng mã nguồn. `bench.py` mặc định giới hạn 120 giây. Lệnh dưới đây đặt giới hạn ngoài 300 giây cho riêng tiến trình benchmark và cấp 290 giây cho solver. Chạy sau khi chọn GPU và cấp phát CPU phù hợp.
 
 ```bash
 repo="$(git rev-parse --show-toplevel)"

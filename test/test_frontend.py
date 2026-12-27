@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 import numpy as np
 
-from checker import check
 from frontend import server
+from solver._sheet import check
 
 inp = json.loads((server.ROOT / "data/train/set_000005.json").read_text())
 pieces = {p["id"]: np.array(p["vertices"]) for p in inp["pieces"] if "vertices" in p}
@@ -27,7 +27,7 @@ with patch.object(server, "GPU_AVAILABLE", True), patch.dict(os.environ, CUDA_VI
             assert env["CUDA_VISIBLE_DEVICES"] == ("" if device == "cpu" else "GPU-test")
             assert ("IU_CUDA_UUID" in env) == (device == "gpu")
 
-# The competition checker permits any rotation. Check grain direction separately.
+# The fixed-sheet checker permits any rotation. Check grain direction separately.
 for mode in ("fixed", "set"):
     server.enqueue({"sample": inp}, 3, 1, "cpu", mode)
     job = server.jobs["sample"]

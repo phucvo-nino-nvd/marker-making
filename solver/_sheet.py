@@ -1,6 +1,7 @@
+"""Internal validation for fixed-length sheets with a 1 mm piece gap."""
+
 import json
 import math
-import sys
 from collections import Counter
 from pathlib import Path
 
@@ -98,8 +99,3 @@ def check_file(inp, path, *, a_set=None):
         return check(inp, json.loads(Path(path).read_text()), a_set=a_set)
     except (OSError, ValueError, TypeError, OverflowError, LookupError, RecursionError, GEOSException) as exc:
         return invalid(inp, str(exc))
-
-
-if __name__ == "__main__":
-    inp = json.loads(Path(sys.argv[1]).read_text())
-    print(json.dumps(check_file(inp, sys.argv[2]), indent=1))

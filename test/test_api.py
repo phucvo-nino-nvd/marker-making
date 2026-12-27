@@ -12,9 +12,9 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from checker import check
 from frontend import server
 from frontend.api import CuttingService
-from solver.cutting.checker import check
 
 
 def sample():

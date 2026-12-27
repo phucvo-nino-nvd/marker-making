@@ -10,7 +10,7 @@ import numpy as np
 import shapely
 from shapely.geometry import Polygon
 
-from ..checker import _too_deep
+from checker import _too_deep
 from .pricing import native
 
 

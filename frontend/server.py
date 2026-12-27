@@ -19,15 +19,15 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 
-from checker import check, set_area
 from frontend.api import CuttingService, STATIC
+from solver._sheet import check, set_area
 
 PORT = int(os.environ.get("PORT", 8000))
 NEST = Path(os.environ["NEST"]) if os.environ.get("NEST") else next((p for p in (ROOT / "solver/bin/nest", ROOT / "solver/target/release/nest") if p.exists()), None)
 WORK = Path(tempfile.mkdtemp(prefix="nest-ui-"))
 cutting = CuttingService(WORK)
 TICK = 0.1
-# Set these when other people can reach the server (see host.sh).
+# Set these when other people can reach the server (see script/host.sh).
 PASSWORD = os.environ.get("PASSWORD", "")
 MAX_PARALLEL = int(os.environ.get("MAX_PARALLEL", 64))
 MAX_THREADS = int(os.environ.get("MAX_THREADS", 64))
