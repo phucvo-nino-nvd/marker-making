@@ -134,7 +134,7 @@ class CuttingBrowser(unittest.TestCase):
 
     def verify(self, value, verdict):
         with self.page.expect_file_chooser() as chooser:
-            self.p("#verifyAgain" if self.p("#verify").is_visible() else "#verifyOpen").click()
+            self.p("#verifyAgain" if self.p("#verify[open]").count() else "#verifyOpen").click()
         chooser.value.set_files(dict(name="ket-qua.json", mimeType="application/json", buffer=value.encode()))
         expect(self.p("#verdict")).to_contain_text(verdict)
 
@@ -254,8 +254,9 @@ class CuttingBrowser(unittest.TestCase):
         chooser.value.set_files(ROOT / "data/orders")
         expect(samples).to_have_count(len(names))
         self.assertEqual(sorted(samples.evaluate_all("rows => rows.map(row => row.title)")), names)
+        selected = samples.nth(1).locator("span").first.inner_text()
         samples.nth(1).click()
-        expect(self.p("#filename")).to_have_text(samples.nth(1).get_attribute("title").removesuffix(".json"))
+        expect(self.p("#filename")).to_have_text(selected.removesuffix(".json"))
         expect(self.p(".file input:checked")).to_have_count(1)
         self.p(".file input").first.check()
         expect(self.p("#run")).to_contain_text("2 đơn")
