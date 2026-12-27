@@ -1,7 +1,11 @@
 """Round trip against a private, ephemeral HTTP server and real worker processes."""
+import base64
 import copy
 import json
 import os
+import signal
+import subprocess
+import sys
 import threading
 import time
 import unittest
@@ -14,7 +18,7 @@ from urllib.request import Request, urlopen
 
 from checker import check
 from frontend import server
-from frontend.api import CuttingService
+from frontend.api import JOB_TTL, CuttingService
 
 
 def sample():
@@ -65,7 +69,7 @@ class ApiTest(unittest.TestCase):
         with r:
             text = r.read()
             self.assertEqual(r.code, status, text[:300])
-            if "application/json" in r.headers.get("Content-Type", ""):
+            if text and "application/json" in r.headers.get("Content-Type", ""):
                 return json.loads(text)
             return text
 
@@ -85,23 +89,124 @@ class ApiTest(unittest.TestCase):
         info = self.req("/api/info")
         self.assertFalse(info["gpu"])
         self.assertIn("dev3-105-pcs.json", info["samples"])
+        self.assertEqual(info["samples"], [s["name"] for s in info["sample_info"]])
         self.assertEqual(self.req("/api/sample?name=dev3-105-pcs.json")["order"], {"M":105})
         self.req("/api/sample?name=../README.md", status=404)
         self.assertIn("jobs", self.req("/status"))
         nesting = self.req("/nesting")
         self.assertIn(b"Resonance", nesting)
         self.assertEqual(nesting, self.req("/prelim"))
+        self.assertIn(b"/status", nesting)
+        self.assertIn(b"/run?", nesting)
         page = self.req("/")
-        self.assertEqual(nesting, page)
-        self.assertIn(b'id="sheetResult"', page)
-        for path in ("/app.js", "/app.css"):
+        self.assertNotEqual(nesting, page)
+        self.assertIn(b'id="editor"', page)
+        for path in ("/finals.js", "/finals-report.js", "/finals.css", "/tokens.css", "/ui.js", "/ui.css"):
             self.assertIn(path.encode(), page)
             self.assertTrue(self.req(path))
+        self.assertEqual(self.req("/assets/favicon.png"), self.req("/favicon.ico"))
         self.req("/api/result?id=unknown",status=404)
         for body in ({"input": {}}, {"input":sample(),"seconds":0},
                      {"input":sample(),"device":"gpu"}, {"input":sample(),"rotation":"90"},
                      {"input":sample(),"limits":{"max_sets": True}}):
             self.assertTrue(self.req("/api/plan",body,400)["error"])
+
+    def test_static_files_cache_auth_and_paths(self):
+        with TemporaryDirectory() as folder, patch("frontend.api.HERE", Path(folder)):
+            root = Path(folder)
+            (root / "assets/fonts").mkdir(parents=True)
+            paths = {"assets/test.webp": "image/webp", "assets/favicon.png": "image/png",
+                     "assets/fonts/font.woff2": "font/woff2", "assets/fonts/OFL.txt": "text/plain",
+                     "tokens.css": "text/css", "finals-report.js": "text/javascript",
+                     "favicon.ico": "image/png"}
+            for path, mime in paths.items():
+                with self.subTest(path=path):
+                    if path != "favicon.ico":
+                        self.req("/" + path, status=404)
+                        (root / path).write_bytes(path.encode())
+                    with urlopen(self.url + "/" + path, timeout=3) as response:
+                        suffix = "; charset=utf-8" if mime.startswith("text/") else ""
+                        self.assertEqual(response.headers["Content-Type"], mime + suffix)
+                        cache = "public, max-age=86400" if path.startswith("assets/") else "no-store"
+                        self.assertEqual(response.headers["Cache-Control"], cache)
+                        expected = "assets/favicon.png" if path == "favicon.ico" else path
+                        self.assertEqual(response.read(), expected.encode())
+                    with patch.object(server, "PASSWORD", "test-password"):
+                        self.req("/" + path, status=401)
+                        token = base64.b64encode(b"user:test-password").decode("ascii")
+                        request = Request(self.url + "/" + path, headers={"Authorization": "Basic " + token})
+                        with urlopen(request, timeout=3) as response:
+                            self.assertEqual(response.headers["Cache-Control"], "no-store")
+                            self.assertEqual(response.read(), expected.encode())
+            (root / "secret.txt").write_text("private")
+            (root / "assets/link.txt").symlink_to(root / "secret.txt")
+            (root / "assets/subdir").symlink_to(root)
+            (root / "assets/file.py").write_text("private")
+            for path in ("../secret.txt", "%2E%2E/secret.txt", "link.txt", "subdir/secret.txt",
+                         "file.py", "%00.txt", "fonts", ""):
+                with self.subTest(path=path):
+                    self.req("/assets/" + path, status=404)
+
+    def test_catalogue_and_cutting_options(self):
+        with TemporaryDirectory() as folder:
+            files = {name: Path(folder) / name for name in ("big.json", "small.json", "invalid.json")}
+            files["big.json"].write_text(json.dumps(sample()))
+            files["small.json"].write_text(json.dumps(dict(sample(), order={"S": 1})), encoding="utf-8-sig")
+            files["invalid.json"].write_text("invalid")
+            with patch.dict("frontend.api.SAMPLES", files, clear=True):
+                info = self.req("/api/info")
+                self.assertEqual(info["samples"], ["small.json", "big.json"])
+                self.assertEqual(info["sample_info"], [
+                    dict(name="small.json", products=1, sizes={"S": 1}, width=140, pieces=1),
+                    dict(name="big.json", products=48, sizes={"S": 31, "L": 17}, width=140, pieces=1)])
+                for flag in ("any_rotation", "any_angles", "angle_presets", "large_sets"):
+                    self.assertFalse(info[flag])
+        for route in ("/api/plan", "/api/check"):
+            for option in (dict(rotation="any"), dict(angles=[{"angle": 180}]), dict(large_sets=True)):
+                with self.subTest(route=route, option=option):
+                    self.assertTrue(self.req(route, dict(input=sample(), **option), 400)["error"])
+
+    def test_cutting_web_limits(self):
+        with patch.dict(os.environ, {"CUTTING_WEB_SECONDS": "3600", "CUTTING_PARALLEL": "3"}):
+            service = CuttingService(self.service.work)
+            self.assertEqual(service.max_seconds, 3600)
+            self.assertEqual(service.parallel, 3)
+        info = self.req("/api/info")
+        self.assertEqual(info["max_seconds"], self.service.max_seconds)
+        self.assertEqual(info["max_parallel"], self.service.parallel)
+        self.req("/api/plan", dict(input=sample(), seconds=info["max_seconds"] + 1), 400)
+
+    def test_expiry_removes_only_finished_jobs(self):
+        with self.service.lock:
+            token = self.service.enqueue(dict(input=sample()))
+            job = self.service.jobs[token]
+            job.cancel()
+            job.end -= JOB_TTL + 1
+            self.service.tick()
+            self.assertFalse(job.work.exists())
+            self.assertTrue(self.service.work.exists())
+            self.assertNotIn(token, self.service.jobs)
+
+    @unittest.skipUnless(os.name == "posix", "Worker process groups require POSIX signals")
+    def test_shutdown_deletes_workspace(self):
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            with self.subTest(sig=sig), TemporaryDirectory() as tmp:
+                env = dict(os.environ, TMPDIR=tmp, PORT="0", PASSWORD="")
+                with subprocess.Popen([sys.executable, "-B", server.__file__], env=env,
+                                      stdout=subprocess.PIPE, text=True) as proc:
+                    try:
+                        url = proc.stdout.readline().split()[1].replace("localhost", "127.0.0.1")
+                        body = json.dumps(dict(input=sample(), seconds=10)).encode()
+                        with urlopen(Request(url + "/api/plan", data=body), timeout=5) as response:
+                            token = json.load(response)["id"]
+                        work, = Path(tmp).glob("nest-ui-*")
+                        self.assertTrue((work / token / "request.json").exists())
+                        proc.send_signal(sig)
+                        self.assertEqual(proc.wait(timeout=5), 0)
+                        self.assertFalse(work.exists())
+                    finally:
+                        if proc.poll() is None:
+                            proc.kill()
 
     def test_single_export_edit_and_lock(self):
         req = dict(input=sample(), rotation="free", task="marker", mix={"S":1,"L":1},

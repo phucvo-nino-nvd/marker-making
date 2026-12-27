@@ -1,8 +1,8 @@
 """Browser-level smoke tests, private localhost only, no external page assets.
 
 Run with PYTHONPATH=. python test/test_browser.py after installing
-Playwright Chromium. WEB_EVIDENCE=1 also writes snapshots and downloads to
-autoresearch/runs/web/ in a distinct directory for each run.
+Playwright Chromium (or set CHROMIUM_PATH). WEB_EVIDENCE=1 also writes snapshots and downloads to
+runs/web/ in a distinct directory for each run.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from frontend.api import CuttingService
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNS = ROOT / "autoresearch" / "runs"
+RUNS = ROOT / "runs"
 DON = {
     "W": 175,
     "order": {"S": 31, "L": 17},
@@ -61,7 +61,8 @@ class CuttingBrowser(unittest.TestCase):
         cls.addClassCleanup(override.stop)
         cls.playwright = sync_playwright().start()
         cls.addClassCleanup(cls.playwright.stop)
-        cls.browser = cls.playwright.chromium.launch(args=["--disable-gpu"])
+        cls.browser = cls.playwright.chromium.launch(
+            args=["--disable-gpu"], executable_path=os.getenv("CHROMIUM_PATH"))
         cls.addClassCleanup(cls.browser.close)
         cls.service = CuttingService(Path(cls.tmp.name))
         cls.service.parallel = 1
@@ -104,7 +105,7 @@ class CuttingBrowser(unittest.TestCase):
 
         self.page.on("request", record)
         self.page.goto(self.url)
-        self.p("#seconds[max]").wait_for()
+        self.p("#seconds[max]").wait_for(state="attached")
         expect(self.p("#welcome")).to_be_visible()
         expect(self.p("#fileList")).to_be_empty()
         expect(self.p("#run")).to_be_disabled()
@@ -124,15 +125,20 @@ class CuttingBrowser(unittest.TestCase):
         file = d.value
         if self.out:
             file.save_as(self.out / file.suggested_filename)
-        return file.path().read_bytes() if binary else file.path().read_text()
+        return file.path().read_bytes() if binary else file.path().read_text(encoding="utf-8")
 
     def file(self, name="bo-rap.json", inp=DON):
         self.p("#pick").set_input_files(dict(name=name, mimeType="application/json",
                                            buffer=json.dumps(inp).encode()))
         expect(self.p("#filename")).to_have_text(name.removesuffix(".json"))
 
+    def verify(self, value, verdict):
+        with self.page.expect_file_chooser() as chooser:
+            self.p("#verifyAgain" if self.p("#verify").is_visible() else "#verifyOpen").click()
+        chooser.value.set_files(dict(name="ket-qua.json", mimeType="application/json", buffer=value.encode()))
+        expect(self.p("#verdict")).to_contain_text(verdict)
+
     def solve(self):
-        self.page.keyboard.press("Escape")
         self.p("#run").click()
         self.p("#stop").wait_for(state="hidden")
         self.assertTrue(self.p("#jobError").is_hidden(), self.p("#jobError").inner_text())
@@ -168,57 +174,125 @@ class CuttingBrowser(unittest.TestCase):
         expect(page.locator("#run")).to_be_disabled()
         self.assertEqual(errors, [])
 
+    def test_order_preview_and_supported_options(self):
+        expect(self.p("html")).to_have_attribute("lang", "vi")
+        expect(self.p("#pieces polygon")).to_have_count(0)
+        with self.page.expect_file_chooser() as chooser:
+            self.p("#openWelcome").click()
+        chooser.value.set_files(dict(name="order.json", mimeType="application/json",
+                                     buffer=json.dumps(DON).encode()))
+        expect(self.p("#filename")).to_have_text("order")
+        expect(self.p("#run")).to_be_enabled()
+        for size in DON["order"]:
+            self.p("#previewSizes label", has_text=size).click()
+            count = sum(piece["size"] == size for piece in DON["pieces"])
+            expect(self.p("#pieces polygon")).to_have_count(count)
+            expect(self.p("#pieceCaption")).to_contain_text(f"cỡ {size}")
+            expect(self.p("#pieces figure", has_text="C&<1>")).to_have_count(count)
+            expect(self.p("#pieces .angle-pick:visible")).to_have_count(0)
+        expect(self.p("[data-mode='any']")).to_be_hidden()
+        expect(self.p("#deepField")).to_be_hidden()
+        expect(self.p("#device option[value=gpu]")).to_be_disabled()
+        self.assertEqual(self.requests, [])
+
+    def test_round_navigation(self):
+        self.p("nav a[href='/prelim']").click()
+        expect(self.page).to_have_url(self.url + "/prelim")
+        expect(self.p("nav a[aria-current=page]")).to_have_text("Vòng loại")
+        expect(self.p("#run")).to_be_disabled()
+        expect(self.p("#threads")).to_be_visible()
+        expect(self.p("#max_sets")).to_have_count(0)
+        self.page.goto(self.url + "/nesting")
+        expect(self.p("nav a[aria-current=page]")).to_have_text("Vòng loại")
+        self.p("nav a[href='/']").click()
+        expect(self.p("nav a[aria-current=page]")).to_have_text("Kế hoạch cắt")
+        expect(self.p("#threads")).to_have_count(0)
+        expect(self.p("#sampleGrid [data-sample]").first).to_be_visible()
+
     @unittest.skipUnless(server.NEST, "Build nest to test fixed sheets")
-    def test_shared_controls_for_sheets_and_orders(self):
+    def test_prelim_single_sheet_and_batch(self):
         from solver._sheet import check as check_sheet
 
-        self.file("order.json")
-        self.solve()
+        self.p("nav a[href='/prelim']").click()
         sheet = {"L": 60, "W": 30, "pieces": [
             {"id": "R", "quantity": 1, "vertices": [[0, 0], [40, 0], [40, 25], [0, 25]]}]}
-        self.file("sheet.json", sheet)
-        self.p("#configMenu").click()
-        expect(self.p("#rotation option:checked")).to_have_text("Tự do")
-        expect(self.p("#threads")).to_be_visible()
-        expect(self.p("#max_sets")).to_be_hidden()
-        self.page.keyboard.press("Escape")
-        self.p("#seconds").fill("2")
+        self.p("#pick").set_input_files(dict(name="sheet.json", mimeType="application/json",
+                                             buffer=json.dumps(sheet).encode()))
+        expect(self.p("#filename")).to_have_text("sheet.json")
+        expect(self.p("#rotation")).to_have_value("free")
+        self.p("#threads").fill("1")
+        self.p("#time").fill("2")
         self.p("#run").click()
         expect(self.p("#best polygon")).to_have_count(1)
+        expect(self.p("#valid")).to_contain_text("Hợp lệ")
         self.assertTrue(check_sheet(sheet, json.loads(self.download("download")))["valid"])
-        self.file("another.json", sheet)
+        expect(self.p("#stop")).to_be_disabled()
+        self.p("#pick").set_input_files(dict(name="another.json", mimeType="application/json",
+                                             buffer=json.dumps(sheet).encode()))
         self.p("#selectAll").check()
         self.p("#run").click()
-        expect(self.p("#batch")).to_contain_text("2 hợp lệ")
+        expect(self.p("#batchCount")).to_have_text("Đã xử lý 2/2 tệp")
         with zipfile.ZipFile(io.BytesIO(self.download("download", binary=True))) as z:
             self.assertEqual(set(z.namelist()), {"sheet_output.json", "another_output.json"})
-        self.p('.select-file[title="order.json"]').click()
-        self.p("#configMenu").click()
-        expect(self.p("#rotation option")).to_have_text([
-            "Tự do", "Cùng hướng theo bộ", "Không xoay"])
-        expect(self.p("#threads")).to_be_hidden()
-        self.page.keyboard.press("Escape")
-        expect(self.p("#seconds")).to_have_value("1")
-        expect(self.p("#result")).to_be_visible()
-        self.assertTrue(check(DON, json.loads(self.download("download")))["valid"])
-        self.assertEqual(len(self.requests), 1)
+            for name in z.namelist():
+                self.assertTrue(check_sheet(sheet, json.loads(z.read(name)))["valid"])
+        self.assertEqual(self.requests, [])
+
+    def test_sample_selection_and_folder(self):
+        names = sorted(path.name for path in (ROOT / "data/orders").glob("*.json"))
+        cards = self.p("#sampleGrid [data-sample]")
+        expect(cards).to_have_count(len(names))
+        self.assertEqual(sorted(cards.evaluate_all("rows => rows.map(row => row.dataset.sample)")), names)
+        cards.first.click()
+        samples = self.p("#fileList .select-file")
+        expect(samples).to_have_count(1)
+        expect(self.p("#filename")).to_have_text(samples.first.get_attribute("title").removesuffix(".json"))
+        self.p(".file .remove").click()
+        expect(self.p("#welcome")).to_be_visible()
+        with self.page.expect_file_chooser() as chooser:
+            self.p("#openWelcomeFolder").click()
+        chooser.value.set_files(ROOT / "data/orders")
+        expect(samples).to_have_count(len(names))
+        self.assertEqual(sorted(samples.evaluate_all("rows => rows.map(row => row.title)")), names)
+        samples.nth(1).click()
+        expect(self.p("#filename")).to_have_text(samples.nth(1).get_attribute("title").removesuffix(".json"))
+        expect(self.p(".file input:checked")).to_have_count(1)
+        self.p(".file input").first.check()
+        expect(self.p("#run")).to_contain_text("2 đơn")
+        self.p("#selectAll").check()
+        expect(self.p(".file input:checked")).to_have_count(len(names))
+        self.p("#max_sets").fill("0")
+        self.p("#run").click()
+        expect(self.p("#max_sets")).to_have_attribute("aria-invalid", "true")
+        self.p("#clearLimits").click()
+        self.file()
+        expect(samples).to_have_count(len(names) + 1)
+        self.assertEqual(self.requests, [])
 
     def test_marker_edit_and_export(self):
         self.shot("start")
         self.file(inp=dict(DON, extra="not a solver field"))
-        self.p("#configMenu").click()
         self.p("input[value=marker]").check()
         self.p("#manualMix").check()
         self.p("#mixS").fill("2")
         expect(self.p("#mixM")).to_be_disabled()
         self.solve()
         self.assertNotIn("extra", self.requests[-1]["input"])
+        self.assertNotIn("angles", self.requests[-1])
+        self.assertEqual(self.requests[-1]["rotation"], "free")
         mix = {"S": 2, "L": 1}
         result = json.loads(self.download("download"))
         score = check(DON, result, mix=mix)
         self.assertTrue(score["valid"], score)
         self.assertEqual(len(result["placements"]), 5)
         expect(self.p("#view polygon")).to_have_count(5)
+        self.verify(json.dumps(result), "Đạt")
+        expect(self.p("#verifyChecks")).to_contain_text("Đúng phối cỡ")
+        self.p("#closeVerify").click()
+        self.p("#mixS").fill("1")
+        self.verify(json.dumps(result), "Không đạt")
+        self.p("#closeVerify").click()
+        self.p("#mixS").fill("2")
         self.p("#showSet").select_option("1")
         expect(self.p("#view .part:not(.dim)")).to_have_count(2)
         self.p("#showSet").select_option("")
@@ -230,7 +304,7 @@ class CuttingBrowser(unittest.TestCase):
         self.p("#edit").click()
         self.p("#part").select_option("1")
         self.p("#detach").click()
-        expect(self.p("#editError")).to_contain_text("Thiếu 1 mảnh rập")
+        expect(self.p("#editError")).to_contain_text("Thiếu 1 chi tiết")
         expect(self.p("#saveEdit")).to_be_disabled()
         expect(self.p("#repack")).to_be_disabled()
         self.shot("missing")
@@ -277,9 +351,136 @@ class CuttingBrowser(unittest.TestCase):
         self.p("[data-choice='0']").click()
         self.assertEqual(json.loads(self.download("download")), result)
 
+    def test_indicators_checks_and_result_file(self):
+        self.file("indicators.json")
+        for key, value in LIMITS.items():
+            self.p("#" + key).fill(str(value))
+        self.solve()
+        plan = json.loads(self.download("download"))
+        score = check(DON, plan, limits=LIMITS)
+        self.assertTrue(score["valid"], score)
+        # Sets x layers = products, with the ordered quantities below.
+        first = score["markers"][0]
+        size, n = next((s, n) for s, n in first["mix"].items() if n)
+        expect(self.p("#table tr[data-marker='0']")).to_contain_text(f"{n} × {first['layers']} = {n * first['layers']}")
+        expect(self.p("#table .ordered .ok")).to_have_count(4)
+        expect(self.p("#spreads .spread")).to_have_count(min(12, len(first["spreads"])))
+        self.p("#bench").click()
+        expect(self.p("#view svg")).to_have_attribute("viewBox", f"0 0 {LIMITS['max_length_mm']} {DON['W']}")
+        self.p("#bench").click()
+        self.p("#names").click()
+        expect(self.p("#view .first-vertex").first).to_be_attached()
+        self.p("#tabIndicators").click()
+        rows = self.p("#indicatorTable tbody tr")
+        expect(rows).to_have_count(8)
+        for i in range(8):
+            expect(rows.nth(i).locator("td").first).to_have_text(str(i + 1))
+        expect(self.p("#checks li")).to_have_count(7)
+        expect(self.p("#steps li")).to_have_count(6)
+        for width in [1050, 600, 390, 320]:
+            self.width_ok(width)
+        self.page.set_viewport_size({"width": 1366, "height": 768})
+
+        self.verify(json.dumps(plan), "Đạt")
+        expect(self.p("#verifyChecks li")).to_have_count(7)
+        expect(self.p("#verifyChecks")).to_contain_text("Đúng đơn hàng")
+        self.verify(json.dumps(dict(plan, placements=plan["placements"][:-1])), "Không đạt")
+        expect(self.p("#verifyChecks li")).to_have_count(0)
+        self.verify("{", "lỗi cú pháp")
+        self.p("#closeVerify").click()
+
+        # A missing piece is outlined on the sheet and comes back in place.
+        self.p("#tabResult").click()
+        self.p("#edit").click()
+        self.p("#detach").click()
+        expect(self.p("#editView .missing")).to_have_count(1)
+        expect(self.p("#editView .missing")).to_contain_text("thiếu!")
+        expect(self.p("#setList .missing")).to_have_count(1)
+        self.p("#detach").click()
+        expect(self.p("#editView .missing")).to_have_count(0)
+        expect(self.p("#saveEdit")).to_be_enabled()
+        self.p("#turn").click()
+        expect(self.p("#angle")).to_have_value("180")
+        self.p("#closeEditor").click()
+
+        # One marker: the suggested set counts are shown and can be edited.
+        self.p("#clearLimits").click()
+        self.p("input[value=marker]").check()
+        self.solve()
+        expect(self.p("#mixSuggested strong")).to_have_count(4)
+        self.p("#useSuggested").click()
+        expect(self.p("#manualMix")).to_be_checked()
+
+    def test_custom_controls(self):
+        self.file("controls.json")
+        field = self.p(".stepper:has(#max_layers)")
+        field.locator(".more").click()
+        field.locator(".more").click()
+        expect(self.p("#max_layers")).to_have_value("2")
+        for _ in range(2):
+            field.locator(".less").click()
+        expect(self.p("#max_layers")).to_have_value("")  # back to automatic
+        self.p("#max_sets").fill("0")
+        self.p("#run").click()
+        expect(self.p("#optionError")).to_contain_text("Số bộ tối đa")
+        expect(self.p("#max_sets")).to_have_attribute("aria-invalid", "true")
+        self.assertEqual(self.requests, [])
+        self.p("#max_sets").fill("3")
+        expect(self.p("#optionError")).to_be_hidden()
+        self.solve()
+        # The list follows the page and drives it, by mouse and by keyboard.
+        marker = self.p(".select:has(#marker) .select-button")
+        expect(marker).to_have_text("Sơ đồ 1")
+        marker.click()
+        self.p(".select-pop:popover-open li").nth(1).click()
+        expect(self.p("#marker")).to_have_value("1")
+        expect(marker).to_have_text("Sơ đồ 2")
+        marker.press("ArrowDown")
+        expect(marker).to_have_attribute("aria-expanded", "true")
+        self.page.keyboard.press("Home")
+        self.page.keyboard.press("Enter")
+        expect(self.p("#marker")).to_have_value("0")
+        expect(self.p("#table tr[data-marker='0']")).to_have_class("selected")
+        self.p("#markerTabs [data-marker='1']").click()
+        expect(marker).to_have_text("Sơ đồ 2")
+        self.p("#replay").hover()
+        expect(self.p(".tip")).to_have_text("Xem lại thứ tự xếp")
+        self.p("#edit").click()
+        self.p(".select:has(#part) .select-button").click()
+        self.page.keyboard.press("Escape")
+        expect(self.p("#editor")).to_be_visible()
+        self.p("#closeEditor").click()
+
+    def test_theme_tabs_and_dialogs(self):
+        html = self.p("html")
+        expect(html).to_have_attribute("data-theme", "light")
+        self.p("#theme").click()
+        expect(html).to_have_attribute("data-theme", "dark")
+        self.page.reload()
+        expect(html).to_have_attribute("data-theme", "dark")
+        self.p("#theme").click()
+        expect(html).to_have_attribute("data-theme", "light")
+        for button, dialog, close in [("aboutOpen", "about", "closeAbout"), ("help", "guide", "closeHelp")]:
+            self.p("#" + button).click()
+            expect(self.p("#" + dialog)).to_be_visible()
+            self.p("#" + close).click()
+            expect(self.p("#" + dialog)).to_be_hidden()
+        self.file("tabs.json")
+        self.p("#seconds").fill("1")
+        self.solve()
+        self.p("#tabCompare").click()
+        expect(self.p("#compareTable tbody tr").first).to_contain_text("Hiệu suất toàn đơn")
+        self.shot("compare")
+        self.p("#compareTable [data-choice='1']").click()
+        expect(self.p("#result")).to_be_visible()
+        expect(self.p("#choices [data-choice='1']")).to_have_attribute("aria-pressed", "true")
+        self.p(".brand").click()
+        expect(self.p("#welcome")).to_be_visible()
+        self.p(".select-file", has_text="tabs.json").click()
+        expect(self.p("#result")).to_be_visible()
+
     def test_order_options_report_and_limits(self):
         self.file("ordre-<x>.json")
-        self.p("#configMenu").click()
         for key, value in LIMITS.items():
             self.p("#" + key).fill(str(value))
         self.p("#rotation").select_option("set")
@@ -301,37 +502,88 @@ class CuttingBrowser(unittest.TestCase):
         self.p("[data-choice='0']").click()
         self.p("#edit").click()
         expect(self.p("#angle")).to_be_disabled()
+        expect(self.p("#anySwitch")).to_be_hidden()
         self.p("#closeEditor").click()
         self.p("#marker").select_option(index=1)
         svg = ElementTree.fromstring(self.download("drawing"))
         self.assertEqual(svg.attrib["height"], "175mm")
         self.assertGreater(len(svg.findall(".//{*}polygon")), 0)
         html = self.download("report")
-        self.assertIn("Định mức vải theo cỡ", html)
+        self.assertIn("Định mức từng cỡ", html)
         self.assertNotIn("<x>", html)
         self.assertEqual(html.count("<figure>"), len(plans[0]["markers"]))
         self.assertEqual(html.count("<polygon "), len(plans[0]["placements"]))
-        self.assertIn("<small>phút</small>", html)
+        self.assertIn("phút", html)
+        self.assertIn(self.p("#areaDetail").inner_text(), html)
+        offline = Path(self.tmp.name) / "report.html"
+        offline.write_text(html, encoding="utf-8")
+        report = self.browser.new_page()
+        try:
+            report.context.set_offline(True)
+            report.on("request", lambda req: self.errors.append("Report request " + req.url)
+                      if req.url != offline.as_uri() else None)
+            report.goto(offline.as_uri())
+            self.assertEqual(report.locator("h1").text_content(), "ordre-<x>")
+            self.assertEqual(report.locator("script").count(), 0)
+            pdf = report.pdf(prefer_css_page_size=True)
+            self.assertTrue(pdf.startswith(b"%PDF-"))
+            if self.out:
+                (self.out / "printed.pdf").write_bytes(pdf)
+        finally:
+            report.close()
         self.p("#theme").click()
         self.shot("dark")
         for width in [1050, 820, 600, 390, 320]:
             self.width_ok(width)
             if width == 390:
                 self.shot("mobile")
-        self.p("#configMenu").click()
         self.p("#clearLimits").click()
         self.p("#max_length_mm").fill("1")
-        self.page.keyboard.press("Escape")
         self.p("#run").click()
         expect(self.p("#jobError")).to_be_visible(timeout=15_000)
         expect(self.p("#warnings")).to_contain_text("lần tính trước")
         self.assertEqual(json.loads(self.download("download")), plans[0])
 
+    def test_long_marker_and_settings_change(self):
+        self.file("long.json", dict(DON, W=40))
+        self.p("input[value=marker]").check()
+        self.p("#manualMix").check()
+        self.p("#mixS").fill("11")
+        self.p("#mixL").fill("0")
+        self.p("#seconds").fill("2")
+        self.p("#run").click()
+        self.p("#view polygon").first.wait_for()
+        self.p("#zoomButtons [data-zoom='1.5']").click()
+        self.p("#showSet").select_option("11")
+        self.p("#stop").wait_for(state="hidden")
+        expect(self.p("#zoomButtons .fit")).to_have_text("150%")
+        expect(self.p("#showSet")).to_have_value("11")
+        expect(self.p("#view .part:not(.dim)")).to_have_count(2)
+        svg = self.p("#view svg")
+        box = svg.bounding_box()
+        before = svg.get_attribute("viewBox")
+        self.page.mouse.move(box["x"] + box["width"]/2, box["y"] + box["height"]/2)
+        self.page.mouse.down()
+        self.page.mouse.move(box["x"] + box["width"]/4, box["y"] + box["height"]/2, steps=8)
+        self.page.mouse.up()
+        self.assertNotEqual(svg.get_attribute("viewBox"), before)
+        expect(self.p("#editor")).to_be_hidden()
+        self.shot("long-marker")
+        self.p("#rotation").select_option("fixed")
+        expect(self.p("#pending")).to_be_visible()
+        self.p("#rotation").select_option("free")
+        expect(self.p("#pending")).to_be_hidden()
+        self.p("#mixS").fill("5")
+        expect(self.p("#pending")).to_be_visible()
+        self.p("#mixS").fill("11")
+        expect(self.p("#pending")).to_be_hidden()
+        result = json.loads(self.download("download"))
+        self.assertTrue(check(dict(DON, W=40), result, mix={"S": 11})["valid"])
+
     def test_edit_two_markers_without_losing_locks(self):
         # Numeric IDs are legal, including the same numeric ID in multiple sizes.
         order = dict(DON, pieces=[dict(p, id=4) for p in DON["pieces"]])
         self.file("numeric.json", order)
-        self.p("#configMenu").click()
         for key, value in LIMITS.items():
             self.p("#" + key).fill(str(value))
         self.solve()
@@ -365,50 +617,15 @@ class CuttingBrowser(unittest.TestCase):
         for index in [0, 1]:
             self.p("#marker").select_option(index=index)
             self.p("#edit").click()
-            expect(self.p("#lockCount")).to_contain_text("Đã khóa 1 mảnh")
+            expect(self.p("#lockCount")).to_contain_text("1 vị trí khóa")
             self.p("#closeEditor").click()
         self.shot("locked-markers")
         self.p("[data-choice='0']").click()
         self.assertEqual(json.loads(self.download("download")), first)
 
-    def test_sample_selection_and_menus(self):
-        samples = self.p("#fileList .select-file")
-        names = sorted(path.name for path in (ROOT / "data/orders").glob("*.json"))
-        self.p("#fileMenu").click()
-        expect(self.p("#fileActions button")).to_have_text(["Mở tệp…", "Mở thư mục…"])
-        with self.page.expect_file_chooser() as chooser:
-            self.p("#openFolder").click()
-        chooser.value.set_files(ROOT / "data/orders")
-        expect(samples).to_have_count(len(names))
-        expect(self.p("#fileActions")).to_be_hidden()
-        self.assertEqual(sorted(samples.evaluate_all("rows => rows.map(row => row.title)")), names)
-        samples.nth(1).click()
-        expect(self.p("#filename")).to_have_text(samples.nth(1).get_attribute("title").removesuffix(".json"))
-        expect(self.p(".file input:checked")).to_have_count(1)
-        self.p(".file input").first.check()
-        expect(self.p("#run")).to_contain_text("2 đơn")
-        self.p("#selectAll").check()
-        expect(self.p(".file input:checked")).to_have_count(len(names))
-        self.p("#configMenu").click()
-        self.p("#max_sets").fill("0")
-        self.page.keyboard.press("Escape")
-        expect(self.p("#options")).to_be_hidden()
-        self.p("#run").click()
-        expect(self.p("#max_sets")).to_be_visible()
-        self.p("#clearLimits").click()
-        self.page.keyboard.press("Escape")
-        self.file()
-        expect(samples).to_have_count(len(names) + 1)
-        self.assertEqual(self.requests, [])
-
     def test_auto_single_size_and_files(self):
-        expect(self.p("#samples")).to_have_count(0)
-        self.p("#fileMenu").click()
-        with self.page.expect_file_chooser() as chooser:
-            self.p("#openFiles").click()
-        chooser.value.set_files(ROOT / "data/orders/dev3-105-pcs.json")
+        self.p("#samples").select_option("dev3-105-pcs.json")
         expect(self.p("#filename")).to_have_text("dev3-105-pcs")
-        self.p("#configMenu").click()
         self.p("#rotation").select_option("fixed")
         self.p("input[value=marker]").check()
         self.p("#max_sets").fill("4")
@@ -423,6 +640,7 @@ class CuttingBrowser(unittest.TestCase):
         self.assertEqual(set(score["angles"]), {0})
         self.p("#edit").click()
         expect(self.p("#angle")).to_be_disabled()
+        expect(self.p("#anySwitch")).to_be_hidden()
         self.p("#closeEditor").click()
         self.shot("auto")
         expect(self.p("#run")).to_be_in_viewport()
@@ -432,10 +650,10 @@ class CuttingBrowser(unittest.TestCase):
         self.file("first.json")
         self.file("second.json", dict(DON, W=275, order={"S": 63, "L": 21}))
         expect(self.p(".select-file")).to_have_text(["first.json", "second.json"])
-        expect(self.p("#state")).to_be_empty()
+        expect(self.p("#state")).to_have_text("Sẵn sàng")
         self.p("#selectAll").check()
         self.solve()
-        expect(self.p("#state")).to_have_text("Đủ số lượng")
+        expect(self.p("#state")).to_have_text("Đúng đơn")
         expect(self.p(".select-file").first).to_contain_text("%")
         expect(self.p("#batch")).to_contain_text("2 hợp lệ")
         self.assertEqual(len(self.requests), 2)

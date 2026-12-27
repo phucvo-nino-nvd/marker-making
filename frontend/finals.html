@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Resonance lập kế hoạch cắt và giác sơ đồ tự động cho xưởng may.">
+  <title>Resonance · Kế hoạch cắt</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/finals.css">
+  <link rel="stylesheet" href="/ui.css">
+  <script>
+    // Light is the default. A saved choice is applied before the first paint.
+    try { if (localStorage.getItem("resonance-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}
+  </script>
+  <script defer src="/ui.js"></script>
+  <script defer src="/finals-report.js"></script>
+  <script defer src="/finals.js"></script>
+</head>
+<body>
+  <header class="app-bar">
+    <a class="brand" href="/">
+      <img class="brand-emblem" src="/assets/emblem.webp" alt="" width="312" height="192">
+      <img class="brand-word" src="/assets/wordmark.webp" alt="Resonance" width="826" height="88">
+    </a>
+    <nav class="app-tabs" aria-label="Trang">
+      <a href="/" aria-current="page">Kế hoạch cắt</a>
+      <a href="/prelim">Vòng loại</a>
+    </nav>
+    <div class="spacer"></div>
+    <button class="plain" id="aboutOpen" aria-label="Nhóm, AI và dữ liệu"><span data-icon="shield"></span><span class="long">Nhóm, AI và dữ liệu</span></button>
+    <button class="plain" id="help" aria-label="Hướng dẫn"><span data-icon="help"></span><span class="long">Hướng dẫn</span></button>
+    <button class="icon plain" id="theme"></button>
+  </header>
+  <noscript>Cần bật JavaScript để chọn đơn hàng và vẽ sơ đồ.</noscript>
+  <div class="layout">
+    <aside aria-label="Thiết lập">
+      <form id="options" novalidate>
+        <div class="config-scroll">
+          <section class="panel-section" id="files">
+            <div class="row">
+              <h2>Đơn hàng</h2>
+              <div class="spacer"></div>
+              <button type="button" class="compact icon" id="openFolder" title="Mở thư mục" aria-label="Mở thư mục"><span data-icon="folder"></span></button>
+              <button type="button" class="compact" id="openFiles"><span data-icon="upload"></span>Mở tệp</button>
+              <input type="file" id="pick" multiple accept="application/json,.json" hidden>
+              <input type="file" id="folder" multiple webkitdirectory hidden>
+            </div>
+            <label class="sr" for="samples">Mẫu của BTC</label>
+            <select id="samples"><option value="">Chọn đơn mẫu của BTC…</option></select>
+            <div id="fileList"></div>
+            <div id="fileError" role="alert" class="error" hidden></div>
+            <div id="order" hidden></div>
+            <button type="button" class="link verify-link" id="verifyOpen" hidden><span data-icon="shield"></span>Kiểm tra tệp kết quả JSON…</button>
+            <input type="file" id="verifyPick" accept="application/json,.json" hidden>
+          </section>
+          <section class="panel-section">
+            <h2>Cách tính</h2>
+            <div class="segments" role="radiogroup" aria-label="Chế độ tính">
+              <label><input name="task" type="radio" value="order" checked><span>Toàn đơn</span></label>
+              <label><input name="task" type="radio" value="marker"><span>Một sơ đồ</span></label>
+            </div>
+            <div id="mixOptions" hidden>
+              <label class="check switch-row"><span>Nhập số bộ từng cỡ</span><input type="checkbox" class="switch" id="manualMix"></label>
+              <div class="sizes" id="mix" hidden></div>
+              <p class="note" id="mixHelp">Máy sẽ gợi ý số bộ từng cỡ và giác một lớp.</p>
+              <div id="mixSuggest" hidden>
+                <div class="sizes" id="mixSuggested"></div>
+                <button type="button" class="link" id="useSuggested">Nhập tay từ số này</button>
+              </div>
+            </div>
+            <div class="field">
+              <span id="directionLabel">Chiều hướng giác</span>
+              <div class="directions" id="directions" role="radiogroup" aria-labelledby="directionLabel"></div>
+              <select id="rotation" class="sr" tabindex="-1" aria-hidden="true">
+                <option value="free">Tự do · 0° hoặc 180°</option>
+                <option value="set">Mỗi bộ một chiều</option>
+                <option value="fixed">Tất cả một chiều · 0°</option>
+                <option value="any" disabled>Xoay mọi góc · ngoài đề</option>
+              </select>
+            </div>
+          </section>
+          <section class="panel-section">
+            <div class="row"><h2>Giới hạn</h2><div class="spacer"></div><button class="link" id="clearLimits" type="button">Đặt lại</button></div>
+            <label class="pair"><span>Số lớp tối đa / bàn</span><input type="number" id="max_layers" min="1" step="1" placeholder="Tự động"></label>
+            <label class="pair"><span>Số bộ tối đa / sơ đồ</span><input type="number" id="max_sets" min="1" step="1" placeholder="Tự động"></label>
+            <label class="pair"><span>Dài bàn cắt (mm)</span><input type="number" id="max_length_mm" min="0" step="any" data-step="100" placeholder="Tự động"></label>
+            <p class="note" id="limitNote">Để trống từng ô để nhận đề xuất.</p>
+          </section>
+        </div>
+        <section class="panel-section run-section">
+          <div class="run-fields">
+            <label class="field">Thời gian (giây)<input id="seconds" type="number" value="60" min="1" step="1" data-step="5" required></label>
+            <div class="presets" id="presets" role="group" aria-label="Chọn nhanh thời gian">
+              <button type="button" data-seconds="15">15 s</button>
+              <button type="button" data-seconds="60">1 phút</button>
+              <button type="button" data-seconds="300">5 phút</button>
+            </div>
+          </div>
+          <p class="time-hint" id="timeHint" hidden></p>
+          <select id="device" class="sr" tabindex="-1" aria-hidden="true"><option value="cpu">CPU</option><option value="gpu" disabled>GPU</option></select>
+          <button class="primary" id="run" type="submit" data-tip="Bắt đầu tính" data-keys="Ctrl Enter" disabled><span data-icon="play"></span><span id="runLabel">Lập kế hoạch</span></button>
+          <button id="stop" type="button" hidden><span data-icon="stop"></span>Dừng tối ưu</button>
+          <p class="note" id="progressText" hidden></p>
+          <progress id="progress" max="1" value="0" hidden></progress>
+          <div id="optionError" class="error" role="alert" hidden></div>
+        </section>
+      </form>
+    </aside>
+
+    <main id="main">
+      <div id="welcome" class="welcome">
+        <div class="hero">
+          <div class="snow" aria-hidden="true"><i></i><i></i><i></i></div>
+          <img src="/assets/logo-full.webp" alt="Logo Resonance: chim chữ R đỏ đội mũ Giáng sinh" width="1280" height="800">
+          <ul class="team" aria-label="Nhóm thực hiện">
+            <li>Phạm Lê Huy Hoàng <span>24120182</span></li>
+            <li>Võ Nhất Bảo <span>24120166</span></li>
+            <li>Võ Quang Phúc <span>24120414</span></li>
+          </ul>
+        </div>
+        <div class="start">
+          <h1>Mở đơn hàng để lập kế hoạch cắt</h1>
+          <div class="drop" id="drop">
+            <span data-icon="upload"></span>
+            <p><strong>Kéo tệp JSON vào đây</strong><br>Có thể thả nhiều đơn cùng lúc.</p>
+            <div class="row">
+              <button class="primary" id="openWelcome">Chọn tệp JSON</button>
+              <button id="openWelcomeFolder"><span data-icon="folder"></span>Mở thư mục</button>
+            </div>
+          </div>
+          <p class="note privacy"><span data-icon="shield"></span><span>Tệp mở để xem trước trên máy bạn. Khi tính hoặc kiểm tra, dữ liệu được gửi tới máy chủ này. <button class="link" id="privacyMore" type="button">Xem chi tiết</button></span></p>
+          <section id="sampleCards" hidden>
+            <h2>Thử với đơn mẫu của BTC</h2>
+            <div class="sample-grid" id="sampleGrid"></div>
+          </section>
+        </div>
+      </div>
+
+      <div id="work" hidden>
+        <div class="work-title">
+          <div class="file-heading">
+            <div class="row"><h1 id="filename"></h1><span id="state" class="status" role="status"></span><span id="outside" class="status outside" title="Đề Chung kết chỉ nhận góc 0° và 180°" hidden>Ngoài đề</span></div>
+            <p class="note" id="subtitle"></p>
+            <p class="note" id="pending" role="status" hidden></p>
+          </div>
+          <div class="spacer"></div>
+          <button id="stopCurrent" hidden><span data-icon="stop"></span>Dừng đơn này</button>
+          <div class="row exports" id="exports" hidden>
+            <button id="drawing" title="Tải bản vẽ SVG của sơ đồ đang xem"><span data-icon="drawing"></span>Bản vẽ</button>
+            <button id="report" title="Tải báo cáo Cutting Plan để xem hoặc in"><span data-icon="report"></span>Báo cáo</button>
+            <button id="download" class="primary" title="Tải tệp kết quả theo định dạng của BTC"><span data-icon="download"></span>Xuất JSON</button>
+          </div>
+        </div>
+        <div id="batch" class="notice" hidden></div>
+        <div id="jobError" class="error" role="alert" hidden></div>
+        <div id="warnings" class="notice" hidden></div>
+
+        <section class="live" id="live" aria-label="Quá trình tối ưu" hidden>
+          <div class="live-ring" id="liveRing" aria-hidden="true"></div>
+          <div class="live-text">
+            <strong id="liveTitle"></strong>
+            <span id="liveNote" class="note"></span>
+          </div>
+          <div class="live-chart" id="liveChart"></div>
+          <div class="live-best"><span class="note">Tốt nhất</span><strong id="liveBest">–</strong><span id="liveGain" class="note"></span></div>
+        </section>
+
+        <div class="view-tabs" id="viewTabs" role="tablist" aria-label="Nội dung" hidden>
+          <button role="tab" id="tabResult" aria-controls="result" aria-selected="true"><span data-icon="layers"></span>Phương án cắt</button>
+          <button role="tab" id="tabIndicators" aria-controls="indicators" aria-selected="false"><span data-icon="table"></span>8 chỉ tiêu</button>
+          <button role="tab" id="tabCompare" aria-controls="compare" aria-selected="false"><span data-icon="compare"></span>So sánh</button>
+          <button role="tab" id="tabPieces" aria-controls="preview" aria-selected="false"><span data-icon="shape"></span>Bộ rập</button>
+        </div>
+
+        <section class="card" id="preview" hidden>
+          <div class="card-head">
+            <h2>Bộ rập đầu vào</h2>
+            <div class="segments compact" id="previewSizes" role="radiogroup" aria-label="Cỡ đang xem"></div>
+            <div class="spacer"></div>
+            <span class="note" id="angleHelp">Máy chọn chiều theo chế độ giác.</span>
+          </div>
+          <div id="pieces"></div>
+          <p class="note card-foot" id="pieceCaption"></p>
+        </section>
+
+        <div id="indicators" role="tabpanel" hidden>
+          <ol class="steps" id="steps" aria-label="Sáu bước lập kế hoạch"></ol>
+          <div class="indicator-grid">
+            <section class="card">
+              <div class="card-head"><h2>Tám chỉ tiêu</h2><div class="spacer"></div><span class="note" id="indicatorNote"></span></div>
+              <div class="table-scroll" id="indicatorTable"></div>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2>Kiểm tra hợp lệ</h2><div class="spacer"></div><span class="note">Sai số 0,01 mm</span></div>
+              <ul class="checks" id="checks"></ul>
+            </section>
+          </div>
+        </div>
+
+        <section class="card" id="compare" role="tabpanel" hidden>
+          <div class="card-head"><h2>So sánh các phương án</h2><div class="spacer"></div><span class="note" id="compareNote"></span></div>
+          <div class="table-scroll" id="compareTable"></div>
+        </section>
+
+        <div id="result" role="tabpanel" hidden>
+          <div class="choices" id="choices" role="group" aria-label="Phương án cắt"></div>
+          <section id="metrics" class="metrics" aria-label="Chỉ tiêu phương án"></section>
+          <section class="card marker-card" id="markerCard">
+            <div class="card-head">
+              <select id="marker" aria-label="Chọn sơ đồ"></select>
+              <div id="markerInfo" class="marker-info"></div>
+              <div class="spacer"></div>
+              <span id="setsOk" class="status good"></span>
+              <button id="edit" class="compact"><span data-icon="edit"></span>Chỉnh tay</button>
+            </div>
+            <div class="marker-tabs" id="markerTabs" role="group" aria-label="Các sơ đồ" hidden></div>
+            <div class="stage">
+              <div class="ruler" id="ruler" aria-hidden="true"></div>
+              <div id="view" class="view"></div>
+              <div class="stage-tools">
+                <button class="plain icon" id="replay" aria-label="Xem lại thứ tự xếp" title="Xem lại thứ tự xếp"><span data-icon="replay"></span></button>
+                <button class="plain icon" id="waste" aria-label="Tô phần vải thừa" title="Tô phần vải thừa" aria-pressed="false"><span data-icon="waste"></span></button>
+                <button class="plain icon" id="names" aria-label="Hiện tên, góc và đỉnh đầu tiên" title="Hiện tên, góc và đỉnh đầu tiên" aria-pressed="false"><span data-icon="tag"></span></button>
+                <button class="plain icon" id="bench" aria-label="Hiện bàn cắt" title="Hiện bàn cắt và phần bàn trống" aria-pressed="false"><span data-icon="bench"></span></button>
+                <i class="divider"></i>
+                <div class="zoom" id="zoomButtons"></div>
+                <i class="divider"></i>
+                <button class="plain icon" id="fullscreen" aria-label="Xem toàn màn hình" title="Xem toàn màn hình"><span data-icon="expand"></span></button>
+              </div>
+            </div>
+            <div class="spreads" id="spreads" aria-label="Các bàn trải"></div>
+            <div class="card-foot">
+              <select id="showSet" aria-label="Làm nổi bật một bộ"></select>
+              <div class="legend" id="legend"></div>
+              <div class="spacer"></div>
+              <span id="hover" class="note"></span>
+            </div>
+          </section>
+          <div class="tables">
+            <section class="card">
+              <div class="card-head"><h2 id="tableTitle">Kế hoạch cắt</h2><div class="spacer"></div><span class="note" id="first"></span></div>
+              <div class="table-scroll" id="table"></div>
+              <div class="card-foot" id="limits"></div>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2>Định mức theo cỡ</h2><div class="spacer"></div><span class="note">Mét / sản phẩm</span></div>
+              <div class="table-scroll" id="sizes"></div>
+              <div class="card-foot note" id="areaDetail"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <div class="card-head"><h2 id="guideTitle">Hướng dẫn nhanh</h2><div class="spacer"></div><button aria-label="Đóng hướng dẫn" class="icon plain" id="closeHelp"><span data-icon="close"></span></button></div>
+    <div class="guide-content">
+      <h3>Chọn đơn</h3>
+      <p>Mở tệp JSON chứa khổ vải W, số lượng theo cỡ trong order và bộ rập pieces, hoặc chọn đơn mẫu của BTC. Khổ vải cố định theo tệp.</p>
+      <h3>Lập kế hoạch hoặc thử một sơ đồ</h3>
+      <p>Toàn đơn cắt đúng số sản phẩm từng cỡ và đưa ra tối đa ba phương án. Một sơ đồ chỉ tính một lớp theo phối cỡ bạn nhập hoặc máy gợi ý. Giới hạn nào để trống thì máy đề xuất theo các phương án tìm được.</p>
+      <h3>Chọn chiều giác</h3>
+      <p>Ở chế độ Tự do, máy chọn 0° hoặc 180° cho từng chi tiết. Bạn có thể khóa góc trong Chỉnh tay sau khi tính. Máy chủ hiện chưa hỗ trợ đặt sẵn góc cho từng chi tiết trước khi tính hoặc xoay góc bất kỳ.</p>
+      <h3>Xem và chỉnh kết quả</h3>
+      <p>Có kết quả hợp lệ là bạn xuất được ngay, hoặc chờ máy tối ưu thêm. Bấm Chỉnh tay để kéo chi tiết, nhập tọa độ, khóa vị trí rồi giác lại phần còn lại. Gốc tọa độ ở dưới trái. Mũi tên sang phải là 0°, sang trái là 180°.</p>
+      <h3>Xuất tệp</h3>
+      <p>JSON là tệp kết quả theo định dạng của BTC. Bản vẽ SVG ghi sơ đồ đang chọn. Báo cáo HTML in được, có bảng chỉ tiêu và hình từng sơ đồ.</p>
+      <h3>Kiểm tra một tệp kết quả</h3>
+      <p>Bấm Kiểm tra tệp kết quả JSON ở khung bên trái để đối chiếu với đơn đang mở, theo chiều hướng và giới hạn đang chọn. Với Một sơ đồ, nhập phối cỡ cần kiểm tra hoặc dùng phối cỡ máy đã đề xuất cho sơ đồ đang xem.</p>
+      <h3>Tính nhiều đơn</h3>
+      <p>Đánh dấu các tệp cần tính rồi bấm Tính. Máy áp dụng cùng thiết lập cho cả đợt. ZIP gom JSON có hiệu suất cao nhất của mỗi đơn, trước khi chỉnh tay. Hiệu suất gộp lấy tổng diện tích chi tiết chia tổng diện tích vải.</p>
+      <h3>Phím tắt</h3>
+      <dl class="keys">
+        <dt><kbd>Ctrl</kbd> <kbd>Enter</kbd></dt><dd>Bắt đầu tính</dd>
+        <dt><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Dịch chi tiết 1 mm, giữ <kbd>Shift</kbd> để dịch 10 mm</dd>
+        <dt><kbd>R</kbd></dt><dd>Xoay chi tiết 180° khi chỉnh tay ở chế độ Tự do</dd>
+        <dt><kbd>L</kbd></dt><dd>Khóa hoặc mở khóa chi tiết</dd>
+        <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Hoàn tác khi chỉnh tay</dd>
+      </dl>
+    </div>
+  </dialog>
+
+  <dialog id="about" aria-labelledby="aboutTitle">
+    <div class="card-head"><h2 id="aboutTitle">Nhóm, AI và dữ liệu</h2><div class="spacer"></div><button aria-label="Đóng thông tin" class="icon plain" id="closeAbout"><span data-icon="close"></span></button></div>
+    <div class="guide-content">
+      <h3>Nhóm thực hiện</h3>
+      <table class="licenses">
+        <thead><tr><th>Họ và tên</th><th>Mã số sinh viên</th></tr></thead>
+        <tbody>
+          <tr><td>Phạm Lê Huy Hoàng (trưởng nhóm)</td><td>24120182</td></tr>
+          <tr><td>Võ Nhất Bảo</td><td>24120166</td></tr>
+          <tr><td>Võ Quang Phúc</td><td>24120414</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Khoa Công nghệ thông tin, Trường Đại học Khoa học Tự nhiên</p>
+      <h3>Kết quả đến từ đâu</h3>
+      <p>Thuật toán tối ưu chạy trên máy chủ này xếp rập và lập kế hoạch. Không có AI tạo sinh nào quyết định kết quả. Một bộ kiểm tra độc lập đo lại hình dạng, vị trí, chiều, giới hạn, đủ bộ và đúng đơn trước khi phương án hiện ra.</p>
+      <h3>AI trong quá trình phát triển</h3>
+      <p>Nhóm dùng OpenAI Codex và Anthropic Claude để hỗ trợ viết mã, làm giao diện và kiểm thử.</p>
+      <h3>Dữ liệu của bạn</h3>
+      <p>Khi tính, trình duyệt gửi khổ vải, đơn hàng, mã, cỡ, số lượng và tọa độ rập cùng các thiết lập. Khi kiểm tra hoặc giác lại, trình duyệt còn gửi kết quả và các khóa liên quan. Máy chủ dọn dữ liệu tác vụ sau khoảng 2 giờ kể từ khi tác vụ kết thúc nếu máy chủ vẫn chạy.</p>
+      <h3>Phần mềm và phông chữ của bên thứ ba</h3>
+      <table class="licenses">
+        <thead><tr><th>Thành phần</th><th>Dùng để</th><th>Giấy phép</th></tr></thead>
+        <tbody>
+          <tr><td>HiGHS</td><td>Phối cỡ và số lớp</td><td>MIT</td></tr>
+          <tr><td>Sparrow</td><td>Nén sơ đồ</td><td>MIT</td></tr>
+          <tr><td>jagua-rs</td><td>Phát hiện va chạm</td><td>MPL 2.0</td></tr>
+          <tr><td>NumPy, Shapely</td><td>Tính hình học, kiểm tra</td><td>BSD 3-Clause</td></tr>
+          <tr><td>orjson</td><td>Đọc ghi JSON</td><td>MPL 2.0 và Apache 2.0 hoặc MIT</td></tr>
+          <tr><td>Be Vietnam Pro</td><td>Phông chữ</td><td>SIL OFL 1.1</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </dialog>
+
+  <dialog id="verify" aria-labelledby="verifyTitle">
+    <div class="card-head"><h2 id="verifyTitle">Kiểm tra tệp kết quả</h2><div class="spacer"></div><button aria-label="Đóng kiểm tra" class="icon plain" id="closeVerify"><span data-icon="close"></span></button></div>
+    <div class="guide-content">
+      <p class="note" id="verifyNote"></p>
+      <p class="verdict" id="verdict" role="status"></p>
+      <ul class="checks" id="verifyChecks"></ul>
+      <div class="row"><button type="button" id="verifyAgain"><span data-icon="upload"></span>Chọn tệp khác</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="editor" aria-labelledby="editorTitle">
+    <div class="card-head">
+      <h2 id="editorTitle">Chỉnh sơ đồ</h2>
+      <span id="editSummary" class="note"></span>
+      <div class="spacer"></div>
+      <button id="undo" class="compact" title="Hoàn tác" data-keys="Ctrl Z"><span data-icon="undo"></span>Hoàn tác</button>
+      <button class="icon plain" id="closeEditor" aria-label="Đóng chỉnh tay"><span data-icon="close"></span></button>
+    </div>
+    <div class="edit-grid">
+      <section class="edit-canvas">
+        <div id="editView" class="view" tabindex="0" aria-label="Chỉnh vị trí trên vải"></div>
+        <div class="edit-tools">
+          <span class="note">Kéo chi tiết hoặc dùng phím mũi tên. <kbd>R</kbd> xoay ở chế độ Tự do, <kbd>L</kbd> khóa.</span>
+          <div class="spacer"></div>
+          <span class="note directions-key">→ 0° &nbsp; ← 180°</span>
+          <div class="zoom" id="editZoom"></div>
+        </div>
+      </section>
+      <section class="inspector">
+        <label class="field">Chi tiết trên sơ đồ<select id="part"></select></label>
+        <div class="row">
+          <label class="field">X (mm)<input type="number" id="posX" step="any" min="0" data-stepper="slim"></label>
+          <label class="field">Y (mm)<input type="number" id="posY" step="any" min="0" data-stepper="slim"></label>
+        </div>
+        <p class="note">Tọa độ góc dưới trái của khung bao.</p>
+        <div class="any-switch" id="anySwitch" hidden>
+          <label class="check switch-row"><span>Xoay mọi góc <em>Ngoài đề</em></span><input type="checkbox" class="switch" id="anyAngle"></label>
+        </div>
+        <div class="free-angle" id="freeAngle" hidden>
+          <div class="row">
+            <label class="field">Góc xoay (độ)<input type="number" id="degrees" min="0" max="359.99" step="any" data-stepper="slim"></label>
+            <div class="nudge" role="group" aria-label="Xoay thêm">
+              <button type="button" class="compact" data-turn="-15">−15°</button>
+              <button type="button" class="compact" data-turn="15">+15°</button>
+              <button type="button" class="compact" data-turn="-1">−1°</button>
+              <button type="button" class="compact" data-turn="1">+1°</button>
+            </div>
+          </div>
+          <input type="range" id="dial" min="0" max="359" step="1" aria-label="Góc xoay">
+          <div class="ticks" aria-hidden="true"><span>0°</span><span>90°</span><span>180°</span><span>270°</span><span>359°</span></div>
+          <label class="check switch-row"><span>Giữ góc này khi giác lại</span><input type="checkbox" class="switch" id="keepAngle"></label>
+        </div>
+        <label class="field" id="angleField">Góc xoay
+          <select id="angle">
+            <option value="auto">Tự động</option>
+            <option value="0">Giữ góc 0°</option>
+            <option value="180">Giữ góc 180°</option>
+          </select>
+        </label>
+        <button id="turn" class="compact" title="Xoay 180° quanh tâm chi tiết" data-keys="R"><span data-icon="replay"></span>Xoay 180°</button>
+        <label class="check lock switch-row" title="Khóa hoặc mở khóa chi tiết" data-keys="L"><span class="row"><span data-icon="lock"></span>Khóa vị trí và góc</span><input type="checkbox" class="switch" id="pin"></label>
+        <div class="row">
+          <button id="detach" class="compact">Gỡ tạm</button>
+          <div class="spacer"></div>
+          <span class="note" id="lockCount"></span>
+        </div>
+        <div class="set-check">
+          <h3>Kiểm tra đủ bộ</h3>
+          <ul id="setList"></ul>
+        </div>
+      </section>
+    </div>
+    <div class="edit-bottom">
+      <div class="edit-feedback" aria-live="polite">
+        <div id="editScore"></div>
+        <div class="error" role="alert" hidden id="editError"></div>
+      </div>
+      <div class="row">
+        <button id="repack" title="Giữ chi tiết đã khóa, xếp lại phần còn lại"><span data-icon="replay"></span>Giác lại</button>
+        <button id="cancelRepack" hidden>Dừng</button>
+        <button id="saveEdit" class="primary">Lưu phương án</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

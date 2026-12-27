@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import secrets
 import shutil
@@ -11,7 +12,9 @@ import sys
 import threading
 import time
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
+from urllib.parse import unquote
 
 from checker import check
 from solver.cutting.solver import validate_request
@@ -21,11 +24,61 @@ ROOT = HERE.parent
 PUBLIC = ROOT / "data" / "orders"
 SAMPLES = {p.name: p for p in sorted(PUBLIC.glob("*.json")) if not p.is_symlink()}
 STATIC = {
-    "/": ("index.html", "text/html"),
-    "/app.js": ("app.js", "text/javascript"),
-    "/app.css": ("app.css", "text/css"),
+    "/": ("finals.html", "text/html"),
+    "/prelim": ("prelim.html", "text/html"),
+    "/finals.js": ("finals.js", "text/javascript"),
+    "/finals-report.js": ("finals-report.js", "text/javascript"),
+    "/finals.css": ("finals.css", "text/css"),
+    "/tokens.css": ("tokens.css", "text/css"),
+    "/ui.js": ("ui.js", "text/javascript"),
+    "/ui.css": ("ui.css", "text/css"),
+    "/favicon.ico": ("assets/favicon.png", "image/png"),
 }
-STATIC["/prelim"] = STATIC["/nesting"] = STATIC["/"]
+STATIC["/nesting"] = STATIC["/prelim"]
+ASSET_TYPES = {".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain"}
+JOB_TTL = 7200
+
+
+def static_file(handler, route):
+    asset = route.startswith("/assets/")
+    if asset:
+        name = unquote(route[1:])
+        kind = ASSET_TYPES.get(Path(name).suffix.lower())
+    else:
+        name, kind = STATIC[route]
+    root = HERE / "assets" if name.startswith("assets/") else HERE
+    if not kind or ".." in Path(name).parts:
+        return handler.reply(404)
+    try:
+        path = (HERE / name).resolve(strict=True)
+        if not path.is_relative_to(root) or not path.is_file():
+            return handler.reply(404)
+    except (OSError, RuntimeError, ValueError):
+        return handler.reply(404)
+    if kind.startswith("text/"):
+        kind += "; charset=utf-8"
+    return handler.file(path, kind, cache=asset)
+
+
+@cache
+def sample_details(path):
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    sizes, width = data["order"], data["W"]
+    if (type(width) not in (float, int) or not math.isfinite(width) or width <= 0
+            or not sizes or any(type(n) is not int or n < 0 for n in sizes.values())):
+        raise ValueError("Thông tin đơn hàng không hợp lệ.")
+    return dict(products=sum(sizes.values()), width=width, sizes=sizes,
+                pieces=len({p["id"] for p in data["pieces"]}))
+
+
+def sample_catalogue():
+    details = []
+    for name, path in SAMPLES.items():
+        try:
+            details.append(dict(name=name, **sample_details(path)))
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
+            continue  # A malformed sample must not block other orders or uploads.
+    return sorted(details, key=lambda item: (item["products"], item["name"]))
 
 
 def reply(handler, status, data):
@@ -127,7 +180,7 @@ class CuttingService:
             for token, job in list(self.jobs.items()):
                 if job.state == "running":
                     job.poll()
-                if job.end and time.monotonic()-job.end > 7200:
+                if job.end and time.monotonic()-job.end > JOB_TTL:
                     del self.jobs[token]
                     shutil.rmtree(job.work, ignore_errors=True)
             free = self.parallel - sum(j.state == "running" for j in self.jobs.values())
@@ -171,12 +224,15 @@ class CuttingService:
         return token
 
     def get(self, handler, route, query):
-        if route in STATIC:
-            name, kind = STATIC[route]
-            return handler.file(HERE / name, kind+"; charset=utf-8")
+        if route in STATIC or route.startswith("/assets/"):
+            return static_file(handler, route)
         if route == "/api/info":
+            samples = sample_catalogue()
             return reply(handler, 200, dict(gpu=self.gpu, max_parallel=self.parallel,
-                                            max_seconds=self.max_seconds, samples=list(SAMPLES)))
+                                            max_seconds=self.max_seconds, sample_info=samples,
+                                            samples=[s["name"] for s in samples],
+                                            any_rotation=False, any_angles=False,
+                                            angle_presets=False, large_sets=False))
         if route == "/api/sample":
             path = SAMPLES.get(query.get("name", [""])[0])
             if path:
@@ -204,6 +260,15 @@ class CuttingService:
             req = json.loads(body)
             if not isinstance(req, dict):
                 raise ValueError("Yêu cầu phải là một đối tượng JSON.")
+            if route in ("/api/plan", "/api/check"):
+                # These options are absent from solver.cutting and checker.check.
+                # Never let the UI mistake an ignored setting for an enforced one.
+                if req.get("rotation") == "any":
+                    raise ValueError("Máy chủ chỉ hỗ trợ góc 0° hoặc 180°.")
+                if "angles" in req:
+                    raise ValueError("Máy chủ chưa hỗ trợ đặt trước góc cho từng chi tiết.")
+                if req.get("large_sets"):
+                    raise ValueError("Máy chủ chưa hỗ trợ chế độ ghép nhiều bộ.")
             if route == "/api/plan":
                 token = self.enqueue(req)
                 if not token:

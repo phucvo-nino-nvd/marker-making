@@ -4,6 +4,7 @@ import hmac
 import io
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -19,12 +20,13 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 
-from frontend.api import CuttingService, STATIC
+from frontend.api import CuttingService, JOB_TTL, STATIC
 from solver._sheet import check, set_area
 
 PORT = int(os.environ.get("PORT", 8000))
 NEST = Path(os.environ["NEST"]) if os.environ.get("NEST") else next((p for p in (ROOT / "solver/bin/nest", ROOT / "solver/target/release/nest") if p.exists()), None)
-WORK = Path(tempfile.mkdtemp(prefix="nest-ui-"))
+_workspace = tempfile.TemporaryDirectory(prefix="nest-ui-")
+WORK = Path(_workspace.name)
 cutting = CuttingService(WORK)
 TICK = 0.1
 # Set these when other people can reach the server (see script/host.sh).
@@ -84,10 +86,13 @@ def schedule(stop=None):
     while stop is None or not stop.is_set():
         cutting.tick()
         with lock:
-            for j in jobs.values():
+            for name, j in list(jobs.items()):
                 if j["state"] == "running" and j["proc"].poll() is not None:
                     j.update(state="done" if j["proc"].returncode == 0 else "failed", end=time.monotonic())
                     rescore(j)
+                if j["end"] is not None and time.monotonic() - j["end"] > JOB_TTL:
+                    del jobs[name]
+                    shutil.rmtree(j["dir"], ignore_errors=True)
             running = sum(j["state"] == "running" for j in jobs.values())
             for j in jobs.values():
                 if running >= settings["parallel"]:
@@ -153,19 +158,19 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(401)
         return False
 
-    def reply(self, code, body=b"", kind="application/json"):
+    def reply(self, code, body=b"", kind="application/json", *, cache=False):
         self.send_response(code)
         if code == 401:
             self.send_header("WWW-Authenticate", 'Basic realm="Resonance"')
         self.send_header("Content-Type", kind)
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", "public, max-age=86400" if cache and not PASSWORD else "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
-    def file(self, path, kind):
+    def file(self, path, kind, *, cache=False):
         try:
-            self.reply(200, path.read_bytes(), kind)
+            self.reply(200, path.read_bytes(), kind, cache=cache)
         except FileNotFoundError:
             self.reply(404)
 
@@ -180,7 +185,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         url = urlparse(self.path)
         q = parse_qs(url.query)
-        if url.path in STATIC or url.path.startswith("/api/"):
+        if url.path in STATIC or url.path.startswith(("/api/", "/assets/")):
             return cutting.get(self, url.path, q)
         elif url.path == "/output.json":
             self.job_file(q, "output.json", "application/json")
@@ -233,13 +238,27 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGINT, signal.default_int_handler)
     signal.signal(signal.SIGTERM, signal.default_int_handler)  # stop running jobs on kill too
-    threading.Thread(target=schedule, daemon=True).start()
-    print(f"open http://localhost:{PORT}  (solver: {NEST or 'cutting plans only'})", flush=True)
+    stop = threading.Event()
+    worker = threading.Thread(target=schedule, args=(stop,), daemon=True)
     try:
-        ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+        with ThreadingHTTPServer(("127.0.0.1", PORT), Handler) as http:
+            worker.start()
+            print(f"open http://localhost:{http.server_port}  (solver: {NEST or 'cutting plans only'})", flush=True)
+            http.serve_forever()
     except KeyboardInterrupt:
-        cutting.close()
-        with lock:
-            for j in jobs.values():
-                halt(j)
+        pass
+    finally:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        stop.set()
+        if worker.is_alive():
+            worker.join()
+        try:
+            cutting.close()
+            with lock:
+                for j in jobs.values():
+                    halt(j)
+        finally:
+            _workspace.cleanup()

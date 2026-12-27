@@ -27,9 +27,12 @@ The script installs dependencies, builds both solvers and starts the web app thr
 
 1. Open the HTTPS link printed by Cloudflare in the terminal.
 2. Sign in with any username and the password shown in the terminal. Keep the terminal open while you work.
-3. Drag a JSON file into the app or use **Tệp → Mở thư mục** to load a folder.
+3. Open **Kế hoạch cắt** at `/` to choose one of the 11 sample orders or use **Mở tệp** to load your own JSON. Run the planner, edit a marker and download the plan as JSON, a drawing as SVG or a printable A4 report as HTML.
+4. For fixed sheets, open **Vòng loại** at `/prelim` (also available at `/nesting`). Use **Mở thư mục** to process a folder and download the valid layouts as a ZIP.
 
-Press **Ctrl+C** in the terminal to stop the app and tunnel. Only share access with trusted users. Everyone signed in can see the same fixed-sheet jobs.
+Press **Ctrl+C** in the terminal to stop the app and tunnel. Only share access with trusted users. Everyone signed in can see the same fixed-sheet jobs. Download results before stopping the server or within two hours of job completion.
+
+For local use after setup, run `.venv/bin/python frontend/server.py` and open [localhost:8000](http://localhost:8000/). Opening `frontend/index.html` directly still provides the offline file preview. The new planning and editing screens require the local server.
 
 **Optional GPU setup** — The script automatically selects a single detected GPU. If there are several, set `GPU_ID` to the index you want. GPU acceleration applies to fixed sheets and requires the CUDA Toolkit and an NVIDIA GPU with compute capability 8.x. Set `GPU_ID` to `none` to use only the CPU.
 
