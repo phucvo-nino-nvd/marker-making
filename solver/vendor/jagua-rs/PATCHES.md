@@ -10,3 +10,15 @@ retains its physical height and represents one period in its width. The
 collision container extends four periods in either direction. Each placement
 wraps its bounding-box centre into the central period. The default boundary
 condition remains unchanged for open strips and fixed sheets.
+
+4C adds `SPolygon::transform_from_avx` in `geometry/primitives`. The optional
+path fuses vertex transformation and bbox reduction. `Point` uses `repr(C)`
+for consecutive x and y floats. Reflection and unsupported CPUs retain the
+stock calculation. See the [differential tests](../../tests/avx_equivalence.rs).
+
+R4 adds `RotationCache` for a single reference polygon. It stores up to two
+orientations, keyed by the rotation's float bits and the reflection flag.
+Each entry stores the unshifted vertex and pole centers after the linear
+part of the original transform. A translation then needs only the final
+additions. Bounding box extrema move by the same translation, with a full
+reduction for signed-zero ties. The caller handles further orientations.

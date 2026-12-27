@@ -4,11 +4,13 @@ Mốc gốc là [af50b2a](https://github.com/phucvo-nino-nvd/marker-making/commi
 
 | Luồng | Đối chứng | Thay đổi cần đo |
 |---|---|---|
-| Web và `python -m solver.cutting` | Hai thư viện CPU C++ | Thư viện [Rust](../solver/cutting/native-rs) chung cho hình học, tìm kiếm và quần thể |
-| `bench.py` mặc định, 11 đơn 0 mm | `old.perf.speedup orders cpu` | `cpu-rot` tái sử dụng kết quả xoay khi chỉ thay đổi tịnh tiến |
-| Tấm cố định 1 mm trên GPU | `old.perf.speedup train hybrid` | `hybrid-rust` chuyển phần điều khiển CUDA sang Rust, giữ nguyên kernel |
+| Bộ lập kế hoạch `cutting` cho đơn có ràng buộc | Hai thư viện CPU C++ | Thư viện [Rust](../solver/cutting/native-rs) chung cho hình học, tìm kiếm và quần thể |
+| `bench.py` mặc định, 11 đơn 0 mm | `perf.speedup orders cpu` | `cpu-rot` tái sử dụng kết quả xoay khi chỉ thay đổi tịnh tiến |
+| Tấm cố định 1 mm trên GPU | `perf.speedup train hybrid` | `hybrid-rust` chuyển phần điều khiển CUDA sang Rust, giữ nguyên kernel |
 
-Dùng các thư mục build khác nhau cho `solver` và `old/solver`. Hai cây chứa các crate cùng tên, cùng phiên bản nhưng mã khác nhau. Khi dùng chung `CARGO_TARGET_DIR`, Cargo có thể lấy nhầm thư viện đã build. Các lệnh dưới đây đã tách thư mục cho từng luồng.
+Web và `python -m solver.cutting` mặc định dùng `nest` khi giải toàn đơn trên CPU ở chế độ tự do 0°/180°, không có giới hạn, khóa, góc đặt trước hoặc tùy chọn ghép dải riêng. Các yêu cầu GPU, một sơ đồ, chỉnh tay, xoay theo bộ, giữ nguyên góc, xoay mọi góc và các yêu cầu có ràng buộc dùng bộ lập kế hoạch `cutting`. Kiểm tra `engine`, `nest_trials`, `nest_markers` và `warnings` trong `--report` để biết lượt chạy đã dùng thuật toán nào.
+
+Hai cấu hình của `nest` dùng chung mã nguồn trong [solver](../solver/README.md). Chạy `./script/setup.sh` để tạo `solver/target/release/nest` cho đơn hàng 0 mm và `solver/target-train/release/nest` cho tấm cố định 1 mm. Lệnh `--print-gap-mm` của từng tệp phải trả về lần lượt `0` và `1`. Khi chọn bản dựng riêng, đặt `IU_NEST_BIN` cho đơn hàng hoặc `IU_TRAIN_BIN` cho tấm cố định bằng đường dẫn tuyệt đối. Trình chạy `perf.speedup` tạo bản dựng riêng theo từng cấu hình.
 
 ## Kết quả kiểm tra ngày 27/12/2026
 
@@ -21,7 +23,7 @@ Dùng các thư mục build khác nhau cho `solver` và `old/solver`. Hai cây c
 | Quần thể, cache trống | 438,54 | 452,57 | +3,20% |
 | Quần thể, dùng lại cache | 75,61 | 60,45 | −20,04% |
 
-Toàn bộ 220 cặp khớp vị trí, độ dài và bộ đếm, cả hai đầu ra trong từng cặp đều qua checker. Các lần đo ngắn trước đó cho thấy thời gian dao động, nhất là khi dùng lại cache. Phần quần thể khởi tạo chậm hơn nên tiếp tục để Rust ở chế độ tùy chọn. Chưa đo toàn bộ đơn, U gộp, thời gian đạt cùng U, 100 mẫu train hoặc GPU thật. Không suy rộng các số trên sang chế độ 11 đơn của `old/solver`.
+Toàn bộ 220 cặp khớp vị trí, độ dài và bộ đếm, cả hai đầu ra trong từng cặp đều qua checker. Các lần đo ngắn trước đó cho thấy thời gian dao động, nhất là khi dùng lại cache. Phần quần thể khởi tạo chậm hơn nên thư viện CPU Rust vẫn là tùy chọn cho `cutting`. Phép đo này chưa bao phủ toàn bộ đơn, U gộp, thời gian đạt cùng U, 100 mẫu train hoặc GPU thật. Không suy rộng các số trên sang chế độ 11 đơn của `nest`.
 
 Các kiểm tra đã thực hiện gồm 21 test crate Rust mặc định, 23 khi bật cả hai feature AVX2, 6 test biến đổi và quỹ đạo của `old`, 3 test host CUDA của solver chính và 4 của `old`. Cả 74 test Python đã chọn đều qua, gồm 9 nhóm đối chiếu với 69 cặp ABI, một đơn tổng hợp chạy một làn `nest` cùng MILP và checker, và test dùng `strip`. Hai binary `nest` và `strip` trong kiểm tra tích hợp là bản debug. Phép đo trong bảng dùng thư viện release. Lỗi lệch 2,0033 mm khi hai chi tiết trùng nhau đã được sửa bằng cách giữ thứ tự xử lý các khóa bằng nhau và thêm trường hợp hồi quy.
 
@@ -49,12 +51,13 @@ Mỗi file đóng góp một phối cỡ nhỏ, tối đa hai bộ. Mỗi cặp 
 
 JSON lưu SHA-256 đầu vào và thư viện, số phép tính, thời gian, độ dài và lỗi. So tọa độ trong phạm vi 1e-8 mm, giữ ngưỡng 0,01 mm của checker cuối. `totals` cộng các trung vị theo file. Tỷ số thời gian C++ chia thời gian Rust lớn hơn 1 nghĩa là Rust nhanh hơn. Nếu có sai khác, lệnh thoát với mã 1 và bỏ tỷ số cho nhóm liên quan. Phép đo này chỉ bao phủ các lời gọi CPU trên phối cỡ đã chọn.
 
-Để chạy một đơn thật bằng Rust, dùng đường dẫn đầu ra mới.
+Để đo thư viện CPU Rust trên đơn thật, đặt cùng giới hạn 12 bộ mỗi sơ đồ cho cả hai lượt nhằm chọn `engine=cutting`. Dùng đường dẫn đầu ra mới.
 
 ```bash
 CUTTING_LIB_DIR="$PWD/runs/rust" CUTTING_BACKEND=rust \
-  python -m solver.cutting data/orders/IN51.json runs/IN51-rust.json --seconds 60
-python checker.py data/orders/IN51.json runs/IN51-rust.json
+  python -m solver.cutting data/orders/IN51.json runs/IN51-rust.json --seconds 60 \
+    --max-sets 12 --report runs/IN51-rust-report.json
+python checker.py data/orders/IN51.json runs/IN51-rust.json --max-sets 12
 ```
 
 Đối chiếu cùng lệnh với `CUTTING_BACKEND=cpp`, `CUTTING_LIB_DIR="$PWD/runs/cpp"` và file đầu ra khác. Giữ cùng seed, số worker, thời gian, trạng thái `strip` và phương án khởi đầu. Dùng báo cáo để xác nhận bộ đếm tìm kiếm có tăng. Nếu cần GPU quần thể, thêm `IU_CUDA=1` lúc build. Plugin CUDA này vẫn dùng `fragment.cu` và `kernel.cu`.
@@ -64,8 +67,8 @@ python checker.py data/orders/IN51.json runs/IN51-rust.json
 `cpu-rot` bật AVX, checker ứng viên và `IU_C_ROT_CACHE=1`. Mỗi bộ đánh giá lưu tối đa hai tổ hợp góc xoay và phản chiếu. Cache giữ tọa độ sau phép nhân và cộng tuyến tính, chưa cộng tịnh tiến. Khi gặp góc khác hoặc xoay liên tục, solver vẫn dùng đường biến đổi gốc. Checker cuối chạy lại độc lập. Chế độ `cpu` tắt riêng cache xoay.
 
 ```bash
-IU_ORDER_TIMINGS=1 python -m old.perf.speedup orders cpu --output runs/cpu-01
-IU_ORDER_TIMINGS=1 python -m old.perf.speedup orders cpu-rot --output runs/rot-01
+IU_ORDER_TIMINGS=1 python -m perf.speedup orders cpu --output runs/cpu-01
+IU_ORDER_TIMINGS=1 python -m perf.speedup orders cpu-rot --output runs/rot-01
 python bench.py --audit --output runs/cpu-01
 python bench.py --audit --output runs/rot-01
 ```
@@ -74,18 +77,18 @@ Cần 16 lõi vật lý. Hai lượt dùng seed 223, giới hạn 90 giây mỗi
 
 `IU_ORDER_TIMINGS=1` ghi thêm `timings` trong từng `record.json`. Trường `search_wall_s` đo thời gian thực qua 16 luồng. `milp_and_assembly_s` đo giải số lớp và ghép nghiệm. `final_check_s` đo chấm cuối. Số liệu từng làn tách chuẩn bị dữ liệu, chờ tiến trình, chuyển kết quả và chấm ứng viên. Nhiều làn chạy đồng thời nên không cộng thời gian từng làn vào thời gian thực. Độ trễ chờ tiến trình bao gồm khởi tạo và I/O.
 
-Nếu cần đối chứng ở khối lượng cố định, chạy `cargo test --locked --manifest-path old/solver/Cargo.toml --test worker_equivalence --test avx_equivalence`. Khi có cặp INSTANCE và STATE cùng phiên bản, dùng `nest --replay INSTANCE STATE ITERATIONS saved` hai lần, chỉ đổi `IU_C_ROT_CACHE=0/1`. Đối chiếu trace, trạng thái và số vòng lặp trước khi so `elapsed_ns`.
+Nếu cần đối chứng ở khối lượng cố định, chạy `cargo test --locked --manifest-path solver/Cargo.toml --test worker_equivalence --test avx_equivalence`. Khi có cặp INSTANCE và STATE cùng phiên bản, dùng `nest --replay INSTANCE STATE ITERATIONS saved` hai lần, chỉ đổi `IU_C_ROT_CACHE=0/1`. Đối chiếu trace, trạng thái và số vòng lặp trước khi so `elapsed_ns`.
 
 ## R5 · Điều khiển CUDA
 
-Hai solver dùng chung [launcher Rust](../shared/cuda-launch). Bật bằng `IU_CUDA=1 IU_CUDA_LAUNCHER=rust` lúc build trực tiếp. Giữ cờ `IU_CUDA_CACHE` giống nhau khi đo `old/solver`. Cờ này điều khiển kernel slots của bản old. Biên dịch launcher Rust vẫn cần NVCC cho các kernel SM80. Mỗi lần gọi kiểm tra đúng UUID, hạn thời gian, bộ nhớ dự phòng 2 GiB và giới hạn vùng làm việc 160 MiB. Context và bộ nhớ được nhả khi kết thúc lượt giữ GPU.
+`nest` có thể dùng [launcher Rust](../shared/cuda-launch) cho luồng tấm cố định. Bật bằng `IU_CUDA=1 IU_CUDA_LAUNCHER=rust` lúc build trực tiếp. Giữ cờ `IU_CUDA_CACHE` giống nhau giữa hai lượt. Cờ này điều khiển cache của kernel slots. Biên dịch launcher Rust vẫn cần NVCC cho các kernel SM80. Mỗi lần gọi kiểm tra đúng UUID, hạn thời gian, bộ nhớ dự phòng 2 GiB và giới hạn vùng làm việc 160 MiB. Context và bộ nhớ được nhả khi kết thúc lượt giữ GPU.
 
-Chọn đúng GPU và thiết lập UUID cùng tệp khóa theo [hướng dẫn GPU](../old/perf/README.md) trước khi chạy. Hai lệnh sau dành cho server có GPU.
+Chọn đúng GPU và thiết lập UUID cùng tệp khóa theo [hướng dẫn GPU](../perf/README.md) trước khi chạy. Hai lệnh sau dành cho server có GPU.
 
 ```bash
-python -m old.perf.speedup train hybrid --sample-seed 941 --count 100 \
+python -m perf.speedup train hybrid --sample-seed 941 --count 100 \
   --threads 2 --seconds 290 --seed 223 --output runs/hybrid-01
-python -m old.perf.speedup train hybrid-rust --sample-seed 941 --count 100 \
+python -m perf.speedup train hybrid-rust --sample-seed 941 --count 100 \
   --threads 2 --seconds 290 --seed 223 --output runs/rust-launch-01
 ```
 
@@ -95,7 +98,8 @@ Có thể kiểm tra hai fatbin do cùng toolkit tạo trên GPU đã cấp riê
 
 ```bash
 IU_CUDA=1 IU_CUDA_LAUNCHER=rust IU_CUDA_CACHE=1 \
-  cargo test --locked --manifest-path old/solver/Cargo.toml --features slots-diff \
+  cargo test --locked --manifest-path solver/Cargo.toml --target-dir solver/target-train \
+  --features train-gap-1mm,slots-diff \
   --bin nest slots_diff::compare_fatbins -- --ignored --nocapture --test-threads=1
 ```
 

@@ -414,7 +414,7 @@ pub fn unlock_with_finish(
         let until = finish.min(deadline + std::time::Duration::from_millis(480));
         fine.retry(&prob,&bodies,&checkpoint,peak,until);
     }
-    if answer.is_none() && fine.best_piece_count() < n && !checkpoint.is_empty()
+    if super::BATCH_PROPOSALS && answer.is_none() && fine.best_piece_count() < n && !checkpoint.is_empty()
         && peak <= 2.5 && bounds[2] - goal <= 20.
         && deadline.saturating_duration_since(Instant::now()).as_secs_f64() > 4.
         && crate::BEST_N.load(std::sync::atomic::Ordering::SeqCst) > 0

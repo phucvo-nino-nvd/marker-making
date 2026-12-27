@@ -32,10 +32,6 @@ if ! command -v cloudflared >/dev/null; then
   mv "$tools/cloudflared.part" "$tools/cloudflared"
 fi
 
-step "Python packages"
-[ -x .venv/bin/python ] || uv venv --python 3.14 .venv
-uv pip install --quiet --python .venv/bin/python -r requirements.txt
-
 step "GPU"
 unset IU_CUDA IU_CUDA_UUID
 gpu=${GPU_ID:-}
@@ -66,9 +62,8 @@ else
   echo "GPU $gpu:$name, CUDA in $CUDA_HOME"
 fi
 
-step "Build cutting plan and nesting solvers"
-./script/native/build.sh
-cargo build --locked --release --manifest-path solver/Cargo.toml --target-dir solver/target
+step "Install Python packages and build orders and fixed sheets"
+IU_PYTHON_VERSION="${IU_PYTHON_VERSION:-3.14}" ./script/setup.sh
 if [ "$gpu" != none ]; then
   # The solver silently falls back to the CPU, so check the device here.
   if ! cargo test --locked --release --manifest-path solver/Cargo.toml --target-dir solver/target \
@@ -81,7 +76,9 @@ fi
 
 step "Start"
 export PORT="${PORT:-8765}" MAX_PARALLEL="${MAX_PARALLEL:-4}" MAX_THREADS="${MAX_THREADS:-2}"
-export NEST="$PWD/solver/target/release/nest"
+export NEST="$PWD/solver/target-train/release/nest"
+# Leave IU_NEST_BIN unset unless supplied by the caller. The order worker
+# can fall back if its default binary disappears, but explicit paths are strict.
 export PASSWORD="${PASSWORD:-$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(12))')}"
 pids=()
 cleanup() {

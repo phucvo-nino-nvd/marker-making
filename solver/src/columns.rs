@@ -49,12 +49,12 @@ pub fn applicable(problem: &Problem, blocks: usize) -> bool {
 }
 
 /// Area certificate for inputs with integral sheet dimensions and axis-aligned integral
-/// rectangles. Placements may rotate freely. Dilation by a disk of radius 0.49 mm leaves
-/// the pieces disjoint. Their union fits inside the dilated sheet. Compute a conservative
+/// rectangles. With a 1 mm gap, dilation by 0.49 mm leaves the pieces disjoint.
+/// Zero-gap orders can touch, so only their undilated area is a lower bound. Use a conservative
 /// integer bound in hundredths of a millimetre, allowing 0.01 mm outside each sheet edge.
 pub fn rectangle_set_bound(problem: &Problem) -> Option<u128> {
     const SCALE: u128 = 100;
-    const R: u128 = 49;
+    const R: u128 = if GAP >= 1.0 { 49 } else { 0 };
     let integral = |x: f64| x.is_finite() && x.fract() == 0.0 && x.abs() <= 1e9;
     if !integral(problem.length)
         || !integral(problem.width)
@@ -304,7 +304,9 @@ mod tests {
             types: vec![tile],
         };
         assert_eq!(p.area_upper_bound(), 2);
-        assert_eq!(rectangle_set_bound(&p), Some(1));
+        // Two 90 × 10 rectangles can share an edge on a 90 × 20 order.
+        let capacity = if cfg!(feature = "train-gap-1mm") { 1 } else { 2 };
+        assert_eq!(rectangle_set_bound(&p), Some(capacity));
         p.width = 22.;
         assert_eq!(rectangle_set_bound(&p), Some(2));
         p.types[0].quantity = 2;

@@ -4,6 +4,7 @@ runs/
 solver/cutting/native/*.so
 solver/cutting/native-rs/target/
 solver/target/
+solver/target-train/
 solver/target-static/
 solver/bin/
 .lavish/

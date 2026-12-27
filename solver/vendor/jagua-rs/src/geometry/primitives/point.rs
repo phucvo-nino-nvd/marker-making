@@ -4,6 +4,7 @@ use crate::geometry::Transformation;
 use crate::geometry::geo_traits::{CollidesWith, DistanceTo, Transformable, TransformableFrom};
 
 /// A Point in 2D space with x and y coordinates
+#[repr(C)] // Interleaved x,y floats for the optional AVX transform.
 #[derive(Debug, Clone, PartialEq, Copy)]
 pub struct Point(pub f32, pub f32);
 

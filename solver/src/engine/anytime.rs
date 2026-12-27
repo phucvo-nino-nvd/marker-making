@@ -222,7 +222,7 @@ mod tests {
                 shape: Shape::Polygon(vec![[0.,0.],[90.,0.],[90.,10.],[0.,10.]]),
             }],
         };
-        assert_eq!(upper_bound(&p), 1);
+        assert_eq!(upper_bound(&p), if cfg!(feature = "train-gap-1mm") { 1 } else { 2 });
         p.types[0].shape = Shape::Circle(8.);
         p.types[0].area = 64. * std::f64::consts::PI;
         assert_eq!(upper_bound(&p), 8);

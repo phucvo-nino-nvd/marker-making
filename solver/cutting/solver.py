@@ -82,6 +82,8 @@ class Session:
         if options != periodic.Options() and not periodic.eligible(self):
             raise ValueError("Ghép dải cần strip, đơn CPU tự do, không có giới hạn hoặc góc đặt trước.")
         self.stats = Counter()
+        self.engine = "cutting"
+        self.engine_warning = None
 
     def elapsed(self):
         return time.monotonic()-self.start
@@ -94,7 +96,7 @@ class Session:
                                   mix=by_size(mix) if self.single else None,
                                   constraints=self.constraints, angles=self.angles, elapsed_s=self.elapsed())
 
-    def accept(self, name, result, key, mix=None):
+    def accept(self, name, result, key, mix=None, *, nest_used=0):
         """Replace a version of the same plan, or add a distinct alternative."""
         score = self.check(result, mix)
         if not score["valid"]:
@@ -109,7 +111,7 @@ class Session:
         keep = [(v, k, row) for v, k, row in self.accepted if key != k]
         if len(keep) >= self.limit and value >= keep[-1][0] - 1e-11:
             return False
-        keep.append((value, key, dict(name=name, result=result, score=score)))
+        keep.append((value, key, dict(name=name, result=result, score=score, nest_used=nest_used)))
         keep.sort(key=lambda entry: entry[0])
         self.accepted = keep[:self.limit]
         if self.publish:
@@ -129,7 +131,7 @@ class Session:
                                  max(sum(m["mix"].values()) for m in markers),
                                  math.ceil(max(m["length_mm"] for m in markers)))))
         limits.update(self.order.limits)
-        warnings = []
+        warnings = [self.engine_warning] if self.engine_warning else []
         if self.req.get("device")=="gpu" and not self.stats["gpu_layouts"] and final:
             warnings.append("CPU đã xử lý đơn này. Chưa có lô CUDA nào hoàn tất trong thời gian đã chọn.")
         if self.order.turn and final and not turn.available():
@@ -137,6 +139,8 @@ class Session:
         if len(candidates) < self.limit:
             warnings.append(f"Đã tìm được {len(candidates)}/3 phương án khác nhau trong điều kiện hiện tại.")
         return dict(task="marker" if self.single else "order", rotation=self.rotation,
+                    engine=self.engine, nest_trials=self.stats["nest_trials"],
+                    nest_markers=self.stats["nest_markers"],
                     limits=limits, warnings=warnings, best=0, candidates=candidates)
 
     def marker(self):
@@ -284,4 +288,8 @@ class Session:
 
 
 def solve(request, **kwargs):
-    return Session(request, **kwargs).run()
+    from . import order_search
+    session = Session(request, **kwargs)
+    if order_search.supports(session):
+        return order_search.run(session)
+    return session.run()

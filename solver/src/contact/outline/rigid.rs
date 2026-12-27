@@ -312,14 +312,16 @@ mod tests {
     }
     #[test]
     fn keep_a_longer_valid_strip_out_of_the_writer() {
-        let p = sheet(41.9);
+        // Two 15 mm bars, one 10 mm button and two inter-piece gaps.
+        let minimum = 40. + 2. * GAP;
+        let p = sheet(minimum - 0.1);
         let mut step = Outline::new(&p, 0., 1);
         step.checkpoint = Some(&|_, _| panic!("published an overlong strip"));
         let result = step
             .contract_parts(parts(&p), 1, Instant::now() + Duration::from_secs(1))
             .unwrap();
         let [l, r] = envelope(&result);
-        assert!(r - l > p.length && r - l < 42.1);
+        assert!(r - l > p.length && r - l < minimum + 0.1);
         assert!(!step.saved(1));
         let check = validate(&sheet(r + 0.01), &result);
         assert!(check.ok.iter().all(|&ok| ok));

@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Install the verified submission build on its target platform. Other hosts
+# Install the 1 mm fixed-sheet submission on its target platform. Other hosts
 # build the same Rust features for their native target.
 set -eu
 script_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
@@ -39,11 +39,12 @@ if [ "$(uname -s):$(uname -m)" = Linux:x86_64 ]; then
 fi
 # Portable by default; set RUSTFLAGS="-C target-cpu=native" for a faster local build.
 export RUSTFLAGS="${RUSTFLAGS:-}"
+set -- build --locked --release --bin nest --features train-gap-1mm --target-dir target-train "$@"
 if command -v cargo >/dev/null 2>&1; then
-  cargo build --locked --release "$@"
+  cargo "$@"
 else
-  nix shell nixpkgs#rustc nixpkgs#cargo nixpkgs#gcc -c cargo build --locked --release "$@"
+  nix shell nixpkgs#rustc nixpkgs#cargo nixpkgs#gcc -c cargo "$@"
 fi
 mkdir -p bin
-cp target/release/nest bin/nest
+cp target-train/release/nest bin/nest
 echo "built solver/bin/nest"

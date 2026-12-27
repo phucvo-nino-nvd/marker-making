@@ -483,6 +483,9 @@ impl crate::engine::Engine<'_> {
     }
 }
 
+#[cfg(all(test, iu_cuda, feature = "slots-diff"))]
+mod slots_diff;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -21,10 +21,13 @@ ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 
 from frontend.api import CuttingService, JOB_TTL, STATIC
+from perf.gap import require_gap
 from solver._sheet import check, set_area
 
 PORT = int(os.environ.get("PORT", 8000))
-NEST = Path(os.environ["NEST"]) if os.environ.get("NEST") else next((p for p in (ROOT / "solver/bin/nest", ROOT / "solver/target/release/nest") if p.exists()), None)
+# Fixed sheets need the 1 mm build. The default Cargo target belongs to orders.
+SHEET_BINARIES = (ROOT / "solver/target-train/release/nest", ROOT / "solver/bin/nest")
+NEST = Path(os.environ["NEST"]) if os.environ.get("NEST") else next((p for p in SHEET_BINARIES if p.is_file()), None)
 _workspace = tempfile.TemporaryDirectory(prefix="nest-ui-")
 WORK = Path(_workspace.name)
 cutting = CuttingService(WORK)
@@ -59,10 +62,20 @@ def rescore(j):
         j["mtime"], j["score"] = mtime, check(j["inp"], json.loads(out.read_text()))
 
 
+def sheet_solver():
+    # Validate only on sheet requests so a missing build never blocks finals.
+    if NEST is None:
+        raise ValueError("Missing fixed-sheet nest")
+    require_gap(NEST, 1)
+    return NEST
+
+
 def launch(j):
+    # A rebuild or a replaced NEST can change the binary while a job is queued.
+    binary = sheet_solver()
     output(j).unlink(missing_ok=True)
     (j["dir"] / "input.json").write_text(json.dumps(j["inp"]))
-    cmd = [NEST, j["dir"] / "input.json", output(j), "--time-limit", str(j["time"]), "--threads", str(j["threads"])]
+    cmd = [binary, j["dir"] / "input.json", output(j), "--time-limit", str(j["time"]), "--threads", str(j["threads"])]
     if j["rotation"] != "free":
         cmd.extend(["--rotation", j["rotation"]])
     env = os.environ.copy()
@@ -98,8 +111,13 @@ def schedule(stop=None):
                 if running >= settings["parallel"]:
                     break
                 if j["state"] == "queued":
-                    launch(j)
-                    running += 1
+                    try:
+                        launch(j)
+                    except (ValueError, OSError) as exc:
+                        j.update(state="failed", end=time.monotonic())
+                        print(f"Fixed-sheet job failed: {exc}", file=sys.stderr)
+                    else:
+                        running += 1
         time.sleep(TICK)
 
 
@@ -223,8 +241,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200)
         if url.path != "/run":
             return self.reply(404)
-        if NEST is None:
-            return self.reply(503, '{"error":"Cần biên dịch chương trình giác sơ đồ trước khi chạy."}'.encode())
+        try:
+            sheet_solver()
+        except ValueError as exc:
+            print(f"Fixed-sheet solver unavailable: {exc}", file=sys.stderr)
+            return self.reply(503, json.dumps({"error": "Vòng loại cần bản nest có khe 1 mm. Hãy chạy ./script/setup.sh và kiểm tra biến NEST."}).encode())
         try:
             files = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             with lock:

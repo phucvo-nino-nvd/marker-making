@@ -66,7 +66,7 @@ impl Engine<'_> {
         let p = attempt.rebuild(self, turned, end).or_else(|| attempt.rebuild(self, !turned, end))?;
         let gap = p.strip_width() - self.target_width;
         log::info!("[RESUME] n={n} over={gap:.2}");
-        if gap <= self.cfg.step_init * self.target_width
+        if crate::contact::BATCH_PROPOSALS && gap <= self.cfg.step_init * self.target_width
             && crate::BEST_N.load(std::sync::atomic::Ordering::SeqCst) > 0
             && self.fine.batch_compress(&p.save(), n, gap, end, self.cfg.seed) == Some(true)
         {
@@ -79,7 +79,9 @@ impl Engine<'_> {
         // separator. Keep it separate and publish only a certified full fit.
         let now = Instant::now();
         let remaining = end.saturating_duration_since(now);
-        if self.cfg.rotation == crate::Rotation::Free && remaining.as_secs_f64() > 1.0 && self.fine.checkpoint.is_some() {
+        if cfg!(feature = "train-gap-1mm") && self.cfg.rotation == crate::Rotation::Free
+            && remaining.as_secs_f64() > 1.0 && self.fine.checkpoint.is_some()
+        {
             let stop = now + remaining.mul_f64(0.24).min(std::time::Duration::from_secs(5));
             self.fine.contract_rigid(&p.save(), n, stop);
             if self.fine.saved(n) || Instant::now() >= end { return None; }

@@ -19,10 +19,11 @@ with patch.object(server, "GPU_AVAILABLE", False):
         raise AssertionError((device, rotation))
 
 with patch.object(server, "GPU_AVAILABLE", True), patch.dict(os.environ, CUDA_VISIBLE_DEVICES="GPU-test", IU_CUDA_UUID="GPU-test"):
-    with patch("subprocess.Popen") as spawn:
+    with patch("subprocess.Popen") as spawn, patch.object(server, "require_gap") as gap:
         for device in ("cpu", "gpu"):
             server.enqueue({device: inp}, 3, 1, device, "free")
             server.launch(server.jobs[device])
+            gap.assert_called_with(server.NEST, 1)
             env = spawn.call_args.kwargs["env"]
             assert env["CUDA_VISIBLE_DEVICES"] == ("" if device == "cpu" else "GPU-test")
             assert ("IU_CUDA_UUID" in env) == (device == "gpu")

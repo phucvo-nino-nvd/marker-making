@@ -41,3 +41,16 @@
    one period. Recent vacated boxes supply additional relocation proposals,
    evaluated under the same collision rules. Ordinary strips and fixed sheets
    keep their original bound and sampling path.
+8. `SeparationEvaluator` selects Jagua's 4C vertex transform when
+   `IU_C_RUST=1`. The default uses the existing two-pass transform. The
+   [differential tests](../../tests/avx_equivalence.rs) select both paths
+   in the same process using `with_vertex_avx`.
+9. `IU_C_ROT_CACHE=1` enables an evaluator-local cache of two orientations
+   for discrete and fixed rotations. The default is off. Continuous rotation
+   and additional orientations use the existing transform selected by
+   `IU_C_RUST`. The [worker test](../../tests/worker_equivalence.rs) compares
+   all four flag combinations with the same seeded search and move budget.
+10. Fixed-grain placement can need over 1,000 evaluations (`set_000005.json`).
+    Coordinate descent keeps the best pose instead of failing an assertion.
+    Each refinement stops at the usual step thresholds or after 4,096
+    two-candidate rounds, whichever comes first.

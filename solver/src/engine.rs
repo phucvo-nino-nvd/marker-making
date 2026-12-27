@@ -70,7 +70,7 @@ enum Cut {
 
 #[derive(Debug, Clone, Copy)]
 pub struct EngineConfig {
-    /// internal separation between inflated shapes (mm); a little more than the 1 mm gap to absorb f32 error
+    /// internal separation between inflated shapes (mm); slightly above the compiled gap to absorb f32 error
     pub sep: f32,
     /// distance kept from the sheet edges (mm), absorbs f32 error at the container
     pub margin: f32,
@@ -146,7 +146,7 @@ impl EngineConfig {
 impl Default for EngineConfig {
     fn default() -> Self {
         EngineConfig {
-            sep: 1.03,
+            sep: crate::problem::GAP as f32 + 0.03,
             margin: 0.01,
             threads: 4,
             seed: 0,
@@ -1074,7 +1074,7 @@ impl Engine<'_> {
             let mut pending_fill = None;
             // The batch proposal competes against the ordinary fill.
             // Give back the lease before the two separator workers resume.
-            {
+            if crate::contact::BATCH_PROPOSALS {
                 let now = Instant::now();
                 let room = sample_until.saturating_duration_since(now);
                 // On long contractions the number of nominal wall
@@ -2876,7 +2876,7 @@ impl Engine<'_> {
             // A jammed row near the target is a useful seed for an
             // independent population of continuous, full-sheet poses.
             // A busy device never blocks the ordinary CPU search.
-            if row_cut && w_feas - self.target_width <= batch_until
+            if crate::contact::BATCH_PROPOSALS && row_cut && w_feas - self.target_width <= batch_until
                 && (step <= 0.6 * self.cfg.step_min || consecutive > 1
                     || w_feas - self.target_width < 2.5 * self.cfg.step_min * self.target_width)
                 && deadline.saturating_duration_since(Instant::now()).as_secs_f64() > 4.

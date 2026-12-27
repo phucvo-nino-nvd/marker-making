@@ -42,8 +42,11 @@ pub fn refine_coord_desc(
         wiggle: cd_config.wiggle,
     };
 
-    // From the CD state, ask for candidate positions to evaluate. If none provided, stop.
-    while let Some(c) = cd.ask() {
+    // A long fixed-grain slide can keep improving past 1,000 evaluations.
+    // Bound even a stalled refinement and return the best pose seen so far.
+    const MAX_ROUNDS: usize = 4096;
+    for _ in 0..MAX_ROUNDS {
+        let Some(c) = cd.ask() else { break };
         // Evaluate the candidates using the evaluator.
         let c_eval = c.map(|c| evaluator.evaluate_sample(c, Some(cd.eval)));
         
@@ -54,7 +57,7 @@ pub fn refine_coord_desc(
         // Report the best candidate to the coordinate descent state.
         cd.tell(best, rng);
         trace!("CD: {:?}", cd);
-        debug_assert!(evaluator.n_evals() - n_evals_init < 1000, "coordinate descent exceeded 1000 evals");
+        debug_assert!(cd.t_steps.0.is_finite() && cd.t_steps.1.is_finite() && cd.r_step.is_finite());
     }
     trace!("CD: {} evals, {} -> {}, eval: {:?}",evaluator.n_evals() - n_evals_init, init_pos, cd.pos, cd.eval);
     // Return the best transformation found by the coordinate descent.

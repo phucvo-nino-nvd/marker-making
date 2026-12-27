@@ -9,6 +9,10 @@ pub(crate) use outline::Outline;
 mod unlock;
 pub use unlock::{unlock, unlock_with_finish};
 
+// Keep the zero-gap order search on its original CPU schedule. The CPU
+// batch proposals complement fixed sheets. Both builds can request CUDA.
+pub(crate) const BATCH_PROPOSALS: bool = cfg!(any(iu_cuda, feature = "train-gap-1mm"));
+
 use jagua_rs::entities::PItemKey;
 use jagua_rs::geometry::DTransformation;
 use jagua_rs::probs::spp::entities::SPPlacement;

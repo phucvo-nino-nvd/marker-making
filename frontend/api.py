@@ -122,6 +122,9 @@ class Job:
         env = os.environ.copy()
         env.pop("PASSWORD", None)
         env.pop("TUNNEL_TOKEN", None)
+        # A cancelled worker can leave temporary marker inputs behind.
+        # Put them in its job directory so normal expiry also cleans them.
+        env["TMPDIR"] = str(self.work.resolve())
         if self.device == "cpu":
             env["CUDA_VISIBLE_DEVICES"] = ""
             env.pop("IU_CUDA_UUID", None)

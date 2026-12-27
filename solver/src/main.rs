@@ -85,7 +85,7 @@ struct Args {
     sep_iters: Option<[usize; 2]>,
     splits: usize,
     split_free: bool,
-    /// internal separation between pieces (mm), must stay a little above the 1 mm gap
+    /// internal separation between pieces (mm), must stay a little above the compiled gap
     sep: Option<f32>,
     cap: Option<[f64; 2]>,
     intense: f32,
@@ -473,7 +473,7 @@ fn run_engine(
     Ok(engine.close)
 }
 
-/// Sub-sheet of length L_b such that `k` of them, 1 mm (+ margin) apart, fill the sheet; and the tiling function.
+/// Sub-sheet of length L_b such that `k` of them, GAP (+ margin) apart, fill the sheet; and the tiling function.
 fn block_layout(problem: &Problem, k: usize) -> (Problem, f64) {
     let pitch_gap = GAP + 0.02;
     let lb = ((problem.length - (k - 1) as f64 * pitch_gap) / k as f64).floor();
@@ -490,6 +490,10 @@ fn tile(problem: &Problem, block: &[Placed], k: usize, pitch: f64) -> Vec<Placed
 }
 
 fn main() -> Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("--print-gap-mm") {
+        println!("{GAP}");
+        return Ok(());
+    }
     #[cfg(feature = "replay")]
     if std::env::args().nth(1).as_deref() == Some("--replay") {
         return replay::run();
@@ -540,7 +544,7 @@ fn main() -> Result<()> {
     let cfg = EngineConfig { threads: args.threads, seed: args.seed, rot_step: args.rot_step, rot_rect: args.rot_rect, insert_eps: args.insert_eps, sep_samples: args.sep_samples, sep_iters: args.sep_iters, splits: args.splits, split_free: args.split_free, ..EngineConfig::default() };
     let cfg = EngineConfig {
         rotation: args.rotation,
-        sep: args.sep.unwrap_or(cfg.sep).max(1.002),
+        sep: args.sep.unwrap_or(cfg.sep).max(GAP as f32 + 0.002),
         intense_frac: args.intense / 100.0,
         explore: args.explore,
         attempt_stall: args.attempt_stall,
@@ -646,7 +650,7 @@ fn main() -> Result<()> {
             writer.offer(placed, n, "direct")
         })?;
     } else {
-        // Block mode: solve a sheet of length L_b, then repeat it `blocks` times along x, 1 mm (+ margin) apart.
+        // Block mode: solve a sheet of length L_b, then repeat it `blocks` times along x, GAP (+ margin) apart.
         let (sub, pitch) = block_layout(&problem, blocks);
         run_engine(&sub, cfg, deadline, None, None, |placed, n| {
             writer.offer(&tile(&problem, placed, blocks, pitch), n * blocks, "blocks")

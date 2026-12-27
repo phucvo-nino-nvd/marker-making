@@ -19,6 +19,7 @@ from urllib.request import Request, urlopen
 from checker import check
 from frontend import server
 from frontend.api import JOB_TTL, CuttingService
+from solver.cutting.nest import order_binary
 
 
 def sample():
@@ -84,6 +85,29 @@ class ApiTest(unittest.TestCase):
                 return self.req("/api/result?id="+job)
             time.sleep(.04)
         self.fail("worker timeout")
+
+    def test_fixed_sheet_requires_1mm_only_on_sheet_requests(self):
+        url = "/run?time=1&threads=1&parallel=1"
+        name = "wrong-gap.json"
+        body = {name: {"W": 30, "L": 60, "pieces": [
+            {"id": "R", "quantity": 1, "vertices": [[0, 0], [40, 0], [40, 25], [0, 25]]}]}}
+        with patch.object(server, "NEST", None):
+            self.assertIn("1 mm", self.req(url, body, status=503)["error"])
+            self.assertIn("samples", self.req("/api/info"))
+        binary = Path(self.tmp.name) / "nest"
+        with patch.multiple(server, NEST=binary, jobs={}, settings={"parallel": 1}, WORK=Path(self.tmp.name)), \
+                patch("perf.gap.subprocess.check_output", return_value="0\n") as probe:
+            self.assertIn("1 mm", self.req(url, body, status=503)["error"])
+            self.assertEqual(probe.call_args.args[0], [binary, "--print-gap-mm"])
+            self.assertNotIn(name, server.jobs)
+            self.assertIn("samples", self.req("/api/info"))
+            # A good build can be replaced before the scheduler starts the job.
+            probe.return_value = "1\n"
+            self.req(url, body)
+            self.assertEqual(server.jobs[name]["state"], "queued")
+            probe.return_value = "0\n"
+            with self.assertRaisesRegex(ValueError, "Expected gap 1 mm"):
+                server.launch(server.jobs[name])
 
     def test_samples_and_nesting(self):
         info = self.req("/api/info")
@@ -173,11 +197,26 @@ class ApiTest(unittest.TestCase):
                 with self.subTest(route=route, option=option):
                     self.assertTrue(self.req(route, dict(input=sample(), **option), 400)["error"])
 
+    @unittest.skipUnless(order_binary().is_file(), "Build the 0 mm order binary")
+    def test_default_order_worker_runs_rust_and_exports_only_the_plan(self):
+        req = dict(input=sample(), rotation="free", task="order", device="cpu", seconds=2)
+        report = self.run_job(req)
+        self.assertEqual(report["engine"], "nest")
+        self.assertGreater(report["nest_trials"], 0)
+        self.assertGreater(report["nest_markers"], 0)
+        for candidate in report["candidates"]:
+            self.assertEqual(set(candidate["result"]), {"markers", "placements"})
+            self.assertLessEqual(candidate["nest_used"], len(candidate["result"]["markers"]))
+            self.assertTrue(self.req("/api/check", dict(req, result=candidate["result"]))["valid"])
+
     def test_angle_presets_round_trip(self):
         rules = [dict(size="S", piece_id="A", angle=180), dict(size="L", piece_id="A", angle=0)]
         req = dict(input=sample(), rotation="free", task="marker", mix={"S": 1, "L": 1},
                    angles=rules, seconds=.3)
-        result = self.run_job(req)["candidates"][0]["result"]
+        report = self.run_job(req)
+        self.assertEqual(report["engine"], "cutting")
+        self.assertEqual(report["nest_trials"], 0)
+        result = report["candidates"][0]["result"]
         score = self.req("/api/check", dict(req, result=result))
         self.assertTrue(score["valid"], score)
         self.assertEqual(set(result), {"markers", "placements"})
@@ -259,6 +298,7 @@ class ApiTest(unittest.TestCase):
         req = dict(input=sample(),rotation="set",seconds=.6,
                    limits={"max_layers":5, "max_sets":3, "max_length_mm":160})
         out = self.run_job(req)
+        self.assertEqual(out["engine"], "cutting")
         self.assertEqual(out["limits"], req["limits"])
         self.assertEqual(out["best"],0)
         self.assertEqual(len(out["candidates"]),3)

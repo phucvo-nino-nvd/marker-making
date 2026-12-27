@@ -1,8 +1,8 @@
 # GPU benchmark guide
 
-How to reproduce the 300-second benchmark on an NVIDIA A100. For an introduction to the project and a CPU quick start, see the [README](../README.md). Run all commands from the project root unless stated otherwise.
+Run the 300-second fixed-sheet benchmark on an NVIDIA A100 with the unified Rust source tree. These 1,000 cases require the **1 mm train build**. The 11 cutting orders have a [separate 0 mm workflow](../perf/README.md). For an introduction to the project and a CPU quick start, see the [README](../README.md). Run all commands from the project root unless stated otherwise.
 
-The best measured version is **`7a55fff`** on the `gpu/iu-hybrid` branch. The solver uses **290 seconds** of the **300-second limit per case**, with seed `223`, 2 CPU threads per case and one shared 80 GB A100.
+The historical result below comes from **`7a55fff`** on the `gpu/iu-hybrid` branch. That run used **290 seconds** of the **300-second limit per case**, with seed `223`, 2 CPU threads per case and one shared 80 GB A100. Recheck performance when the source, compiler, launcher or kernel settings change.
 
 | Mean fabric utilization | Total wasted area (WA) | Complete sets | Valid cases |
 | ---: | ---: | ---: | ---: |
@@ -25,18 +25,22 @@ source .venv/bin/activate
 uv pip install --python .venv/bin/python -r requirements.txt
 cargo fetch --locked --manifest-path solver/Cargo.toml --target x86_64-unknown-linux-gnu
 export IU_CUDA_GATES="$PWD/runs/gpu-gates"
+export IU_TRAIN_BIN="$PWD/solver/target-train/release/nest"
 ```
 
 ## 2. Build the GPU version
 
-If the machine only has a CPU, skip to [Running on CPU only](#running-on-cpu-only). The GPU version is compiled for the `sm_80` architecture. Change `CUDA_HOME` if CUDA is installed elsewhere. Keep `IU_CUDA=1` set for the whole session because `bench.py` invokes Cargo again before measuring.
+If the machine only has a CPU, skip to [Running on CPU only](#running-on-cpu-only). The GPU version is compiled for the `sm_80` architecture. Change `CUDA_HOME` if CUDA is installed elsewhere. The commands below use the C++ launcher and disable the optional slots cache. See the [Rust launcher comparison](rustification.md) for the other variants. `IU_TRAIN_BIN` pins the benchmark to the binary built here, so run the build again after changing flags.
 
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH"
 export CUDA_HOME=/usr/local/cuda-12.8 IU_CUDA=1 CARGO_NET_OFFLINE=true
+export IU_CUDA_LAUNCHER=cpp IU_CUDA_CACHE=0
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 ls solver/build.rs solver/cuda/slots.cu "$CUDA_HOME/bin/nvcc" &&
-  cargo build --locked --offline --release --manifest-path solver/Cargo.toml --target-dir solver/target
+  cargo build --locked --offline --release --manifest-path solver/Cargo.toml \
+    --target-dir solver/target-train --bin nest --features train-gap-1mm &&
+  "$IU_TRAIN_BIN" --print-gap-mm  # must print 1
 ```
 
 ## 3. Select a GPU and test CUDA
@@ -50,6 +54,7 @@ uuid=$(nvidia-smi -i "$gpu_id" --query-gpu=uuid --format=csv,noheader)
 export CUDA_VISIBLE_DEVICES="$uuid" IU_CUDA_UUID="$uuid" CUDA_DEVICE_ORDER=PCI_BUS_ID
 mkdir -p "${IU_CUDA_GATES:?Run step 1 first}" && touch "$IU_CUDA_GATES/0"
 cargo test --locked --offline --release --manifest-path solver/Cargo.toml \
+  --target-dir solver/target-train --bin nest --features train-gap-1mm \
   -- --ignored --test-threads=1 device_
 ```
 
@@ -64,7 +69,8 @@ input=data/train/set_000068.json
 mkdir -p runs
 out=$(mktemp -d runs/example.XXXXXXXX)
 echo "$out"
-timeout 300s solver/target/release/nest --time-limit 290 --seed 223 --threads 2 -v \
+test "$("$IU_TRAIN_BIN" --print-gap-mm)" = 1 &&
+timeout 300s "$IU_TRAIN_BIN" --time-limit 290 --seed 223 --threads 2 -v \
   "$input" "$out/solution.json" 2>"$out/solver.log" &&
   python - "$input" "$out/solution.json" <<'PY'
 import json, sys
@@ -104,12 +110,14 @@ Verify that there are **1,000 `SUCCESS` rows** and no `TIMEOUT`, `CRASH` or `INV
 
 The current CPU build also evaluates batched placements, compression and repair. Look for `[SLOT-CPU]` and `[CPU]` in verbose logs. These trials run only when a suitable layout and enough time remain. The A100 results above were measured on commit `7a55fff` and do not measure this CPU implementation.
 
-After step 1, run the block below and go straight to step 4. You can also run step 5 to benchmark the CPU version under the same time limit. Both modes use the same path, `solver/target/release/nest`. To switch back to the GPU, repeat steps 2 and 3.
+After step 1, run the block below and go straight to step 4. You can also run step 5 to benchmark the CPU version under the same time limit. Both train modes use `solver/target-train/release/nest`. To switch back to the GPU, repeat steps 2 and 3.
 
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH" CARGO_NET_OFFLINE=true
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-unset IU_CUDA IU_CUDA_UUID
+unset IU_CUDA IU_CUDA_UUID IU_CUDA_LAUNCHER IU_CUDA_CACHE
 export CUDA_VISIBLE_DEVICES=""
-cargo build --locked --offline --release --manifest-path solver/Cargo.toml --target-dir solver/target
+cargo build --locked --offline --release --manifest-path solver/Cargo.toml \
+  --target-dir solver/target-train --bin nest --features train-gap-1mm &&
+  "$IU_TRAIN_BIN" --print-gap-mm  # must print 1
 ```

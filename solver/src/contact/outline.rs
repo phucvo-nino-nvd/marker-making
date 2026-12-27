@@ -130,7 +130,6 @@ fn vertices(g:&PlacedGeom) -> (&[Point], f64) {
     }
 }
 
-// The remaining penetration is small compared with the 1 mm gap.
 // A vertex-edge constraint at each nearest point also represents
 // the centre of a circle if we add the corresponding radius.
 fn pair(

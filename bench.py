@@ -7,7 +7,6 @@ import hashlib
 import json
 import math
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -33,19 +32,20 @@ if __name__ == "__main__" and not _sheet_args(sys.argv[1:]):
         os.environ[key] = "1"
     os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
-import numpy as np
 import orjson
-from scipy.optimize import LinearConstraint, milp
 from tqdm import tqdm
 
 from checker import Checker, SIZES, aggregate
 from solver._sheet import check_file, set_area
 
+from solver.cutting import nest
+from solve import v27_command
+
 REPO = Path(__file__).resolve().parent
-root = REPO / "old"
+root = REPO
 home = root / "runs" / "orders-gap0-90s"
 source_commit = "7a55fff714988fb0afad5b9d04779296296b664e"
-binary = Path(os.environ.get("IU_NEST_BIN") or root / "solver/target/release/nest")
+binary = nest.order_binary()
 
 
 def now():
@@ -90,40 +90,28 @@ def solve(path,cpus):
     else:
         chk=Checker(data)
     demand=tuple(chk.order[s] for s in SIZES)
-    active=[s for s in SIZES if chk.order[s]]
-    jobs=[({s:1},n) for n in (1,4,7) for s in active]
-    if len(active)==4:
-        jobs.extend([({'S':1,'M':1},3),({'L':1,'XL':1},3),({'S':1,'XL':1},4),({'M':1,'L':1},4)])
-    else:
-        jobs=[({active[i%len(active)]:1},n) for i,n in enumerate([1,2,3,4,5,6,7,8,9,10,12,14,15,18,20,21])]
-    assert len(jobs)==16
+    jobs = nest.lanes(chk)
+
     def lane(i):
-        mix,target=jobs[i]
+        mix, target = jobs[i]
+        search = nest.Lane(data, chk, mix, target)
         metrics = lanes[i] if measure else None
-        piece_map={str(j):p for j,p in enumerate(data['pieces']) if p['size'] in mix}
-        problem=dict(W=data['W'],pieces=[dict(p,id=j) for j,p in piece_map.items()])
-        ideal=sum(chk.unit[s] for s in mix)/data['W']
         work=folder/f'lane{i:02d}'
         work.mkdir(exist_ok=True)
         best={}
-        ub=.985
-        lb=.4
-        goal=.55 if target==1 else (.805 if target<=4 else .835)
-        trial=0
         with (work/'log.txt').open('w') as log:
             while clock()<start+84:
-                trial+=1
                 if measure:
                     tick = time.perf_counter()
                     metrics['trials'] += 1
-                problem['L']=target*ideal/goal
-                inp=work/f'{trial}.json'
-                out=work/f'{trial}.out'
-                save(inp,problem)
-                sec=min((6 if target==1 else 13) if trial<=2 else (14 if target==1 else 23),start+87-clock())
+                problem = search.problem()
+                inp = work / f"{search.trial}.json"
+                out = work / f"{search.trial}.out"
+                save(inp, problem)
+                sec = min(search.seconds(), start + 87 - clock())
                 if sec<2:break
-                args=['taskset','-c',str(cpus[i]),str(binary),str(inp),str(out),'--threads','1','--seed','223','--blocks','1','--rot-step','180','--time-limit',str(sec)]
-                print('trial',trial,mix,target,goal,sec,file=log,flush=True)
+                args = ["taskset", "-c", str(cpus[i]), *search.command(binary, inp, out, sec, 223)]
+                print('trial', search.trial, mix, target, search.goal, sec, file=log, flush=True)
                 if measure:
                     launched = time.perf_counter()
                     metrics['prepare_s'] += launched - tick
@@ -134,17 +122,10 @@ def solve(path,cpus):
                     returned = time.perf_counter()
                     metrics['subprocess_s'] += returned - launched
                     metrics['nonzero_exit'] += int(rc != 0)
-                n=0
+                n, length = 0, None
                 if out.exists():
-                    original=read(out)['placements']
-                    ids={}
-                    places=[]
-                    for r in original:
-                        p=piece_map[str(r['piece_id'])]
-                        sid=ids.setdefault((r['set_id'],p['size']),len(ids)+1)
-                        places.append(dict(marker_id=1,piece_id=p['id'],size=p['size'],set_id=sid,vertices=r['vertices']))
+                    counts, places = search.convert(read(out)["placements"])
                     if places:
-                        counts=Counter(s for _,s in ids)
                         if measure:
                             checking = time.perf_counter()
                             metrics['convert_s'] += checking - returned
@@ -154,19 +135,12 @@ def solve(path,cpus):
                             metrics['valid_candidates'] += int(score['valid'])
                         if score['valid']:
                             n=counts[next(iter(mix))]
-                            key=tuple(counts[s] for s in SIZES)
-                            if score['length_mm']<best.get(key,(math.inf,))[0]:
-                                best[key]=(score['length_mm'],places,str(out.relative_to(home)))
+                            length = score["length_mm"]
+                            nest.remember(best, counts, length, places, str(out.relative_to(home)))
                         else:
                             print('invalid',score['errors'],file=log,flush=True)
                 print('status',rc,n,file=log,flush=True)
-                if n>=target:
-                    lb=max(lb,goal,min(.974,n*ideal/score['length_mm']))
-                    ub=max(ub,lb+.004)
-                else: ub=min(ub,goal)
-                if ub-lb<.004:
-                    ub=min(.99,lb+.012)
-                goal=min(.986,lb+min(.055,.5*(ub-lb))) if n>=target or lb>.4 else max(.34,goal-.06)
+                search.advance(n, length)
         return best
     pool={}
     if measure:
@@ -177,20 +151,10 @@ def solve(path,cpus):
                 if k not in pool or v[0]<pool[k][0]:pool[k]=v
     if measure:
         milp_start = time.perf_counter()
-    counts=np.array(list(pool)).T
-    c=np.array([p[0] for p in pool.values()])
-    solution=milp(c=c,integrality=1,constraints=LinearConstraint(counts,demand,demand),options={'time_limit':.6,'threads':1,'mip_rel_gap':0.0})
-    assert solution.x is not None,(path,list(pool),solution.message)
-    layers=np.rint(solution.x).astype(int)
-    assert np.array_equal(counts@layers,demand)
-    markers=[]; placements=[]; sources=[]
-    for (k,(length,rows,origin)),h in zip(pool.items(),layers):
-        if h==0:continue
-        mid=len(markers)+1
-        markers.append(dict(marker_id=mid,spreads=[int(h)]))
-        placements.extend(dict(r,marker_id=mid) for r in rows)
-        sources.append(dict(marker_id=mid,source=origin,mix=k,layers=int(h),length=length))
-    result=dict(markers=markers,placements=placements)
+    assembled = nest.combine(pool, demand)
+    if not assembled:
+        raise RuntimeError(f"No exact layer solution for {path} with mixes {list(pool)}")
+    result, sources = assembled
     if measure:
         final_start = time.perf_counter()
     # Never promote cached candidate geometry to a final result in fast mode.
@@ -274,10 +238,10 @@ def run_orders(argv):
     if not binary.is_file():
         if os.environ.get('IU_NEST_BIN'):
             parser.error(f'IU_NEST_BIN does not point to a file: {binary}')
-        parser.error('Build old/solver/target/release/nest first')
+        parser.error('Build solver/target/release/nest first')
     if home.exists() and any(home.iterdir()):
         parser.error('Use a new output directory for each run')
-    from old.perf.gap import require_gap
+    from perf.gap import require_gap
     require_gap(binary, 0)
     cpus=select()
     os.sched_setaffinity(0,set(cpus))
@@ -297,10 +261,9 @@ def run_orders(argv):
     assert audit()['valid_count']==11
 
 
-# Shared fixed-sheet path for the main solver and the old GPU launcher.
+# Fixed-sheet commands always require a 1 mm binary.
 DATA_GLOB = "data/train/set_*.json"
 RUNS_DIR = "runs"
-SOLVER_DIR = REPO / "solver"
 DEFAULT_FILES = 20
 DEFAULT_CORES_PER_JOB = 4
 TIME_BUDGET = 110
@@ -308,22 +271,7 @@ TIME_LIMIT = 120
 
 
 def solver_command(budget=TIME_BUDGET, seed=1, threads=2):
-    """Build once before starting the benchmark clock. Cargo checks the source tree."""
-    if not math.isfinite(budget) or budget <= 0:
-        raise ValueError("time limit must be positive and finite")
-    if not isinstance(threads, int) or threads <= 0:
-        raise ValueError("threads must be positive")
-    if not isinstance(seed, int) or not 0 <= seed < 1 << 64:
-        raise ValueError("seed must be an unsigned 64-bit integer")
-    target = SOLVER_DIR / "target"
-    binary = target / "release" / "nest"
-    cargo = shutil.which("cargo") or Path.home() / ".cargo/bin/cargo"
-    if Path(cargo).is_file():
-        subprocess.run([cargo, "build", "--locked", "--release", "--quiet", "--target-dir", target],
-                       cwd=SOLVER_DIR, check=True)
-    elif not binary.is_file():
-        raise FileNotFoundError("Install Rust/Cargo to build solver/ or provide solver/target/release/nest")
-    return [str(binary), "--time-limit", str(budget), "--seed", str(seed), "--threads", str(threads), "-v"]
+    return v27_command(budget, seed, threads)
 
 
 def evaluate(inp, out, *, a_set=None):

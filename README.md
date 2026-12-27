@@ -23,6 +23,8 @@ Set options as environment variables, for example `GPU_ID=none PASSWORD=secret .
 
 ## Benchmarks
 
+The [web planner](solver/README.md#cutting-plans) and [11-order benchmark](docs/order-benchmark.md) share the Rust `nest` engine for unrestricted CPU orders with 0°/180° rotation. Run `./script/setup.sh` to build the 0 mm order and 1 mm fixed-sheet binaries locally. See the [benchmark profiles](perf/README.md) for `cpu-rot` and other configurations.
+
 Utilization is piece area divided by fabric area. "Pooled" sums both areas over all files first.
 
 | Benchmark | Build | Time per file | Valid | Mean utilization | Pooled utilization |
@@ -51,11 +53,11 @@ The 100 orders measured so far are 47 from Lectra, 47 from GarmentCodeData, 4 fr
 ## Project structure
 
 ```text
-solver/cutting/   Order planning, checker and native C++ geometry
-solver/src/       Fixed-sheet and periodic strip solvers in Rust
+solver/cutting/   Order search, layer selection and specialised planners
+solver/src/       Shared Rust nest engine, strip and turn helpers
 solver/cuda/      CUDA acceleration for fixed sheets
 frontend/         Web interface and local server
-old/              Standalone old solver, benchmark inputs and speedup configurations
+perf/             Benchmark profiles, measurements and gap checks
 checker.py        Independent checker for final cutting plans
 bench.py          Final order benchmark and fixed-sheet train mode
 requirements.txt  Shared Python dependencies

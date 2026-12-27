@@ -85,7 +85,9 @@ def run():
     write(result)
     if not args.request:
         s = result["candidates"][0]["score"]
-        print(json.dumps(dict(valid=True, utilization_pct=s["utilization_pct"],
+        print(json.dumps(dict(valid=True, engine=result["engine"], nest_markers=result["nest_markers"],
+                              nest_used=result["candidates"][0]["nest_used"],
+                              utilization_pct=s["utilization_pct"],
                               length_mm=s["length_mm"], elapsed_s=s["elapsed_s"],
                               limits=result["limits"], alternatives=len(result["candidates"]),
                               warnings=result["warnings"]), ensure_ascii=False))

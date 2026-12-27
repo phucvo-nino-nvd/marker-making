@@ -30,7 +30,7 @@ fi
 rustup target add --toolchain "$toolchain" "$target"
 # Debian's musl-gcc adds an interpreter to static PIE links unless ld is
 # explicitly told to omit it. Pass the flag only on the final target link.
-set -- --locked --release --bin nest --target "$target" "$@" -- \
+set -- --locked --release --bin nest --features train-gap-1mm --target "$target" "$@" -- \
     -C link-arg=-Wl,--no-dynamic-linker
 scratch=$(mktemp -d "$CARGO_TARGET_DIR/allocator.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT

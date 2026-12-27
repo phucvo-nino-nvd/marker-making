@@ -300,7 +300,11 @@ mod tests {
     fn exact_dimer_is_flagged() {
         let (problem, placed) = dimer();
         let v = validate(&problem, &placed);
-        assert!(v.min_clearance > 1.2, "real gap {}", v.min_clearance);
+        // validate() caps its distance query at GAP + 1.00001. Verify
+        // the actual geometric clearance independently in either build.
+        let distance = pair_distance(&placed[0], &placed[1], f64::INFINITY);
+        assert!((distance - 1.25).abs() < 1e-9, "real gap {distance}");
+        assert!(v.min_clearance > GAP);
         assert!(!v.ok[0] && !v.ok[1]);
     }
 
