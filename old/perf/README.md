@@ -22,6 +22,8 @@ Lệnh cuối chỉ kiểm tra hai bộ nghiệm đã lưu ở khe 0 mm và 1 mm
 
 ## 11 đơn theo cỡ
 
+Xem [hướng dẫn đối chiếu Rust](../../docs/rustification.md) để so sánh `cpu` với `cpu-rot`, hoặc `hybrid` với `hybrid-rust` trên 100 mẫu train cố định. Giữ thư mục build của `old/solver` tách khỏi `solver` vì hai bộ thư viện vendored có cùng tên và phiên bản.
+
 `bench.py` giữ 16 lõi vật lý, một luồng cho mỗi tiến trình Rust, seed 223, góc 0°/180° và 90 giây cho từng đơn. CUDA luôn tắt ở luồng này. Chạy tuần tự trong cùng điều kiện, đổi thứ tự các cấu hình ở lần lặp tiếp theo.
 
 ```bash
@@ -37,6 +39,7 @@ python -B bench.py --audit --output runs/cpu-01
 | `avx` | Bật `IU_C_RUST=1` cho Sparrow. Máy thiếu AVX dùng công thức cũ. |
 | `cpu` | Bật thêm `IU_FAST_CHECK=1` cho sơ đồ ứng viên. Xác minh nghiệm cuối bằng checker gốc, cache tắt. |
 | `pgo` | Như `cpu`, thêm tối ưu khi biên dịch dựa trên profile Rust. |
+| `cpu-rot` | Như `cpu`, lưu tối đa hai tổ hợp góc xoay và phản chiếu đầu tiên cho mỗi bộ đánh giá khi góc xoay rời rạc. |
 
 Xem `verified.json`, `verified.csv` và `speedup.json` trong mỗi thư mục. Xét số đơn hợp lệ trước, sau đó đối chiếu U gộp, mét vải, số ứng viên và thời gian từng đơn. Số ứng viên là số phối cỡ còn lại sau lọc. Một lượt tìm kiếm có giới hạn giây có thể dừng ở bước khác dù hai bản tương đương với cùng số bước.
 
