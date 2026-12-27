@@ -1,189 +1,530 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>Resonance</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resonance · Vòng loại</title>
+<script>
+  let theme = "light";
+  try {
+    if (localStorage.getItem("resonance-theme") === "dark") theme = "dark";
+  } catch {}
+  document.documentElement.dataset.theme = theme;
+</script>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/tokens.css">
 <style>
-  :root {
-    color-scheme: light;
-    --bg: #efebe4; --panel: #fcfaf6; --panel-soft: #f5f2ec; --ink: #2a231d; --muted: #6b6359;
-    --line: #ddd6ca; --line-soft: #ebe6dd; --control: #cbc2b3; --accent: #3d2d20; --accent-soft: #efe7da;
-    --canvas: #f2eee7; --grid: #e8e2d8; --bar: #f4ecdd; --bar-ink: #3d2d20; --bar-muted: #6e6152;
-    --bar-line: #e0d4c0; --bar-control: rgba(255, 255, 255, .45); --sheet: #fffdf9; --danger: #b42318;
-    --good: #14532d; --good-soft: #e3efdc; --good-line: #86c29b; --bad-soft: #fbe8d6;
-    --shadow: 0 8px 24px rgba(40, 30, 20, .14); --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-    font: 14px system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink); background: var(--bg);
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--ink);
+    --gap: 16px;
+    --pad: 18px;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      color-scheme: dark;
-      --bg: #1c1916; --panel: #25211d; --panel-soft: #2d2823; --ink: #f3e3c3; --muted: #b5a893;
-      --line: #3e3730; --line-soft: #312c27; --control: #554b41; --accent: #f3e3c3; --accent-soft: rgba(243, 227, 195, .12);
-      --canvas: #1f1c19; --grid: #29251f; --bar: #25211d; --bar-ink: #f3e3c3; --bar-muted: #b5a893;
-      --bar-line: #3e3730; --bar-control: rgba(243, 227, 195, .08); --sheet: #322c26; --danger: #ff8a80;
-      --good: #9be0b2; --good-soft: #1f2a21; --good-line: #2f6b43; --bad-soft: #3a2b1d; --shadow: 0 8px 24px rgba(0, 0, 0, .5);
-    }
+  h1, h2, p { margin: 0; }
+  h1, h2 { font-size: 1.1rem; font-weight: 600; letter-spacing: -.015em; }
+  button, input, select {
+    border: 1px solid var(--control);
+    border-radius: var(--radius-s);
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    font-variant-numeric: tabular-nums;
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
-  button, input, select { font: inherit; color: var(--ink); }
-  button, .button {
-    min-height: 36px; padding: 0 12px; border: 1px solid var(--control); border-radius: 6px; background: var(--panel);
-    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  button, select, input[type=number] { height: 36px; padding: 0 11px; }
+  button, select, input[type=checkbox], .select-all { cursor: pointer; }
+  button {
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    font-weight: 500;
+    transition: transform var(--fast) var(--ease), background-color var(--fast), border-color var(--fast);
   }
-  button:hover:not(:disabled), .button:hover { background: var(--panel-soft); }
-  button:disabled { cursor: not-allowed; opacity: .5; }
-  button.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
-  button.primary:hover:not(:disabled) { background: var(--muted); }
-  input[type=number] { width: 76px; min-height: 34px; padding: 0 8px; border: 1px solid var(--control); border-radius: 6px; background: var(--panel); font-family: var(--mono); }
-  .top-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 16px; color: var(--bar-ink); background: var(--bar); border-bottom: 1px solid var(--bar-line); }
-  .top-bar > button { color: var(--bar-ink); background: var(--bar-control); border-color: var(--bar-line); }
-  .top-bar > button:hover:not(:disabled) { background: var(--bar-line); }
-  .top-bar > button.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
-  .brand { font-weight: 700; font-size: 16px; letter-spacing: -.01em; margin-right: 8px; }
-  .button input { display: none; }
-  .field { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; color: var(--muted); }
-  .field select { width: 198px; min-height: 34px; padding: 0 6px; background: var(--panel); border: 1px solid var(--control); border-radius: 6px; }
-  .field select:disabled { color: var(--muted); }
-  .top-bar .field { color: var(--bar-muted); }
-  .spacer { flex: 1; }
-  .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
-  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-  .layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px 1fr; }
-  aside { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 12px; background: var(--panel); border-right: 1px solid var(--line); }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .files { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+  button:enabled:hover { background: var(--panel-soft); border-color: var(--muted); }
+  button:enabled:active { transform: scale(.96); }
+  :disabled { background: var(--panel-soft); border-color: var(--line); color: var(--muted); cursor: not-allowed; }
+  .primary:enabled { background: var(--accent); border-color: transparent; color: var(--accent-ink); font-weight: 600; }
+  .primary:enabled:hover { background: var(--accent-hover); border-color: transparent; }
+  [data-theme="dark"] .primary:enabled { background: color-mix(in srgb, var(--accent) 94%, var(--night)); }
+  [data-theme="dark"] .primary:enabled:hover { background: color-mix(in srgb, var(--accent) 84%, var(--night)); }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .icon-button { width: 36px; padding: 0; }
+  .row, .actions, .select-all { display: flex; align-items: center; gap: 8px; }
+  .row { justify-content: space-between; }
+  .actions { margin-left: auto; }
+  #stop:enabled { color: var(--danger); border-color: currentColor; }
+  #theme { background: var(--bar-soft); border-color: transparent; color: var(--bar-ink); }
+  #theme:hover { border-color: var(--control); }
+  [data-theme="light"] .sun, [data-theme="dark"] .moon { display: none; }
+  .layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: clamp(300px, 24vw, 354px) minmax(0, 1fr);
+    gap: var(--gap);
+    padding: var(--gap) 20px 20px;
+  }
+  aside, main { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+  .file-panel { display: flex; flex-direction: column; flex: 1; padding: var(--pad); }
+  .file-panel h2 { margin-right: auto; }
+  .list-head { margin: 16px 0 6px; padding: 0 10px; color: var(--muted); font-size: .9rem; }
+  .select-all { min-height: 30px; color: var(--ink); }
+  .check { flex: none; margin: 0; width: 16px; height: 16px; accent-color: var(--accent); }
+  .files {
+    flex: 1 0 154px;
+    height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--control) transparent;
+  }
+  .empty {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 12px;
+    white-space: normal;
+    text-wrap: balance;
+    font-weight: 400;
+    padding: 16px;
+    color: var(--muted);
+    font-size: .94rem;
+    border: 1px dashed var(--control);
+    background: var(--panel-soft);
+    border-radius: var(--radius);
+  }
+  .empty .icon { width: 32px; height: 32px; stroke-width: 1.4; }
   .file-item {
-    display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; text-align: left;
-    border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    padding: 4px 9px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    cursor: pointer;
+    animation: arrive .26s var(--ease) backwards;
   }
-  .file-item.selected { border: 2px solid var(--accent); background: var(--accent-soft); padding: 5px 9px; }
-  .file-item .fname { font-family: var(--mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
-  .file-item .fstat { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; }
-  .file-item { cursor: pointer; }
   .file-item:hover { background: var(--panel-soft); }
-  .check { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
-  .fstat.running { color: #16a34a; }
-  .fstat.stopped { color: #d97706; }
-  .fstat.failed, .fstat.invalid { color: var(--danger); }
-  .list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 11px; font-size: 13px; color: var(--muted); }
-  .list-head label { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--ink); }
-  .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 24px 8px; }
-  .content { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-  .metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; padding: 12px 16px 0; }
-  .metric { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
-  .metric-value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; display: flex; align-items: center; gap: 8px; }
-  .metric-value small { font-size: 13px; font-weight: 400; color: var(--muted); }
-  .progress { height: 6px; border-radius: 3px; background: var(--line-soft); overflow: hidden; }
-  .progress > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
-  .pill { font-size: 24px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-  .pill.good { color: #16a34a; }
-  .pill.bad { color: var(--danger); }
-  main { flex: 1; min-height: 0; display: grid; padding: 12px 16px 16px; }
-  .batch .single, .single .batch, .none .single, .none .batch { display: none !important; }
-  .content > .hint { display: none; }
-  .none > .hint { display: flex; flex: 1; align-items: center; justify-content: center; color: var(--muted); }
-  .batch-panel { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; }
-  .batch-card { width: min(560px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
-  .batch-card .progress { height: 10px; border-radius: 5px; }
-  .batch-card .metric-value { font-size: 32px; }
-  .card { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .card-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line-soft); }
+  .file-item.selected { border-color: var(--accent); background: var(--accent-soft); }
+  .file-item:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: -3px; }
+  .file-item button {
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    min-height: 42px;
+    padding: 3px 1px;
+    border: 0;
+    text-align: left;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 2px;
+    font-size: .94rem;
+  }
+  .file-item button, .file-item button:enabled:hover { background: transparent; }
+  .file-item button:focus-visible { outline: none; }
+  .fname { overflow: hidden; text-overflow: ellipsis; }
+  .fstat { color: var(--muted); font-size: .86rem; font-weight: 400; white-space: normal; }
+  .fstat.done, .good { color: var(--success); }
+  .fstat.stopped { color: var(--best); }
+  .fstat.failed, .fstat.invalid, .bad { color: var(--danger); }
+  .options { display: grid; gap: 14px; padding: var(--pad); }
+  .field { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: .94rem; }
+  .field input, .field select { min-width: 0; width: 88px; font-size: 1rem; }
+  .field select { padding: 0 6px; }
+  .field input { text-align: right; padding: 0 6px 0 4px; }
+  .field.wide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .field.wide select { width: 100%; }
+  .error { padding: 10px 14px; border-radius: var(--radius-s); background: var(--danger-bg); color: var(--danger); }
+
+  /* One measurement strip above the cutting table. */
+  main:not(.single) .single, main:not(.batch) .batch, main:not(.none) .none { display: none; }
+  .metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 16px 0; }
+  .metric { padding: 0 var(--pad); display: grid; align-content: start; gap: 6px; }
+  .metric + .metric { border-left: 1px solid var(--line); }
+  .label, .caption { font-size: .9rem; color: var(--muted); }
+  .metric-value { font-size: clamp(1.3rem, 1.6vw, 1.8rem); line-height: 1.3; letter-spacing: -.025em; font-weight: 600; }
+  .metric-value > span { display: inline-block; overflow-wrap: anywhere; animation: arrive .24s var(--ease); }
+  .metric-value small { font-size: .9rem; font-weight: 400; letter-spacing: 0; color: var(--muted); white-space: nowrap; }
+  .metric-value .icon { vertical-align: -.18em; margin-right: 5px; }
+  #state, #valid { font-size: 1.06rem; line-height: 1.65; letter-spacing: 0; }
+  .progress { height: 5px; background: var(--line-soft); border-radius: 5px; overflow: hidden; }
+  .progress > span { display: block; width: 0; height: 100%; background: var(--accent); transition: width var(--slow) var(--ease); }
+  .table { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .table-head, .table-foot { flex-wrap: wrap; padding: 14px var(--pad); }
+  .table-head h1, .options h2 { display: flex; align-items: center; gap: 8px; }
+  #filename { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .table-foot { background: var(--panel); font-size: .9rem; color: var(--muted); }
   .view {
-    flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 16px; color: var(--muted); font-size: 13px;
+    flex: 1;
+    min-height: 310px;
+    display: grid;
+    place-items: center;
+    padding: 20px;
     background-color: var(--canvas);
     background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-position: center;
     background-size: 24px 24px;
+    border-top: 1px solid var(--line);
   }
-  .view svg { max-width: 100%; max-height: 100%; border-radius: 4px; box-shadow: var(--shadow); background: var(--sheet); }
-  .view polygon, .view circle { stroke: rgba(0, 0, 0, .35); stroke-width: 1px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .hint { max-width: 375px; text-align: center; color: var(--ink); }
+  .hint h2 { font-size: 1.25rem; margin-bottom: 6px; }
+  .hint svg { width: 120px; display: block; margin: 0 auto 22px; }
+  .hint p { text-wrap: balance; }
+  .batch-card { width: min(100%, 520px); padding: clamp(16px, 2vw, 28px); }
+  .batch-card p { margin-top: 8px; }
+  .batch-card .progress { margin: 10px 0 20px; height: 8px; }
+  .batch-card .metrics { grid-template-columns: repeat(2, 1fr); padding: 0; }
+  .batch-card .metric:first-child { padding-left: 0; }
+  .batch-card .metric:last-child { padding-right: 0; }
+  .batch-card .caption { margin-top: 20px; }
+  #best { container-type: size; padding: 46px 32px 46px 54px; }
+  .sheet {
+    position: relative;
+    width: min(100cqw, 100cqh * var(--ratio));
+    aspect-ratio: var(--ratio);
+    box-shadow: var(--shadow);
+    border-radius: 3px;
+    outline: 1px solid var(--control);
+  }
+  .sheet svg { display: block; width: 100%; height: 100%; background: var(--sheet); border-radius: inherit; }
+  .sheet polygon, .sheet circle {
+    stroke: var(--night-2);
+    stroke-opacity: .58;
+    stroke-width: .8px;
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
+  }
+  .sheet .reveal { animation: reveal .26s ease-out var(--delay) backwards; }
+  .measure {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    font-size: .86rem;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .length { inset: auto 0 calc(100% + 10px); }
+  .width { writing-mode: vertical-rl; transform: rotate(180deg); inset: 0 calc(100% + 10px) 0 auto; }
+  .measure::before, .measure::after {
+    content: "";
+    flex: 1;
+    block-size: 9px;
+    border-inline-start: 1px solid;
+    background: linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat;
+  }
+  .width::before, .width::after { background-size: 1px 100%; }
+  .measure::after { transform: rotate(180deg); }
+  @keyframes arrive { from { opacity: 0; transform: translateY(4px); } }
+  @keyframes reveal { from { opacity: 0; } }
+
+  @media (max-width: 1260px) {
+    body { --gap: 12px; --pad: 14px; }
+    .metrics .metric { padding-inline: 10px; }
+    .metric-value .icon { display: none; }
+  }
+  @media (min-width: 981px) and (max-width: 1120px), (max-width: 700px) {
+    .metrics.single { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
+    .metrics.single .metric { padding-inline: var(--pad); }
+    .metrics.single .metric:nth-child(4) { border: 0; }
+  }
+  @media (max-width: 980px) {
+    .layout { padding: 12px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    aside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+    .options h2, .wide { grid-column: 1 / -1; }
+    .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+    .field input, .field select { width: 100%; text-align: left; padding-inline: 9px; }
+    .app-bar { gap: 8px; padding-inline: 12px; }
+    .app-bar .brand { height: 40px; }
+    .brand-emblem { height: 38px; }
+    .brand-word { height: 15px; }
+    .app-tabs { margin-left: 0; }
+    .app-tabs a { padding: 5px 9px; font-size: .9rem; }
+    .actions { gap: 6px; }
+    button { padding-inline: 9px; font-size: .94rem; }
+    #best { padding-inline: 40px 16px; }
+    .metric-value { font-size: 1.25rem; }
+    #state, #valid { font-size: 1rem; }
+    .table-head, .table-foot { padding-block: 12px; }
+  }
+  @media (max-width: 820px) {
+    body { --pad: 12px; }
+    .list-head { margin-top: 8px; }
+  }
+  @media (min-width: 701px) and (max-width: 810px) {
+    .brand-word { display: none; }
+  }
+  @media (max-width: 700px) {
+    .layout { grid-template-rows: auto 1fr auto; }
+    aside { display: contents; }
+    .options { order: 1; }
+    .files { flex-basis: auto; height: auto; max-height: 166px; }
+    .empty { display: flex; align-items: center; justify-content: center; text-align: left; padding: 12px; }
+    .empty .icon { width: 24px; height: 24px; }
+    .view { min-height: 220px; }
+    .metric { gap: 3px; }
+    .metrics { padding-block: 12px; }
+    .metric-value small { font-size: .84rem; }
+    .hint svg { width: 90px; }
+    .table-head { gap: 4px 8px; }
+    .app-bar { position: sticky; top: 0; flex-wrap: wrap; padding-block: 6px 8px; gap: 6px; }
+    html { scroll-padding-top: 110px; }
+    .app-tabs { margin-left: auto; }
+    .actions { order: 1; width: 100%; }
+    .actions button { flex: 1; }
+  }
+  @media (max-width: 510px) {
+    .brand-word { display: none; }
+    .app-bar .brand { padding: 0 3px; }
+    .app-tabs { margin-inline: auto; }
+    .app-tabs a { padding-inline: 7px; }
+    .layout { padding: 10px; }
+    body { --gap: 10px; }
+    .metrics.single .metric { padding-inline: 10px; }
+    .caption, .table-foot, .label { font-size: .86rem; }
+    .table-foot { gap: 5px; }
+    .view { padding: 12px; }
+    .batch-card { padding: 14px; }
+    .width { display: none; }
+    #best { padding: 36px 12px; min-height: 170px; }
+    .sheet polygon, .sheet circle { stroke-width: .5px; }
+  }
+  @media (max-width: 375px) {
+    .app-bar { padding-inline: 8px; }
+    .app-tabs a { padding-inline: 5px; }
+    .actions button { padding-inline: 6px; gap: 4px; }
+    .options { column-gap: 9px; }
+    .field { font-size: .88rem; }
+    .metrics.single .metric { padding-inline: 7px; }
+    .metric-value { font-size: 1.1rem; }
+    #state, #valid { font-size: .92rem; }
+  }
 </style>
+<link rel="stylesheet" href="/ui.css">
 </head>
 <body>
-<header class="top-bar">
-  <span class="brand">Resonance</span>
-  <span class="spacer"></span>
-  <label class="field">Time limit (s) <input id="time" type="number" value="110" min="1" max="600"></label>
-  <label class="field">Threads <input id="threads" type="number" value="2" min="1" max="64"></label>
-  <label class="field">Parallel runs <input id="parallel" type="number" value="1" min="1" max="64"></label>
-  <button id="run" class="primary" disabled>Run</button>
-  <button id="stop" disabled>Stop</button>
-  <button id="download" disabled>Download submission</button>
+<header class="app-bar">
+  <a class="brand" href="/" aria-label="Resonance">
+    <img class="brand-emblem" src="/assets/emblem.webp" alt="">
+    <img class="brand-word" src="/assets/wordmark.webp" alt="Resonance">
+  </a>
+  <nav class="app-tabs" aria-label="Chế độ">
+    <a href="/">Kế hoạch cắt</a>
+    <a href="/prelim" aria-current="page">Vòng loại</a>
+  </nav>
+  <div class="actions">
+    <button id="run" class="primary" disabled>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5a1 1 0 0 1 1.5-.86l13 7.5a1 1 0 0 1 0 1.72l-13 7.5A1 1 0 0 1 6 19.5Z"/></svg>
+      Bắt đầu
+    </button>
+    <button id="stop" disabled>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+      Dừng
+    </button>
+    <button id="download" disabled>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+      <span id="downloadText">Tải kết quả</span>
+    </button>
+  </div>
+  <button class="icon-button" id="theme" aria-label="Đổi giao diện">
+    <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 13.7A9 9 0 1 1 10.3 3.3a7.4 7.4 0 0 0 10.4 10.4Z"/></svg>
+    <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41m0-14.14-1.41 1.41M6.34 17.66l-1.41 1.41"/></svg>
+  </button>
 </header>
+<noscript>Bật JavaScript để mở tệp và giác sơ đồ.</noscript>
 <div class="layout">
-  <aside>
-    <label class="field">Device
-      <select id="device" disabled>
-        <option value="cpu">CPU</option>
-        <option value="gpu" id="gpu" disabled>GPU unavailable</option>
-      </select>
-    </label>
-    <label class="field">Rotation
-      <select id="rotation">
-        <option value="free">Z · Free rotation</option>
-        <option value="fixed">B · Fixed (0°)</option>
-        <option value="set">S · Per set (0° or 180°)</option>
-      </select>
-    </label>
-    <div class="row">
-      <label class="button"><input id="folder" type="file" webkitdirectory multiple>Open folder</label>
-      <label class="button"><input id="pick" type="file" accept=".json,application/json" multiple>Open files</label>
-    </div>
-    <div class="list-head"><label><input id="selectAll" class="check" type="checkbox">Select all</label><span class="mono" id="checkedCount">0 selected</span></div>
-    <div class="files" id="files"><div class="empty">Open a folder of instance JSON files</div></div>
-  </aside>
-  <div class="content none" id="content">
-    <div class="hint">Select one file to view its best layout, or several to run them as a batch</div>
-    <section class="metrics single">
-      <div class="metric" id="statusCard"><span class="label">Status</span><span class="metric-value"><span id="state">–</span></span></div>
-      <div class="metric"><span class="label">Elapsed</span><span class="metric-value" id="elapsed">–</span><div class="progress"><span id="bar"></span></div></div>
-      <div class="metric"><span class="label">Sets</span><span class="metric-value" id="n">–</span></div>
-      <div class="metric"><span class="label">Utilization</span><span class="metric-value" id="util">–</span></div>
-      <div class="metric"><span class="label">Waste (WA)</span><span class="metric-value" id="wa">–</span></div>
-      <div class="metric"><span class="label">Checker</span><span class="metric-value" id="valid">–</span></div>
+  <aside aria-label="Tệp và thông số">
+    <section class="file-panel panel">
+      <div class="row">
+        <h2>Tệp đầu vào</h2>
+        <input id="folder" type="file" webkitdirectory multiple hidden>
+        <input id="pick" type="file" accept=".json,application/json" multiple hidden>
+        <button class="icon-button" id="openFolder" aria-label="Mở thư mục" title="Mở thư mục">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v2M3 18l2.4-6A1.6 1.6 0 0 1 7 11h15l-2.5 7.4a2 2 0 0 1-1.9 1.4H5a2 2 0 0 1-2-1.8Z"/></svg>
+        </button>
+        <button id="openFiles">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          Mở tệp
+        </button>
+      </div>
+      <div class="row list-head">
+        <label class="select-all"><input id="selectAll" class="check" type="checkbox">Chọn tất cả</label>
+        <span id="checkedCount">Đã chọn 0 tệp</span>
+      </div>
+      <div class="files" id="files">
+        <button class="empty" id="emptyPick">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M12 12v6m-3-3h6"/></svg>
+          Mở tệp JSON chứa bộ rập của vòng loại.
+        </button>
+      </div>
     </section>
-    <main class="single">
-      <section class="card"><div class="card-head"><span class="label">Best valid layout</span><span class="field" id="runConfig"></span></div><div class="view" id="best">No valid layout yet</div></section>
-    </main>
-    <div class="batch-panel batch">
-      <div class="batch-card">
-        <div class="field"><span class="label">Processing</span><span class="mono" id="batchCount">–</span></div>
-        <div class="progress"><span id="batchBar"></span></div>
-        <div class="row">
-          <div class="metric"><span class="label">Total sets</span><span class="metric-value" id="batchSets">–</span></div>
-          <div class="metric"><span class="label">Total waste</span><span class="metric-value" id="batchWA">–</span></div>
+    <section class="options panel">
+      <h2>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+        Thông số
+      </h2>
+      <label class="field wide">Chiều hướng giác
+        <select id="rotation">
+          <option value="free">Z · Xoay tự do</option>
+          <option value="fixed">B · Cố định (0°)</option>
+          <option value="set">S · Theo bộ (0° hoặc 180°)</option>
+        </select>
+      </label>
+      <label class="field">Thiết bị
+        <select id="device" disabled>
+          <option value="cpu">CPU</option>
+          <option value="gpu" id="gpu" disabled>GPU không khả dụng</option>
+        </select>
+      </label>
+      <label class="field">Thời gian (giây)<input id="time" type="number" value="110" min="1" max="600" step="any" data-step="10"></label>
+      <label class="field">Số luồng mỗi tệp<input id="threads" type="number" value="2" min="1" max="64"></label>
+      <label class="field">Số tệp chạy cùng lúc<input id="parallel" type="number" value="1" min="1" max="64"></label>
+    </section>
+  </aside>
+
+  <main class="content none" id="content">
+    <p class="error" id="error" role="alert" hidden></p>
+    <section class="panel metrics single" aria-label="Kết quả">
+      <div class="metric" id="statusCard"><span class="label">Trạng thái</span><span class="metric-value" id="state" role="status">–</span></div>
+      <div class="metric">
+        <span class="label">Thời gian</span><span class="metric-value" id="elapsed">–</span>
+        <div class="progress"><span id="bar"></span></div>
+      </div>
+      <div class="metric"><span class="label">Số bộ</span><span class="metric-value" id="n" title="Số bộ đã xếp trên số bộ tối đa theo diện tích">–</span></div>
+      <div class="metric"><span class="label">Hiệu suất</span><span class="metric-value" id="util">–</span></div>
+      <div class="metric"><span class="label">Vải thừa (WA)</span><span class="metric-value" id="wa">–</span></div>
+      <div class="metric"><span class="label">Kiểm tra</span><span class="metric-value" id="valid">–</span></div>
+    </section>
+    <section class="table panel">
+      <div class="row table-head">
+        <h1>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16m4-12h5m-5 4h2m-2 4h5"/></svg>
+          <span class="none">Bàn cắt</span><span class="single">Sơ đồ tốt nhất</span><span class="batch">Kết quả theo nhóm</span>
+        </h1>
+        <span class="single caption" id="filename"></span>
+      </div>
+      <div class="view none">
+        <div class="hint">
+          <svg viewBox="0 0 120 86" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
+            <rect x="1" y="1" width="118" height="84" rx="5" fill="var(--panel)" stroke-dasharray="4 3"/>
+            <path d="M13 14 24 9q9 12 18 0l12 5q-2 16 8 21v41H7V35q9-4 6-21Z" fill="var(--size-L)"/>
+            <path d="m17 17 6-3q10 11 20 0l7 3q-1 14 8 20v35H11V37q8-5 6-20Z" stroke-dasharray="3 3"/>
+            <path d="M69 37C68 23 76 10 89 10s19 13 23 27l-7 11H76Z" fill="var(--size-S)"/>
+            <path d="M69 55h42v21H69Z" fill="var(--size-M)"/>
+            <path d="M75 44h29m-33 27h38" stroke-dasharray="3 3"/>
+          </svg>
+          <h2>Giác sơ đồ trên tấm vải cố định</h2>
+          <p>Chọn một tệp để xem sơ đồ hoặc chọn nhiều tệp để tính cùng lúc.</p>
         </div>
       </div>
-    </div>
-  </div>
+      <div class="view single" id="best"></div>
+      <div class="row table-foot single">
+        <span id="sheetSize"></span>
+        <span id="runConfig"></span>
+      </div>
+      <div class="view batch">
+        <div class="panel batch-card">
+          <h2>Tiến độ xử lý</h2>
+          <p id="batchCount" role="status">–</p>
+          <div class="progress"><span id="batchBar"></span></div>
+          <div class="metrics">
+            <div class="metric"><span class="label">Tổng số bộ</span><span class="metric-value" id="batchSets">–</span></div>
+            <div class="metric"><span class="label">Tổng vải thừa</span><span class="metric-value" id="batchWA">–</span></div>
+          </div>
+          <p class="caption">Chọn tên tệp trong danh sách để xem từng sơ đồ.</p>
+        </div>
+      </div>
+    </section>
+  </main>
 </div>
+<script src="/ui.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const STATES = { queued: "Queued", running: "Running", done: "Done", stopped: "Stopped", failed: "Failed" };
-let files = new Map(), checked = new Set(), selected = null, jobs = {}, shownKey = null, lastList = null;
-
-const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const PALETTE = ["#22d3ee", "#34d399", "#a78bfa", "#fb923c", "#f472b6", "#facc15", "#f87171", "#38bdf8", "#a3e635", "#818cf8", "#2dd4bf", "#fbbf24", "#e879f9", "#4ade80", "#60a5fa", "#fda4af"];
-const color = i => PALETTE[i % PALETTE.length];
+const STATES = { queued: "Đang chờ", running: "Đang tính", done: "Đã xong", stopped: "Đã dừng", failed: "Lỗi" };
+const PALETTE = ["var(--size-L)", "var(--size-S)", "var(--size-M)", "var(--size-XL)", "#fc8590", "#58caef",
+  "#83d585", "#fb9763", "#a2a1ff", "#f5a4cc", "#4bbdbd", "#f6db62", "#be98ea", "#5ab5f0", "#c6dc72", "#e984ae"];
 const finished = j => j && ["done", "stopped", "failed"].includes(j.state);
 const active = j => j && ["running", "queued"].includes(j.state);
 const sum = (list, f) => list.reduce((s, j) => s + f(j), 0);
+const decimal = (n, digits) => n.toFixed(digits).replace(".", ",");
+const area = n => `${decimal(n / 1e6, 3)} <small>m²</small>`;
+let files = new Map(), checked = new Set(), selected = null, jobs = {}, shownKey = null;
+
+function themeLabel() {
+  const label = theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối";
+  $("theme").title = label;
+  $("theme").setAttribute("aria-label", label);
+}
+themeLabel();
+$("theme").onclick = () => {
+  theme = theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem("resonance-theme", theme); } catch {}
+  themeLabel();
+};
 
 async function load(list) {
   const picked = [...list].filter(f => /\.json$/i.test(f.name));
   const parsed = await Promise.all(picked.map(async f => {
-    try { const inp = JSON.parse(await f.text()); return inp && Array.isArray(inp.pieces) ? [f.name, inp] : null; } catch { return null; }
+    try {
+      const inp = JSON.parse(await f.text());
+      if (inp && Array.isArray(inp.pieces)) return [f.name, inp];
+    } catch {}
+    return null;
   }));
   const ok = parsed.filter(Boolean);
+  if (ok.length < picked.length) alert(`Đã bỏ qua ${picked.length - ok.length} tệp. Hãy chọn tệp JSON chứa bộ rập của vòng loại.`);
+  if (!ok.length) return;
   ok.forEach(([name, inp]) => files.set(name, inp));
   files = new Map([...files].sort(([a], [b]) => a.localeCompare(b)));
-  if (ok.length < picked.length) alert(`${picked.length - ok.length} file(s) skipped: not instance JSON`);
-  if (!checked.size && files.size) checked = new Set([files.keys().next().value]);
+  if (!checked.size) checked = new Set([files.keys().next().value]);
+
+  // Keep existing rows mounted during polling, including the focused control.
+  const rows = new Map([...$("files").querySelectorAll(".file-item")].map(row => [row.dataset.name, row]));
+  $("files").replaceChildren(...[...files.keys()].map(name => {
+    if (rows.has(name)) return rows.get(name);
+    const row = document.createElement("div");
+    row.className = "file-item";
+    row.dataset.name = name;
+    row.innerHTML = '<input class="check" type="checkbox"><button><span class="fname"></span><span class="fstat"></span></button>';
+    row.querySelector(".check").setAttribute("aria-label", `Chọn ${name}`);
+    row.querySelector("button").title = `Xem sơ đồ của ${name}`;
+    row.querySelector(".fname").textContent = name;
+    return row;
+  }));
   render();
 }
+$("openFolder").onclick = () => $("folder").click();
+$("emptyPick").onclick = $("openFiles").onclick = () => $("pick").click();
 $("folder").onchange = e => load(e.target.files);
 $("pick").onchange = e => load(e.target.files);
-
 $("files").onclick = e => {
   const item = e.target.closest("[data-name]");
   if (!item) return;
@@ -194,94 +535,182 @@ $("files").onclick = e => {
 };
 $("selectAll").onchange = e => { checked = new Set(e.target.checked ? files.keys() : []); render(); };
 
+function runError(status) {
+  if (status === 413) return "Dữ liệu quá lớn. Hãy chọn ít tệp hơn.";
+  if (status === 503) return "Máy chủ chưa cài bộ giải vòng loại.";
+  if (status === 400) return "Không thể tính. Kiểm tra khổ vải, các chi tiết rập và thông số đã nhập.";
+  return "Không thể bắt đầu. Hãy kiểm tra kết nối và thử lại.";
+}
 $("run").onclick = async () => {
   const names = [...files.keys()].filter(n => checked.has(n));
   const body = Object.fromEntries(names.map(n => [n, files.get(n)]));
   const q = new URLSearchParams(["time", "threads", "parallel", "device", "rotation"].map(id => [id, $(id).value]));
-  const r = await fetch(`/run?${q}`, { method: "POST", body: JSON.stringify(body) });
-  if (!r.ok) return alert((await r.json()).error);
-  shownKey = null;
-  if (selected) $("best").textContent = "No valid layout yet";
-  poll();
+  try {
+    const r = await fetch(`/run?${q}`, { method: "POST", body: JSON.stringify(body) });
+    if (!r.ok) return alert(runError(r.status));
+    shownKey = null;
+    $("best").replaceChildren();
+    poll();
+  } catch { alert(runError()); }
 };
-$("stop").onclick = () => fetch("/stop", { method: "POST" }).then(poll);
+$("stop").onclick = async () => {
+  try {
+    const r = await fetch("/stop", { method: "POST" });
+    if (!r.ok) throw new Error();
+    poll();
+  } catch { alert("Không thể dừng. Hãy kiểm tra kết nối và thử lại."); }
+};
 $("download").onclick = async () => {
-  const names = [...checked];
-  const r = selected
-    ? await fetch(`/output.json?name=${encodeURIComponent(selected)}`)
-    : await fetch("/outputs.zip", { method: "POST", body: JSON.stringify(names) });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(await r.blob());
-  a.download = selected ? selected.replace(/\.json$/i, "") + "_output.json" : "submissions.zip";
-  a.click();
+  const names = [...checked], name = selected;
+  try {
+    const r = name
+      ? await fetch(`/output.json?name=${encodeURIComponent(name)}`)
+      : await fetch("/outputs.zip", { method: "POST", body: JSON.stringify(names) });
+    if (!r.ok) throw new Error();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(await r.blob());
+    a.download = name ? name.replace(/\.json$/i, "") + "_output.json" : "submissions.zip";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  } catch { alert("Không tải được kết quả. Hãy kiểm tra kết nối và thử lại."); }
 };
 
 function drawBest(inp, out) {
   const { L, W } = inp;
-  const index = Object.fromEntries(inp.pieces.map((p, i) => [p.id, i]));
-  const shapes = out.placements.map(pl => {
-    const i = index[pl.piece_id];
-    if (pl.center) return `<circle cx="${pl.center[0]}" cy="${pl.center[1]}" r="${inp.pieces[i].radius}" fill="${color(i)}"/>`;
-    return `<polygon points="${pl.vertices.map(v => v.join(",")).join(" ")}" fill="${color(i)}"/>`;
-  }).join("");
-  $("best").innerHTML = `<svg viewBox="0 0 ${L} ${W}" preserveAspectRatio="xMidYMid meet">
-    <g transform="translate(0 ${W}) scale(1 -1)"><rect width="${L}" height="${W}" style="fill: var(--sheet)"/>${shapes}</g></svg>`;
+  const index = new Map(inp.pieces.map((p, i) => [p.id, i]));
+  const sheet = document.createElement("div");
+  sheet.className = "sheet";
+  sheet.style.setProperty("--ratio", L / W);
+  sheet.innerHTML = '<span class="measure length"></span><span class="measure width"></span>' +
+    '<svg role="img" aria-label="Sơ đồ các chi tiết trên tấm vải"><g></g></svg>';
+  sheet.querySelector(".length").textContent = `${L} mm`;
+  sheet.querySelector(".width").textContent = `${W} mm`;
+  const svg = sheet.querySelector("svg"), group = svg.querySelector("g");
+  svg.setAttribute("viewBox", `0 0 ${L} ${W}`);
+  group.setAttribute("transform", `translate(0 ${W}) scale(1 -1)`);
+  const count = out.placements.length;
+  out.placements.forEach((pl, k) => {
+    const i = index.get(pl.piece_id);
+    const piece = document.createElementNS(svg.namespaceURI, pl.center ? "circle" : "polygon");
+    if (pl.center) {
+      piece.setAttribute("cx", pl.center[0]);
+      piece.setAttribute("cy", pl.center[1]);
+      piece.setAttribute("r", inp.pieces[i].radius);
+    } else {
+      piece.setAttribute("points", pl.vertices.map(v => v.join(",")).join(" "));
+    }
+    piece.setAttribute("fill", PALETTE[i % PALETTE.length]);
+    if (count <= 600) {
+      piece.classList.add("reveal");
+      piece.style.setProperty("--delay", `${Math.round(540 * k / count)}ms`);
+    }
+    group.append(piece);
+  });
+  $("best").replaceChildren(sheet);
 }
 
-function render() {
-  const names = [...files.keys()];
-  const list = names.length ? names.map(name => {
+// Replace the animated child only when a value changes.
+function metric(id, html) {
+  const el = $(id);
+  if (el.dataset.value === html) return;
+  el.dataset.value = html;
+  el.innerHTML = `<span>${html}</span>`;
+}
+function renderFiles() {
+  for (const row of $("files").children) {
+    const name = row.dataset.name;
+    if (!name) continue;
     const j = jobs[name];
-    const cls = j ? (j.valid === false ? "invalid" : j.state) : "";
-    const stat = !j ? "" : j.state === "running" ? `Running · ${j.elapsed.toFixed(0)} s` : finished(j) && j.n != null ? `${j.n}/${j.upper} · ${(j.utilization * 100).toFixed(1)}%` : STATES[j.state];
-    return `<div class="file-item${checked.has(name) ? " selected" : ""}" data-name="${esc(name)}">
-      <input class="check" type="checkbox"${checked.has(name) ? " checked" : ""}><span class="fname">${esc(name)}</span><span class="fstat ${cls}">${stat}</span></div>`;
-  }).join("") : '<div class="empty">Open a folder of instance JSON files</div>';
-  if (list !== lastList) $("files").innerHTML = lastList = list;
-  $("selectAll").checked = names.length > 0 && checked.size === names.length;
-  $("selectAll").indeterminate = checked.size > 0 && checked.size < names.length;
-  $("checkedCount").textContent = `${checked.size} selected`;
-
-  const single = checked.size === 1 ? [...checked][0] : null;
-  if (single !== selected) {
-    selected = single;
-    shownKey = null;
-    $("best").textContent = "No valid layout yet";
+    const stat = row.querySelector(".fstat");
+    let label = "Chưa tính";
+    if (j) {
+      label = STATES[j.state];
+      if (j.state === "running") label += ` · ${j.elapsed.toFixed(0)} giây`;
+      if (finished(j) && j.n != null) label = `${j.n}/${j.upper} bộ · ${decimal(j.utilization * 100, 1)}%`;
+      if (j.valid === false) label = "Không hợp lệ";
+    }
+    stat.className = "fstat " + (j ? (j.valid === false ? "invalid" : j.state) : "");
+    if (stat.textContent !== label) stat.textContent = label;
+    row.classList.toggle("selected", checked.has(name));
+    row.querySelector(".check").checked = checked.has(name);
   }
-  $("content").className = "content " + (selected ? "single" : checked.size ? "batch" : "none");
-  $("run").disabled = !checked.size;
-  $("stop").disabled = !Object.values(jobs).some(active);
+  $("selectAll").disabled = !files.size;
+  $("selectAll").checked = files.size > 0 && checked.size === files.size;
+  $("selectAll").indeterminate = checked.size > 0 && checked.size < files.size;
+  $("checkedCount").textContent = `Đã chọn ${checked.size} tệp`;
+}
 
-  const mine = [...checked].map(n => jobs[n]).filter(Boolean);
+function renderBatch(mine) {
   const scored = mine.filter(j => j.n != null);
   const done = mine.filter(finished).length;
   const running = mine.filter(j => j.state === "running");
   const progress = done + sum(running, j => Math.min(1, j.elapsed / j.time));
   const limit = mine.length ? mine[0].time : +$("time").value;
   const left = Math.max(0, checked.size - progress) * limit / Math.max(1, +$("parallel").value);
-  const eta = running.length ? ` · about ${left >= 3600 ? (left / 3600).toFixed(1) + " h" : Math.ceil(left / 60) + " min"} left` : "";
-  $("batchCount").textContent = `${done} / ${checked.size} done · ${running.length} running${eta}`;
-  $("batchBar").style.width = checked.size ? (progress / checked.size * 100) + "%" : 0;
-  $("batchSets").textContent = scored.length ? sum(scored, j => j.n) : "–";
-  $("batchWA").innerHTML = scored.length ? `${(sum(scored, j => j.WA) / 1e6).toFixed(3)}<small>m²</small>` : "–";
+  let summary = `Đã xử lý ${done}/${checked.size} tệp`;
+  if (running.length) {
+    const eta = left < 60 ? Math.ceil(left) + " giây" : left < 3600 ? Math.ceil(left / 60) + " phút" : decimal(left / 3600, 1) + " giờ";
+    summary += ` · Đang tính ${running.length} tệp · Còn khoảng ${eta}`;
+  }
+  if ($("batchCount").textContent !== summary) $("batchCount").textContent = summary;
+  $("batchBar").style.width = (progress / checked.size * 100) + "%";
+  metric("batchSets", scored.length ? String(sum(scored, j => j.n)) : "–");
+  metric("batchWA", scored.length ? area(sum(scored, j => j.WA)) : "–");
+}
 
-  const j = jobs[selected];
+function renderSingle(j) {
+  const { L, W } = files.get(selected);
+  $("filename").textContent = selected;
+  $("sheetSize").textContent = L && W ? `${L} × ${W} mm` : "";
   $("runConfig").textContent = j ? `${j.device.toUpperCase()} · ${$("rotation").querySelector(`option[value="${j.rotation}"]`).textContent}` : "";
-  $("download").disabled = selected ? !j || !j.valid : !mine.some(m => m.valid);
-  $("state").textContent = j ? STATES[j.state] : "Not run";
-  $("elapsed").innerHTML = j && j.elapsed != null ? `${j.elapsed.toFixed(0)}<small>/ ${j.time} s</small>` : "–";
+  metric("state", j ? STATES[j.state] : "Chưa tính");
+  metric("elapsed", j && j.elapsed != null ? `${j.elapsed.toFixed(0)} <small>/ ${j.time} s</small>` : "–");
   $("bar").style.width = j && j.elapsed != null ? Math.min(100, j.elapsed / j.time * 100) + "%" : 0;
-  $("n").innerHTML = j && j.n != null ? `${j.n}<small>/ ${j.upper} max</small>` : "–";
-  $("util").textContent = j && j.utilization != null ? (j.utilization * 100).toFixed(2) + "%" : "–";
-  $("wa").innerHTML = j && j.WA != null ? `${(j.WA / 1e6).toFixed(3)}<small>m²</small>` : "–";
-  $("valid").innerHTML = !j || j.valid == null ? "–" : j.valid ? '<span class="pill good">Valid</span>' : '<span class="pill bad">Invalid</span>';
+  metric("n", j && j.n != null ? `${j.n} <small>/ ${j.upper}</small>` : "–");
+  metric("util", j && j.utilization != null ? decimal(j.utilization * 100, 2) + "%" : "–");
+  metric("wa", j && j.WA != null ? area(j.WA) : "–");
+  const check = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>';
+  metric("valid", !j || j.valid == null ? "–" : j.valid ? `<span class="good">${check}Hợp lệ</span>` : '<span class="bad">Không hợp lệ</span>');
+  if (!shownKey) {
+    let hint = "Chưa có sơ đồ hợp lệ.";
+    if (!j) hint = "Nhấn Bắt đầu để giác sơ đồ.";
+    else if (j.n) hint = "Đang mở sơ đồ…";
+    else if (active(j)) hint = "Đang tìm sơ đồ…";
+    if ($("best").textContent !== hint) $("best").textContent = hint;
+  }
+}
+
+function render() {
+  renderFiles();
+  const single = checked.size === 1 ? [...checked][0] : null;
+  if (single !== selected) {
+    selected = single;
+    shownKey = null;
+    $("best").replaceChildren();
+  }
+  $("content").className = "content " + (selected ? "single" : checked.size ? "batch" : "none");
+  $("run").disabled = !checked.size;
+  $("stop").disabled = !Object.values(jobs).some(active);
+  const mine = [...checked].map(n => jobs[n]).filter(Boolean);
+  $("download").disabled = !mine.some(j => j.valid);
+  $("downloadText").textContent = selected ? "Tải JSON" : checked.size ? "Tải ZIP" : "Tải kết quả";
+  if (selected) renderSingle(jobs[selected]);
+  else if (checked.size) renderBatch(mine);
 }
 
 let polling = false;
 async function poll() {
   if (polling) return;
   polling = true;
-  try { await refresh(); } finally { polling = false; }
+  try {
+    await refresh();
+    $("error").hidden = true;
+  } catch {
+    $("error").textContent = "Không cập nhật được kết quả. Đang thử lại…";
+    $("error").hidden = false;
+  } finally {
+    polling = false;
+  }
 }
 
 async function refresh() {
@@ -290,7 +719,7 @@ async function refresh() {
     $("parallel").value = Math.max(1, Math.floor(status.cpus / 4));
     if (status.gpu) {
       $("gpu").disabled = false;
-      $("gpu").textContent = "GPU accelerated";
+      $("gpu").textContent = "GPU";
       $("device").value = "gpu";
     }
     $("device").disabled = false;
@@ -300,9 +729,13 @@ async function refresh() {
   const j = jobs[selected];
   if (j && j.n && selected + ":" + j.n !== shownKey) {
     const name = selected;
-    shownKey = name + ":" + j.n;
     const r = await fetch(`/output.json?name=${encodeURIComponent(name)}`);
-    if (r.ok && name === selected) drawBest(files.get(name), await r.json());
+    if (!r.ok) throw new Error();
+    const out = await r.json();
+    if (name === selected) {
+      drawBest(files.get(name), out);
+      shownKey = name + ":" + j.n;
+    }
   }
 }
 

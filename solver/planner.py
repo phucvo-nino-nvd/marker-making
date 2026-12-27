@@ -11,6 +11,7 @@ from .native import Core, Infeasible, InputError, Job, area, place, pose
 PRESETS = {"fast": 25, "standard": 45, "quality": 300}
 RESERVE = 2.5
 ROW_BUDGET_SHARE = 0.55
+ROW_ANGLE_ALERT = "Đã bỏ qua nén theo hàng để giữ góc xoay đã chọn."
 
 
 def measure_fabric(core, job, limit):
@@ -156,7 +157,8 @@ def _budget(preset, seconds, t0):
 
 
 def solve_order(data, mode="free_180", max_plies=None, max_sets=None, max_length=None, angle_locks=None,
-                preset="standard", seconds=None, threads=None, seed=1, started=None, stop=None, large_sets=False):
+                preset="standard", seconds=None, threads=None, seed=1, started=None, stop=None, large_sets=False,
+                requested_seconds=None):
 
     t0 = started or time.time()
     limit, left = _budget(preset, seconds, t0)
@@ -169,7 +171,10 @@ def solve_order(data, mode="free_180", max_plies=None, max_sets=None, max_length
         if why:
             raise Infeasible(*why)
         native_limit = limit
-        if large_sets and left() >= master.SECONDS_PER_EXTRA_CAP:
+        if large_sets and job.angle_locks:
+            out["alerts"].append(ROW_ANGLE_ALERT)
+        # Use the requested budget for eligibility, the remaining time for the search.
+        elif large_sets and (requested_seconds or limit) >= master.SECONDS_PER_EXTRA_CAP and left() > 0:
             try:
                 result, stats = rows.search(job, left() * ROW_BUDGET_SHARE, threads, seed, stop)
             except OSError as exc:

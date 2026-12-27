@@ -11,17 +11,64 @@ import sys
 import threading
 import time
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
+from urllib.parse import unquote
 
+from solver.native import LIB
 from solver.solver import validate_request
-from final_checker import check
+from final_checker import Checker, check
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 PUBLIC = ROOT / "data" / "final"
 SAMPLES = {p.name: p for p in sorted(PUBLIC.glob("*.json")) if not p.is_symlink()}
 STATIC = {"/": ("finals.html", "text/html"), "/prelim": ("index.html", "text/html"),
-          "/finals.js": ("finals.js", "text/javascript"), "/finals.css": ("finals.css", "text/css")}
+          "/finals.js": ("finals.js", "text/javascript"), "/finals.css": ("finals.css", "text/css"),
+          "/tokens.css": ("tokens.css", "text/css"), "/finals-report.js": ("finals-report.js", "text/javascript"),
+          "/ui.js": ("ui.js", "text/javascript"), "/ui.css": ("ui.css", "text/css"),
+          "/favicon.ico": ("assets/favicon.png", "image/png")}
+ASSET_TYPES = {".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain"}
+JOB_TTL = 7200
+
+
+def static_file(handler, route):
+    asset = route.startswith("/assets/")
+    if asset:
+        name = unquote(route[1:])
+        kind = ASSET_TYPES.get(Path(name).suffix.lower())
+    else:
+        name, kind = STATIC[route]
+    root = HERE / "assets" if name.startswith("assets/") else HERE
+    if not kind or ".." in Path(name).parts:
+        return handler.reply(404)
+    try:
+        path = (HERE / name).resolve(strict=True)
+        if not path.is_relative_to(root) or not path.is_file():
+            return handler.reply(404)
+    except (OSError, RuntimeError, ValueError):
+        return handler.reply(404)
+    if kind.startswith("text/"):
+        kind += "; charset=utf-8"
+    return handler.file(path, kind, cache=asset)
+
+
+@cache
+def sample_details(path):
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    sizes = data["order"]
+    return dict(products=sum(sizes.values()), width=data["W"], sizes=sizes,
+                pieces=len({p["id"] for p in data["pieces"]}))
+
+
+def sample_catalogue():
+    details = []
+    for name, path in SAMPLES.items():
+        try:
+            details.append(dict(name=name, **sample_details(path)))
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            continue  # An unreadable sample must not prevent solving uploaded orders.
+    return sorted(details, key=lambda item: (item["products"], item["name"]))
 
 
 def reply(handler, status, data):
@@ -118,13 +165,14 @@ class FinalService:
         self.jobs = {}
         self.lock = threading.RLock()
         self.gpu = False
+        sample_catalogue()  # Warm the per-file cache before the first request.
 
     def tick(self):
         with self.lock:
             for token, job in list(self.jobs.items()):
                 if job.state == "running":
                     job.poll()
-                if job.end and time.monotonic()-job.end > 7200:
+                if job.end and time.monotonic()-job.end > JOB_TTL:
                     del self.jobs[token]
                     shutil.rmtree(job.work, ignore_errors=True)
             free = self.parallel - sum(j.state == "running" for j in self.jobs.values())
@@ -168,12 +216,17 @@ class FinalService:
         return token
 
     def get(self, handler, route, query):
-        if route in STATIC:
-            name, kind = STATIC[route]
-            return handler.file(HERE / name, kind+"; charset=utf-8")
+        if route in STATIC or route.startswith("/assets/"):
+            return static_file(handler, route)
         if route == "/api/info":
+            samples = sample_catalogue()
+            lib = Path(os.getenv("FINAL_LIB_DIR", LIB))
+            can_turn = (lib / "turn").is_file()
             return reply(handler, 200, dict(gpu=self.gpu, max_parallel=self.parallel,
-                                            max_seconds=self.max_seconds, samples=list(SAMPLES)))
+                                            max_seconds=self.max_seconds, sample_info=samples,
+                                            samples=[s["name"] for s in samples],
+                                            any_rotation=can_turn, any_angles=can_turn,
+                                            large_sets=all((lib / name).is_file() for name in ("strip", "librows.so"))))
         if route == "/api/sample":
             path = SAMPLES.get(query.get("name", [""])[0])
             if path:
@@ -205,7 +258,10 @@ class FinalService:
                 token = self.enqueue(req)
                 if not token:
                     return failure(handler, 429, "Hàng đợi đã đầy, vui lòng thử lại sau.")
-                return reply(handler, 202, dict(id=token))
+                receipt = dict(id=token)
+                if req.get("rotation") == "any":
+                    receipt.update(rotation="any", outside_brief=True)
+                return reply(handler, 202, receipt)
             if route == "/api/cancel":
                 with self.lock:
                     job = self.jobs.get(req.get("id"))
@@ -217,9 +273,16 @@ class FinalService:
                 mix = req.get("mix") if req.get("task") == "marker" else None
                 if req.get("task") == "marker" and mix is None:
                     raise ValueError("Cần nhập phối cỡ của sơ đồ để kiểm tra.")
-                score = check(req.get("input"), req.get("result"), rotation=req.get("rotation", "free"),
-                              limits=req.get("limits"), mix=mix, constraints=req.get("constraints"),
-                              elapsed_s=req.get("elapsed_s", 0))
+                settings = dict(rotation=req.get("rotation", "free"), limits=req.get("limits"), mix=mix,
+                                constraints=req.get("constraints"), elapsed_s=req.get("elapsed_s", 0))
+                if "angles" in req:
+                    checker = Checker(req.get("input"), cache=False)
+                    checker.angle_rules(req["angles"], settings["rotation"])
+                    score = checker.check(req.get("result"), angles=req["angles"], **settings)
+                else:
+                    score = check(req.get("input"), req.get("result"), **settings)
+                if settings["rotation"] == "any":
+                    score.update(rotation="any", outside_brief=True)
                 return reply(handler, 200, score)
         except (TypeError, ValueError, ArithmeticError, LookupError, RecursionError) as exc:
             return failure(handler, 400, str(exc)[:500])

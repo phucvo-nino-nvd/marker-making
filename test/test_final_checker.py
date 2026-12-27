@@ -32,6 +32,13 @@ def placed(piece, sid=1, mid=1, x=0, y=0, angle=0):
                 vertices=[[sign * u - x0 + x, sign * v - y0 + y] for u, v in vs])
 
 
+def turned(piece, angle, x=0., y=0.):
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    pts = [(u*c-v*s, u*s+v*c) for u, v in piece["vertices"]]
+    left, bottom = map(min, zip(*pts))
+    return dict(placed(piece), vertices=[[u-left+x, v-bottom+y] for u, v in pts])
+
+
 def plan(placements, *spreads):
     markers = [dict(marker_id=i, spreads=h) for i, h in enumerate(spreads or [[1]], 1)]
     return dict(markers=markers, placements=placements)
@@ -72,6 +79,40 @@ class CheckCase(unittest.TestCase):
 
 
 class ReportTests(CheckCase):
+    def test_piece_angles_cover_sizes_and_copies_even_after_cache_hit(self):
+        small = pattern("S", pid=7, quantity=2)
+        medium = pattern("M", pid=7)
+        inp = dict(W=10, order={"S": 1, "M": 1}, pieces=[small, medium])
+        result = plan([placed(small, angle=180), placed(small, angle=180, x=10),
+                       placed(medium, sid=2, x=20)])
+        checker = Checker(inp)
+        rules = [dict(size="S", piece_id=7, angle=180), dict(size="M", piece_id=7, angle=0)]
+        self.assertTrue(checker.check(result, angles=rules)["valid"])
+        all_sizes = dict(piece_id=7, angle=180)
+        for rule in (all_sizes, dict(all_sizes, size=None)):
+            score = checker.check(result, angles=[rule])
+            self.assertFalse(score["valid"])
+            self.assertIn("M · 7", score["errors"][0])
+        result["placements"][1] = placed(small, x=10)
+        self.assertIn("7 #2", self.bad(inp, result, angles=rules))
+        result["placements"][1] = placed(small, x=10, angle=180)
+        result["placements"][2] = placed(medium, sid=2, x=20, angle=180)
+        self.good(inp, result, angles=[all_sizes])
+
+    def test_invalid_piece_angle_rules(self):
+        inp, result = example_one()
+        rule = dict(size="M", piece_id="R1", angle=0)
+        self.good(inp, result, angles=[rule])
+        for mode in ("fixed", "set"):
+            message = self.bad(inp, result, rotation=mode, angles=[rule])
+            self.assertIn("Tự do", message)
+            self.assertIn("Xoay mọi góc", message)
+        for invalid in ("0", 0., False, 1, 90, -180, None):
+            self.bad(inp, result, angles=[dict(rule, angle=invalid)])
+        for angles in ({}, [None], [{}], [dict(rule, size="L")], [dict(rule, piece_id="missing")],
+                       [dict(rule, set_id=2)], [rule, rule], [rule, dict(rule, size=None, angle=180)]):
+            self.bad(inp, result, angles=angles)
+
     def test_almost_parallel_contact_in_both_orders(self):
         # Reduced from two numerically touching placements. On GEOS 3.14
         # the DE-9IM and triangulation predicates disagree in one direction.
@@ -206,6 +247,94 @@ class ReportTests(CheckCase):
 
 
 class GeometryTests(CheckCase):
+    def test_any_presets_use_original_vertices_for_each_copy(self):
+        s = pattern("S", quantity=2)
+        m = pattern("M")
+        inp = dict(W=60, order={"S": 1, "M": 1}, pieces=[s, m])
+        rules = [dict(size="S", piece_id="R1", angle=37.5), dict(size="M", piece_id="R1", angle=90)]
+        result = plan([turned(s, 37.5), turned(s, 37.5, x=25), dict(turned(m, 90, x=50), set_id=2)])
+        options = dict(rotation="any", angles=rules)
+        checker = Checker(inp)
+        self.assertTrue(checker.check(result, **options)["valid"])
+        # Rules must still apply to geometry already in the cache.
+        self.assertFalse(checker.check(result, rotation="any", angles=[dict(rules[0], angle=39)])["valid"])
+        result["placements"][1]["vertices"][0][1] += .003
+        self.good(inp, result, **options)
+        result["placements"][1] = turned(s, 38, x=25)
+        self.assertIn("R1 #2", self.bad(inp, result, **options))
+        for value in (-1, 360, 500., math.inf, -math.inf, math.nan, None, False, "37.5"):
+            error = self.bad(inp, result, rotation="any", angles=[dict(rules[0], angle=value)])
+            self.assertIn("360°", error)
+        self.assertIn("số nguyên", self.bad(inp, result, rotation="free", angles=rules))
+
+    def test_any_angle_is_rigid_and_isolated_from_official_modes(self):
+        p = pattern(vertices=[[-10, 400], [87, 398], [83, 440], [21, 456], [-9, 430]])
+        inp = dict(W=200, order={"M": 1}, pieces=[p])
+        checker = Checker(inp)
+        for angle in (0, 180, 37.5, 92.123, 270., 359.98):
+            res = plan([turned(p, angle, 2, 3)])
+            score = checker.check(res, rotation="any")
+            self.assertTrue(score["valid"], score)
+            self.assertAlmostEqual(score["angles"][0], angle)
+            self.assertIs(type(score["angles"][0]), int if angle in (0, 180) else float)
+            if angle not in (0, 180):
+                for mode in ("free", "fixed", "set"):
+                    error = checker.check(res, rotation=mode)
+                    self.assertFalse(error["valid"])
+                    self.assertIn("0°/180°", error["errors"][0])
+        for angle in (0, 37.5):
+            row = turned(p, angle, 2, 3)
+            for bad in ([[150-x, y] for x, y in row["vertices"]],
+                        [[x*1.01, y*1.01] for x, y in row["vertices"]], row["vertices"][::-1]):
+                for mode in ("any", "free"):
+                    self.bad(inp, plan([dict(row, vertices=bad)]), rotation=mode)
+
+    def test_continuous_lock_tolerance_and_limits(self):
+        p = pattern(vertices=rect(25, 8))
+        inp = dict(W=40, order={"M": 3}, pieces=[p])
+        row = turned(p, 37.5, 2, 3)
+        out = plan([row], [2, 1])
+        lock = dict(marker_id=1, set_id=1, size="M", piece_id="R1", copy=0, angle=37.5, x=2, y=3)
+        check_args = dict(rotation="any", constraints=[lock])
+        r = self.good(inp, out, limits=dict(max_sets=1, max_layers=2, max_length_mm=30), **check_args)
+        self.assertAlmostEqual(r["angles"][0], 37.5)
+        for wrong in (37, -1, 360, math.nan, math.inf, True, "37.5"):
+            self.bad(inp, out, rotation="any", constraints=[dict(lock, angle=wrong)])
+        self.bad(inp, out, rotation="any", constraints=[dict(lock, x=2.02)])
+        self.bad(inp, out, limits=dict(max_length_mm=22), **check_args)
+        self.bad(inp, out, limits=dict(max_layers=1), **check_args)
+        self.bad(dict(inp, W=19), out, **check_args)
+        self.bad(dict(inp, order={"M": 4}), out, **check_args)
+        self.bad(inp, out, rotation="any", angles=[dict(piece_id="R1", angle=0)])
+        for mode in ("free", "fixed", "set"):
+            self.bad(inp, plan([placed(p, x=2, y=3)], [3]), rotation=mode, constraints=[lock])
+        # Rounded exports may need a translation other than the first vertex.
+        row["vertices"][0][0] += .0099
+        row["vertices"][2][0] -= .0099
+        self.good(inp, out, **check_args)
+        row["vertices"][1][0] += .12
+        self.bad(inp, out, rotation="any")
+
+    def test_any_angle_overlap_and_sets(self):
+        p = pattern()
+        inp = dict(W=60, order={"M": 2}, pieces=[p])
+        a, b = turned(p, 37.5), dict(turned(p, 218.2, x=20), set_id=2)
+        self.good(inp, plan([a, b]), rotation="any")
+        self.bad(inp, plan([a, b]), rotation="any", limits={"max_sets": 1})
+        self.bad(inp, plan([a, dict(turned(p, 215., x=1), set_id=2)]), rotation="any")
+
+    def test_near_half_turns_snap_to_int_without_accepting_a_mirror(self):
+        p = pattern(vertices=rect(30, 20))
+        inp = dict(W=60, order={"M": 1}, pieces=[p])
+        for value, expected in ((359.999, 0), (180.001, 180)):
+            score = self.good(inp, plan([turned(p, value)]), rotation="any")
+            self.assertEqual(score["angles"], [expected])
+            self.assertIs(type(score["angles"][0]), int)
+        narrow = pattern(vertices=rect(10, .001))
+        reflected = placed(narrow)
+        reflected["vertices"] = [[x, .001-y] for x, y in reflected["vertices"]]
+        self.bad(dict(inp, pieces=[narrow]), plan([reflected]), rotation="any")
+
     def test_set_rotation_and_per_copy_locks(self):
         p = pattern(quantity=2)
         inp = dict(W=10, order={"M": 1}, pieces=[p])
