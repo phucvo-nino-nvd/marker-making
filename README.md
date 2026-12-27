@@ -29,6 +29,7 @@ Utilization is piece area divided by fabric area. "Pooled" sums both areas over 
 
 | Benchmark | Build | Time per file | Valid | Mean utilization | Pooled utilization |
 |---|---|---:|---:|---:|---:|
+| bench11: the 11 sample orders | B911 + NFP2 and Rustification | 60 s | 11/11 | 89.2551% | 88.5381% |
 | bench11: the 11 sample orders | Rustified, `4871fda` | 600 s | 11/11 | 87.93% | 87.21% |
 | bench214: 100 of the 214 orders | Rustified, `4871fda` | 90 s | 100/100 | 81.49% | 83.65% |
 | bench1000: fixed sheets | Preliminary round, `7a55fff` | 290 s | 1,000/1,000 | 85.70% | 85.70% |
