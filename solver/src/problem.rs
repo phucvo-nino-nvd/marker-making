@@ -4,8 +4,8 @@ use anyhow::{bail, ensure, Context, Result};
 use serde::Deserialize;
 use std::path::Path;
 
-/// Cutting gap required between any two pieces (mm). Fixed by the problem statement.
-pub const GAP: f64 = 1.0;
+/// Fixed sheets require 1 mm, order markers follow the zero-gap cutting rules.
+pub const GAP: f64 = if cfg!(feature = "train-gap-1mm") { 1.0 } else { 0.0 };
 
 #[derive(Debug, Clone)]
 pub enum Shape {

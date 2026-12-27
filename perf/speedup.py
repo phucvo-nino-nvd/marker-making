@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 from . import pgo
+from .gap import require_gap
 
 
 @dataclass(frozen=True)
@@ -65,15 +66,17 @@ def check_gpu(env):
         raise ValueError("The selected GPU is not listed by nvidia-smi")
 
 
-def artifact(mode, env, fit=False):
+def artifact(mode, env, fit=False, *, train=False):
     base = Path(env.get("IU_PERF_DIR", pgo.SOLVER / "target" / "old-speedup")).resolve()
+    base /= "train-gap1" if train else "orders-gap0"
     if mode.pgo:
         folder = base / ("all" if mode.cuda else "pgo")
-        profile = pgo.fit(folder, env, mode.cuda) if fit else pgo.profile(folder, mode.cuda)
+        profile = (pgo.fit(folder, env, mode.cuda, train) if fit
+                   else pgo.profile(folder, mode.cuda, train))
         sha = pgo.digest(profile)
-        return pgo.build(folder / sha, env, use=profile), sha
+        return pgo.build(folder / sha, env, train=train, use=profile), sha
     flavor = "cuda-cache" if mode.cache else ("cuda" if mode.cuda else "cpu")
-    return pgo.build(base / flavor, env), None
+    return pgo.build(base / flavor, env, train=train), None
 
 
 def gpu_activity(folder):
@@ -120,6 +123,9 @@ def main():
         choices = [key for key, m in MODES.items()
                    if (name != "fit" or m.pgo) and (name != "orders" or not m.cuda)]
         sub.add_argument("mode", choices=choices)
+        if name in ("fit", "build"):
+            sub.add_argument("--train", action="store_true",
+                             help="Build for fixed sheets (1 mm). Implicit in CUDA modes.")
         if name in ("orders", "train"):
             sub.add_argument("--output", type=Path, required=True, help="Fresh run directory")
         if name == "train":
@@ -144,12 +150,14 @@ def main():
             parser.error("Requested threads exceed CPU affinity")
         if mode.cuda:
             check_gpu(env)
-    binary, profile_sha = artifact(mode, env, args.action == "fit")
+    train = mode.cuda or args.action == "train" or getattr(args, "train", False)
+    binary, profile_sha = artifact(mode, env, args.action == "fit", train=train)
+    require_gap(binary, int(train))
     env["IU_NEST_BIN"] = str(binary)
     report = dict(mode=args.mode, flags=asdict(mode), binary=str(binary),
                   binary_sha256=pgo.digest(binary), profile_sha256=profile_sha)
-    report["action"] = args.action
-    if args.action == "train":
+    report.update(action=args.action, gap_mm=int(train))
+    if train:
         report["flags"]["checker"] = False  # train uses checker.py, never the order checker
     print(json.dumps(report), flush=True)
     if args.action not in ("train", "orders"):

@@ -1,6 +1,13 @@
 # Benchmark trên nền old
 
-Mốc đối chiếu là [`old@08cb3c7`](https://github.com/phucvo-nino-nvd/marker-making/tree/08cb3c713e7f51e33fb2ea04f993a7329181cb2d). Các lệnh dưới đây chạy từ gốc repo trên Linux x86-64. Dùng Python 3.12, Rust hỗ trợ edition 2024, trình biên dịch C++17 và `taskset`.
+Mốc đối chiếu cho 11 đơn là [`old@f410bd8`](https://github.com/phucvo-nino-nvd/marker-making/tree/f410bd849e0d6d27b724a7fa2826785ad994336e). Tập train giữ khe của [`08cb3c7`](https://github.com/phucvo-nino-nvd/marker-making/tree/08cb3c713e7f51e33fb2ea04f993a7329181cb2d). Các lệnh dưới đây chạy từ gốc repo trên Linux x86-64. Dùng Python 3.12, Rust hỗ trợ edition 2024, trình biên dịch C++17 và `taskset`.
+
+| Lệnh | Khe | Cách biên dịch | Thư mục build và profile |
+|---|---:|---|---|
+| `orders` | 0 mm | Mặc định, biên tìm kiếm 0,03 mm | `orders-gap0/` |
+| `train` | 1 mm | Cargo feature `train-gap-1mm` | `train-gap1/` |
+
+`build` và `fit` trên CPU mặc định chọn 11 đơn. Thêm `--train` cho tấm cố định. Các chế độ CUDA luôn thuộc luồng train. Mỗi lần chạy, trình điều phối hỏi binary bằng `--print-gap-mm` trước khi tính giờ và từ chối nếu khe không khớp. Không dùng lại binary hoặc profile từ bản trước khi tách hai cấu hình.
 
 ```bash
 python3.12 -m venv .venv
@@ -9,7 +16,7 @@ python -m pip install -r requirements-orders.txt
 python -B bench11.py --verify-archive
 ```
 
-Lệnh cuối chỉ kiểm tra 11 nghiệm đã lưu với dữ liệu nguyên bản. Git cần giữ LF cho `data/orders/*.json` vì mã băm tính trên từng byte. Mỗi lệnh giải bên dưới cần đường dẫn đầu ra mới. Build diễn ra trước khi tính giờ. Mặc định Cargo dùng thư mục con của `solver/target/old-speedup`. Có thể đặt `IU_PERF_DIR` thành một thư mục riêng trên ổ Linux. Tránh dùng chung thư mục build giữa các worktree.
+Lệnh cuối chỉ kiểm tra hai bộ nghiệm đã lưu ở khe 0 mm và 1 mm. Git cần giữ LF cho `data/orders/*.json` vì mã băm tính trên từng byte. Mỗi lệnh giải bên dưới cần đường dẫn đầu ra mới. Build diễn ra trước khi tính giờ. Mặc định Cargo dùng thư mục con của `solver/target/old-speedup`. Có thể đặt `IU_PERF_DIR` thành một thư mục riêng trên ổ Linux. Tránh dùng chung thư mục build giữa các worktree.
 
 ## 11 đơn theo cỡ
 
@@ -39,7 +46,10 @@ python -m perf.speedup fit pgo
 python -m perf.speedup orders pgo --output runs/pgo-01
 ```
 
-`fit` build hai lần. Nếu dùng LLVM cài riêng, đặt `LLVM_PROFDATA` trỏ tới `llvm-profdata` khớp phiên bản LLVM của `rustc -vV`. Tiến trình lấy bộ đếm trên 8 tệp từ `data/train`, chọn cố định theo SHA-256 của tên tệp, seed 941, tối đa 2 giây mỗi tệp, một luồng CPU. Một nửa số tệp dùng `--blocks 1 --rot-step 180`. Mọi đầu ra phải qua `checker.py`. Cả hai biến thể PGO đều thu profile trên CPU, kể cả khi biên dịch kèm CUDA. Không dùng nghiệm lưu sẵn hoặc 11 đơn BTC để tạo profile.
+`fit` build hai lần. Nếu dùng LLVM cài riêng, đặt `LLVM_PROFDATA` trỏ tới `llvm-profdata` khớp phiên bản LLVM của `rustc -vV`. Mỗi profile dùng seed 941, tối đa 2 giây mỗi mẫu, một luồng CPU, kể cả khi biên dịch kèm CUDA. Không dùng nghiệm lưu sẵn hoặc 11 đơn BTC để tạo profile.
+
+- `fit pgo` dùng 8 đơn tổng hợp một cỡ, khe 0 mm, `--blocks 1 --rot-step 180`, xác nhận bằng `final_checker.py`.
+- `fit pgo --train` và `fit all` dùng 8 tệp từ `data/train`, chọn cố định theo SHA-256 của tên tệp, khe 1 mm, xác nhận bằng `checker.py`. Một nửa số tệp dùng `--blocks 1 --rot-step 180`.
 
 Các lệnh `build`, `orders` và `train` kiểm tra lại profile, mã nguồn, phiên bản rustc và đầu vào. Nếu thay đổi, chạy `fit` lại. Giữ nguyên cùng file `merged.profdata` trong một vòng so sánh. `training.json` ghi các mã băm. Việc thu profile có giới hạn thời gian nên hai lần tạo có thể cho kết quả khác nhau.
 
@@ -95,11 +105,13 @@ python -m perf.speedup train all      --count 100 --threads 2 --seconds 290 --ou
 ```bash
 cargo test --locked --release --manifest-path solver/Cargo.toml
 python -m perf.speedup build cpu
-export IU_NEST_BIN="${IU_PERF_DIR:-$PWD/solver/target/old-speedup}/cpu/release/nest"
+python -m perf.speedup build cpu --train
+export IU_ORDER_NEST_BIN="${IU_PERF_DIR:-$PWD/solver/target/old-speedup}/orders-gap0/cpu/release/nest"
+export IU_NEST_BIN="${IU_PERF_DIR:-$PWD/solver/target/old-speedup}/train-gap1/cpu/release/nest"
 python -B -m unittest discover -s test -p 'test_*.py' -v
 PYTHONPATH=. python -B test/test_checker.py
 PYTHONPATH=. python -B test/test_v27.py
-unset IU_NEST_BIN
+unset IU_NEST_BIN IU_ORDER_NEST_BIN
 ```
 
 Kiểm thử worker dùng rập tổng hợp và tiến trình riêng cho từng cờ. Kiểm tra thứ tự di chuyển qua replay, tọa độ, loss, số lượt đánh giá và trạng thái RNG từng vòng. Bài kiểm tra pipeline chạy một tiến trình `nest` cho mỗi chế độ, qua MILP rồi checker độc lập trên đơn tổng hợp. Để kiểm tra CUDA trên một GPU đang trống, đặt UUID và gate như trên rồi chạy thêm hai lệnh sau.
@@ -111,9 +123,9 @@ IU_CUDA=1 IU_CUDA_CACHE=1 cargo test --locked --release --manifest-path solver/C
 
 [Kiểm tra trực tiếp hai kernel](cuda/slots_diff.cpp) so sánh từng byte ở 5, 257 và 2.048 hàng. Kết quả đúng trên một thiết bị chưa xác nhận mức tăng tốc hoặc khả năng tổng quát hóa trên họ rập mới.
 
-## Kiểm tra trước khi bàn giao
+## Kiểm tra lịch sử tại `e1e4976`, trước khi đồng bộ khe 0 mm
 
-Đã thử trên Ubuntu 24.04 qua WSL, Rust 1.99.1, Python 3.12, CUDA 13.0 và RTX 4050 Laptop. Chưa đo hiệu năng trên A100.
+Các số sau thuộc bản dùng khe 1 mm trên Ubuntu 24.04 qua WSL, Rust 1.99.1, Python 3.12, CUDA 13.0 và RTX 4050 Laptop. Bản đồng bộ `f410bd8` mới được rà logic, chưa build, chạy test hoặc benchmark lại. Chưa đo hiệu năng trên A100.
 
 | Phép kiểm | Kết quả |
 |---|---|

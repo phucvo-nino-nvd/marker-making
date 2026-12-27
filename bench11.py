@@ -6,7 +6,7 @@ from datetime import datetime,timezone
 from time import monotonic as clock
 import argparse,gzip
 root = Path(__file__).resolve().parent
-home = root / 'runs' / 'orders-90s'
+home = root / 'runs' / 'orders-gap0-90s'
 source_commit = '7a55fff714988fb0afad5b9d04779296296b664e'
 for k in ('OMP_NUM_THREADS','MKL_NUM_THREADS','OPENBLAS_NUM_THREADS','RAYON_NUM_THREADS','NUMEXPR_NUM_THREADS'):
     os.environ[k]='1'
@@ -155,9 +155,8 @@ def audit():
     save(home/'verified.json',report)
     return report
 
-def verify_archive():
+def verify_archive(folder):
     scores = []
-    folder = root / 'docs/orders'
     for path in sorted((root/'data/orders').glob('*.json')):
         archive = folder / (path.stem + '.json.gz')
         entry = orjson.loads(gzip.decompress(archive.read_bytes()))
@@ -182,7 +181,9 @@ if __name__=='__main__':
     args = parser.parse_args()
     home = args.output.resolve()
     if args.verify_archive:
-        verify_archive()
+        for archive in ('orders-gap0', 'orders'):
+            print(archive)
+            verify_archive(root / 'docs' / archive)
         sys.exit()
     if args.audit:
         if not list(home.glob('*/record.json')):
@@ -197,13 +198,14 @@ if __name__=='__main__':
         parser.error('Build solver/target/release/nest first')
     if home.exists() and any(home.iterdir()):
         parser.error('Use a new output directory for each run')
+    from perf.gap import require_gap
+    require_gap(binary, 0)
     cpus=select()
     os.sched_setaffinity(0,set(cpus))
     home.mkdir(parents=True,exist_ok=True)
-    config=dict(started=now(),cpus=cpus,seed=223,budget=90,source=source_commit,binary=digest(binary),runner=digest(Path(__file__)),checker=digest(root/'final_checker.py'))
-    if os.environ.get('IU_NEST_BIN') or os.environ.get('IU_C_RUST')=='1' or os.environ.get('IU_FAST_CHECK')=='1':
-        config['solver_base']=config.pop('source')
-        config['avx_requested']=os.environ.get('IU_C_RUST')=='1'
+    config=dict(started=now(),cpus=cpus,seed=223,budget=90,base_commit=source_commit,
+                gap_mm=0,search_margin_mm=0.03,avx_requested=os.environ.get('IU_C_RUST')=='1',
+                binary=digest(binary),runner=digest(Path(__file__)),checker=digest(root/'final_checker.py'))
     if os.environ.get('IU_FAST_CHECK')=='1':
         config['candidate_checker']=digest(root/'fast_checker.py')
     save(home/'config.json',config)

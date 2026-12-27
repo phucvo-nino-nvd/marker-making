@@ -73,7 +73,7 @@ struct Args {
     sep_iters: Option<[usize; 2]>,
     splits: usize,
     split_free: bool,
-    /// internal separation between pieces (mm), must stay a little above the 1 mm gap
+    /// internal separation between pieces (mm), must stay a little above the compiled gap
     sep: Option<f32>,
     cap: Option<[f64; 2]>,
     intense: f32,
@@ -466,6 +466,10 @@ fn tile(problem: &Problem, block: &[Placed], k: usize, pitch: f64) -> Vec<Placed
 }
 
 fn main() -> Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("--print-gap-mm") {
+        println!("{GAP}");
+        return Ok(());
+    }
     #[cfg(feature = "replay")]
     if std::env::args().nth(1).as_deref() == Some("--replay") {
         return replay::run();
@@ -506,7 +510,7 @@ fn main() -> Result<()> {
     }
     let cfg = EngineConfig { threads: args.threads, seed: args.seed, rot_step: args.rot_step, rot_rect: args.rot_rect, insert_eps: args.insert_eps, sep_samples: args.sep_samples, sep_iters: args.sep_iters, splits: args.splits, split_free: args.split_free, ..EngineConfig::default() };
     let cfg = EngineConfig {
-        sep: args.sep.unwrap_or(cfg.sep).max(1.002),
+        sep: args.sep.unwrap_or(cfg.sep).max(GAP as f32 + 0.002),
         intense_frac: args.intense / 100.0,
         explore: args.explore,
         attempt_stall: args.attempt_stall,

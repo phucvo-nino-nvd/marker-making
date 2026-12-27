@@ -145,7 +145,7 @@ impl EngineConfig {
 impl Default for EngineConfig {
     fn default() -> Self {
         EngineConfig {
-            sep: 1.03,
+            sep: crate::problem::GAP as f32 + 0.03,
             margin: 0.01,
             threads: 4,
             seed: 0,

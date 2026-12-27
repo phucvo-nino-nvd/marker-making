@@ -26,8 +26,10 @@ class Launcher(unittest.TestCase):
             with self.assertRaises(ValueError):
                 v27_command()
             os.environ["IU_NEST_BIN"] = sys.executable
-            with patch("solve.subprocess.run", side_effect=AssertionError("unexpected rebuild")):
+            with (patch("solve.subprocess.run", side_effect=AssertionError("unexpected rebuild")),
+                  patch("solve.require_gap") as gap):
                 self.assertEqual(v27_command()[0], sys.executable)
+                gap.assert_called_once_with(Path(sys.executable), 1)
 
     def test_separate_pgo_cases(self):
         fit, evaluation = pgo.split()
@@ -52,13 +54,15 @@ class Launcher(unittest.TestCase):
         for label in ("all", "pgo"):
             mode = speedup.MODES[label]
             env = {"IU_PERF_DIR": str(pgo.ROOT / "runs")}
-            folder = pgo.ROOT / "runs" / label
+            train = mode.cuda
+            folder = pgo.ROOT / "runs" / ("train-gap1" if train else "orders-gap0") / label
             with (patch.object(pgo, "fit", return_value=Path(__file__)) as fit,
                   patch.object(pgo, "profile", return_value=Path(__file__)) as reuse,
                   patch.object(pgo, "build", return_value=Path("nest")) as build):
-                self.assertEqual(speedup.artifact(mode, env, fit=True), speedup.artifact(mode, env))
-                fit.assert_called_once_with(folder, env, mode.cuda)
-                reuse.assert_called_once_with(folder, mode.cuda)
+                self.assertEqual(speedup.artifact(mode, env, fit=True, train=train),
+                                 speedup.artifact(mode, env, train=train))
+                fit.assert_called_once_with(folder, env, mode.cuda, train)
+                reuse.assert_called_once_with(folder, mode.cuda, train)
                 self.assertEqual(build.call_count, 2)
                 self.assertEqual(build.call_args.kwargs["use"], Path(__file__))
 
@@ -85,8 +89,10 @@ class Launcher(unittest.TestCase):
                 binary = Path(sys.executable)
                 with (patch.object(sys, "argv", args),
                       patch.object(speedup, "artifact", return_value=(binary, None)),
+                      patch.object(speedup, "require_gap") as gap,
                       patch.object(speedup.subprocess, "run", side_effect=lambda *a, **kw: output.mkdir()) as run):
                     speedup.main()
+                gap.assert_called_once_with(binary, 0)
                 self.assertIn("bench11.py", run.call_args.args[0])
                 env = run.call_args.kwargs["env"]
                 self.assertEqual(env["IU_NEST_BIN"], str(binary))

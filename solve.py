@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from checker import check_file
+from perf.gap import require_gap
 
 TIME_BUDGET = 110
 SOLVER_DIR = Path(__file__).resolve().parent / "solver"
@@ -29,6 +30,7 @@ def v27_command(budget=TIME_BUDGET, seed=1, threads=2):
     if not isinstance(seed, int) or not 0 <= seed < 1 << 64:
         raise ValueError("seed must be an unsigned 64-bit integer")
     binary = _nest_binary()
+    require_gap(binary, 1)
     return [str(binary), "--time-limit", str(budget), "--seed", str(seed), "--threads", str(threads), "-v"]
 
 
@@ -41,14 +43,15 @@ def _nest_binary():
         if not binary.is_absolute() or not binary.is_file() or not os.access(binary, os.X_OK):
             raise ValueError("IU_NEST_BIN must be an absolute path to an executable")
         return binary
-    target = SOLVER_DIR / "target"
+    target = SOLVER_DIR / "target" / "train-gap1"
     binary = target / "release" / "nest"
     cargo = shutil.which("cargo") or Path.home() / ".cargo/bin/cargo"
     if Path(cargo).is_file():
-        subprocess.run([cargo, "build", "--locked", "--release", "--quiet", "--target-dir", target],
+        subprocess.run([cargo, "build", "--locked", "--release", "--quiet", "--features",
+                        "train-gap-1mm", "--target-dir", target],
                        cwd=SOLVER_DIR, check=True)
     elif not binary.is_file():
-        raise FileNotFoundError("Install Rust/Cargo to build solver/ or provide solver/target/release/nest")
+        raise FileNotFoundError(f"Install Rust/Cargo to build solver/ or provide {binary}")
     return binary
 
 
