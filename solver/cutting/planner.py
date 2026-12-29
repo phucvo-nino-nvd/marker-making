@@ -4,16 +4,16 @@ from __future__ import annotations
 import math
 import random
 import time
-from .focus import Focus
-from .cooperate import Duet
 from collections import Counter
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 from . import master, transfer
-from .model import Mix, SIZES, by_size
+from .focus import Focus
+from .model import Mix, by_size
 from .quick import pack
 from .explore import Portfolio
-from .solver import Session, simple_marker, unit_mixes
+from .solver import simple_marker, unit_mixes
 
 
 @dataclass
@@ -24,11 +24,13 @@ class Layout:
     length: float
 
 
-class Planner:
-    def __init__(self, session, *, cooperative=True):
+class BasePlanner:
+    def __init__(self, session):
         self.s = session
         self.focus=Focus(self)
-        self.duet = Duet(self) if cooperative else None
+        self.duet = None
+        self.shadow = None
+        self.relay = None
         self.order = session.order
         self.target = self.order.demand
         self.units = unit_mixes(self.target)
@@ -64,8 +66,11 @@ class Planner:
         if any(u not in self.cols for u in self.units) and not integer:
             return
         if integer and self.s.left() > 0.02 and len(self.cols) > 1:
-            plan, prices = master.optimize(self.target, self.lengths,
-                                           min(0.08, 0.25*self.s.left()), self.warm)
+            if self.shadow is not None:
+                plan, prices = self.shadow.optimize()
+            else:
+                plan, prices = master.optimize(self.target, self.lengths,
+                                               min(0.08, 0.25*self.s.left()), self.warm)
             if prices:
                 self.prices = prices
             if plan:
@@ -86,6 +91,8 @@ class Planner:
         for p in ranking[:3]:
             if p not in known or any(m in self.touched for m, h in p):
                 self.emit(p, "Phối cỡ" if any(sum(m) > 1 for m, _ in p) else "Tách cỡ")
+        if self.shadow is not None:
+            self.used_columns.update(m for plan in ranking[:3] for m, _ in plan)
         self.touched.clear()
 
     def alternatives(self):
@@ -137,7 +144,7 @@ class Planner:
         if length > self.lengths.get(mix, math.inf) - 1e-7:
             return False
         trial = simple_marker(mix, self.order, items, poses)
-        score = self.s.checker.check(trial, rotation=self.s.rotation, limits=self.order.limits,
+        score = self.s.try_marker(trial, rotation=self.s.rotation, limits=self.order.limits,
                                      mix=by_size(mix), angles=self.s.angles)
         if not score["valid"]:
             self.s.failures.update(score["errors"])
@@ -145,6 +152,9 @@ class Planner:
             return False
         length = score["length_mm"]
         fresh = mix not in self.cols
+        if self.shadow is not None:
+            self.shadow.raw.pop(mix, None)
+            self.shadow.cost.pop(mix, None)
         self.cols[mix] = Layout(mix, poses, trial["placements"], length)
         self.lengths[mix] = length
         self.touched.add(mix)
@@ -268,9 +278,11 @@ class Planner:
         initial = self.units + mixes
         since_ip = 0
         last_solve = 0.
-        with Portfolio(self.s) as search:
+        with Portfolio(self.s) as search, (self.relay or nullcontext()):
             k = 0
             while self.s.left()>.004 and not self.s.stop():
+                if self.relay is not None:
+                    self.relay.tick()
                 if k<len(self.units):
                     mix = self.units[k]
                 elif not self.warm:
@@ -310,73 +322,3 @@ class Planner:
                         break
         self.refresh(integer=True)
         self.alternatives()
-
-
-    def collect(self, candidates):
-        """Keep the shortest checked layout for each size mix across runs."""
-        for candidate in candidates:
-            layers = Counter()
-            for marker in candidate["score"]["markers"]:
-                mix = tuple(marker["mix"][size] for size in SIZES)
-                layers[mix] += marker["layers"]
-                length = marker["length_mm"]
-                if length < self.lengths.get(mix, math.inf):
-                    rows = [row for row in candidate["result"]["placements"]
-                            if row["marker_id"] == marker["marker_id"]]
-                    self.cols[mix] = Layout(mix, [], rows, length)
-                    self.lengths[mix] = length
-            self.plan_set.add(tuple(sorted(layers.items())))
-
-    def combine(self):
-        plans = [p for p in self.plan_set if all(m in self.cols for m, _ in p)]
-        if not plans:
-            return
-        best = min(plans, key=lambda p: master.cost(p, self.lengths))
-        improved, _ = master.optimize(self.target, self.lengths, min(1.5, self.s.left()), best)
-        if improved:
-            plans.append(improved)
-        for plan in sorted(set(plans), key=lambda p: (master.cost(p, self.lengths), len(p), p))[:3]:
-            self.emit(plan, "Phối lại sơ đồ")
-
-
-def plan(session):
-    from . import periodic
-    if periodic.eligible(session):
-        periodic.run(session, Planner)
-        return
-    # B3 alone for short jobs. Longer orders also get an independent B2
-    # search, followed by the same integer recombination as the pooled run.
-    if session.duration <= 600:
-        Planner(session).run()
-        return
-    pool = Planner(session)
-    pool.plan_set.clear()
-    for cooperative in (True, False):
-        budget = min(600, session.left()) if cooperative else session.left() - 1.5
-        if budget <= 0 or session.stop():
-            break
-        stage = Session(dict(session.req, seconds=budget), stop=session.stop)
-        checkpoints = iter((10, 30, 60, 120, 300, 600, 900, 1200, 1800, 2700, 3600))
-        checkpoint = next(checkpoints)
-        previous = []
-
-        def record(response):
-            nonlocal checkpoint, previous
-            elapsed = stage.elapsed()
-            if elapsed > checkpoint:
-                pool.collect(previous)
-                while elapsed > checkpoint:
-                    checkpoint = next(checkpoints, math.inf)
-            candidates = response["candidates"]
-            for _, key, row in stage.accepted:
-                if not any(row["result"] is c["result"] for c in previous):
-                    session.accept(row["name"], row["result"], key)
-            previous = candidates
-
-        stage.publish = record
-        Planner(stage, cooperative=cooperative).run()
-        pool.collect(previous)
-        session.stats.update(stage.stats)
-        session.failures.update(stage.failures)
-    if not session.stop():
-        pool.combine()

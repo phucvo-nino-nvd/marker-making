@@ -8,7 +8,7 @@ from collections import Counter
 from typing import Callable
 
 from checker import Checker
-from . import periodic, turn
+from .rustification import periodic, turn
 from .model import KEYS, Order, by_size, parse_limits, parse_mix, positive
 from .quick import pack
 from .explore import Portfolio
@@ -25,8 +25,8 @@ def validate_request(req):
         raise ValueError("Chọn một sơ đồ hoặc lập kế hoạch cắt.")
     if req.get("rotation", "free") not in ("free", "fixed", "set", "any"):
         raise ValueError("Chế độ chiều hướng không hợp lệ.")
-    if req.get("device", "cpu") not in ("cpu", "gpu"):
-        raise ValueError("Thiết bị không hợp lệ.")
+    if req.get("device", "cpu") != "cpu":
+        raise ValueError("Máy chủ chỉ hỗ trợ CPU.")
     if type(req.get("seed", 223)) is not int or not 0 <= req.get("seed", 223) < 2**63:
         raise ValueError("Seed phải là số nguyên từ 0 đến 2⁶³−1.")
     if not isinstance(req.get("constraints", []), list):
@@ -64,6 +64,7 @@ class Session:
                  start=None, *, options=periodic.Options()):
         self.start = time.monotonic() if start is None else start
         self.checker, self.order, self.mix = validate_request(req)
+        self.try_marker = self.checker.check
         self.req = req
         self.rotation = req.get("rotation", "free")
         self.duration = req.get("seconds", 15)
@@ -134,8 +135,6 @@ class Session:
                                  math.ceil(max(m["length_mm"] for m in markers)))))
         limits.update(self.order.limits)
         warnings = [self.engine_warning] if self.engine_warning else []
-        if self.req.get("device")=="gpu" and not self.stats["gpu_layouts"] and final:
-            warnings.append("CPU đã xử lý đơn này. Chưa có lô CUDA nào hoàn tất trong thời gian đã chọn.")
         if self.order.turn and final and not turn.available():
             warnings.append("Chưa có bộ xoay mọi góc nên máy chỉ dùng 0° và 180°. Vẫn xoay tay được ở Chỉnh tay.")
         if len(candidates) < self.limit and self.engine != "portfolio":
@@ -280,7 +279,7 @@ class Session:
         if self.single or self.initial is not None:
             self.marker()
         else:
-            from .planner import plan
+            from .rustification.planner import plan
             plan(self)
         self.deadline = end
         if turning:
@@ -290,7 +289,8 @@ class Session:
 
 
 def solve(request, **kwargs):
-    from . import order_search, portfolio
+    from . import portfolio
+    from .rustification import order_search
     session = Session(request, **kwargs)
     if order_search.supports(session):
         if (session.duration >= portfolio.MIN_SECONDS and portfolio.ready()

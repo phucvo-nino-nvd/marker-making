@@ -12,7 +12,7 @@ for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEX
     os.environ[key] = "1"
 os.environ["RAYON_NUM_THREADS"] = "2"
 
-from .periodic import Options
+from .rustification.periodic import Options
 from .solver import solve
 
 
@@ -29,7 +29,7 @@ def dump(path, value):
 
 
 def run():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(prog="./script/run.sh order", description=__doc__)
     p.add_argument("input", type=Path)
     p.add_argument("output", type=Path)
     p.add_argument("--report", type=Path, help="Full candidates, proposed limits and metrics")
@@ -44,7 +44,6 @@ def run():
     p.add_argument("--rotation", choices=["free", "fixed", "set", "any"], default="free")
     p.add_argument("--seconds", type=float, default=15)
     p.add_argument("--seed", type=int, default=223)
-    p.add_argument("--device", choices=["cpu", "gpu"], default="cpu")
     p.add_argument("--max-sets", type=int)
     p.add_argument("--max-layers", type=int)
     p.add_argument("--max-length-mm", type=float)
@@ -68,7 +67,7 @@ def run():
             if not isinstance(seed_report, dict):
                 p.error("Expected a JSON object in the seed report")
         req = dict(input=data, task="marker" if args.mix is not None else args.task, mix=args.mix,
-                   seconds=args.seconds, rotation=args.rotation, device=args.device, seed=args.seed,
+                   seconds=args.seconds, rotation=args.rotation, seed=args.seed,
                    limits=dict(max_sets=args.max_sets, max_layers=args.max_layers,
                                max_length_mm=args.max_length_mm))
 

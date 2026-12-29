@@ -1,10 +1,10 @@
 """Manage independent geometric searches, two CPU compute threads at most."""
 from __future__ import annotations
 
+import os
 import random
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
 
 from .native import Native, native_available
 from .quick import pack
@@ -18,25 +18,27 @@ class Portfolio:
         self.workers = []
         self.pool = None
         self.population = None
-        self.gpu_stack = ExitStack()
-        self.request_cuda = False
         self.scratch = {}
         self.polished = {}
-        if native_available():
+        b911 = session.engine == "b911"
+        if native_available(b911=b911):
             try:
-                self.workers = [Native(self.order) for _ in range(2)]
+                self.workers = [Native(self.order, b911=b911) for _ in range(2)]
             except (ValueError, OSError) as exc:
                 session.failures[str(exc)] += 1
 
     def __enter__(self):
         if self.workers:
-            self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="geometry")
+            init = None
+            if self.workers[0].b911 and hasattr(os, "sched_getaffinity"):
+                cpus = sorted(os.sched_getaffinity(0), key=lambda i: i % 64)
+                if len(cpus) == 4:
+                    init = lambda: os.sched_setaffinity(0, {cpus[1]})
+            self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="geometry", initializer=init)
         return self
 
     def __exit__(self, *exc):
         if self.pool:
-            # CUDA allocations must be released on their owning thread.
-            self.pool.submit(self.gpu_stack.close).result()
             self.pool.shutdown(wait=True)
         if self.population is not None:
             for k,v in self.population.stats.items():
@@ -51,14 +53,9 @@ class Portfolio:
         worker = self.workers[1]
         if self.population is None and self.s.stats["population_disabled"]==0:
             try:
-                from .population import Population, population_available
-                if population_available():
-                    from .device import configured
-                    self.request_cuda = (self.s.req.get("device")=="gpu" and
-                                         self.s.duration>=12 and bool(configured()))
-                    self.population=Population(worker,rows=192,cuda=None if self.request_cuda else False)
-                    if self.request_cuda:
-                        self.gpu_stack.enter_context(self.population.accelerated())
+                from .population import Population
+                if worker.population_lib.is_file():
+                    self.population = Population(worker, rows=192)
                 else:
                     self.s.stats["population_disabled"]+=1
             except (ImportError, AttributeError, OSError, ValueError) as exc:
@@ -67,10 +64,7 @@ class Portfolio:
         if self.population is None:
             return worker.search(items,seed,4,68,seconds,initial)
         start=time.monotonic()
-        if self.request_cuda and self.s.left()<4 and not self.population.stats["acquired"]:
-            self.population.cuda=False
         trial=self.population.search(items,seed,seconds*.8,initial)
-        self.s.stats["gpu_layouts"]=self.population.stats["cuda_layouts"]
         left=seconds-(time.monotonic()-start)
         if trial is not None and left>.002:
             improved=worker.search(items,seed+1,11,4,left,trial)

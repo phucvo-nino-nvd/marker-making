@@ -10,8 +10,10 @@ import time
 
 import orjson
 
+from . import strip
+
 ROOT = Path(__file__).resolve().parents[2]
-NATIVE = ROOT / "b911_nfp2/solver/target/release"
+NATIVE = ROOT / "solver/target/b911/release"
 RUST = ROOT / "solver/target/rustification/release/nest"
 MIN_SECONDS = 8
 NAMES = {"b911": "B911 + NFP2", "rustification": "Rustification"}
@@ -41,9 +43,8 @@ def slots():
 
 
 def ready():
-    files = ("strip", "nest", "libdean.so", "libguard.so", "libpopulation.so",
-             "libtxnfp.so", "libreduced.so", "libfinal.so")
-    return (os.access(rust_binary(), os.X_OK) and
+    files = ("nest", "libpopulation.so", "libtxnfp.so", "libreduced.so", "libfinal.so")
+    return (strip.available() and os.access(rust_binary(), os.X_OK) and
             all((NATIVE / name).is_file() for name in files))
 
 
@@ -72,10 +73,11 @@ def reserve(available, stop):
 
 
 def launch(name, cpus, folder, session):
-    env = dict(os.environ, CUDA_VISIBLE_DEVICES="", IU_CUDA="0", PYTHONHASHSEED="0",
+    rust_flags = "1" if name == "rustification" else "0"
+    env = dict(os.environ, PYTHONHASHSEED="0",
                OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1",
                NUMEXPR_NUM_THREADS="1", RAYON_NUM_THREADS="2" if name == "b911" else "1",
-               IU_C_RUST="1", IU_C_ROT_CACHE="1", IU_FAST_CHECK="1", IU_ORDER_TIMINGS="1",
+               IU_C_RUST=rust_flags, IU_C_ROT_CACHE=rust_flags, IU_FAST_CHECK="1", IU_ORDER_TIMINGS="1",
                IU_NEST_BIN=str(rust_binary()), FINAL_LIB_DIR=str(NATIVE))
     cmd = ["taskset", "-c", ",".join(map(str, cpus)), sys.executable, "-B", "-m",
            "solver.cutting.order_worker", name, str(folder), str(session.start),

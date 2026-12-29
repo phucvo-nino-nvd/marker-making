@@ -14,12 +14,10 @@ def save(path, value):
 
 
 def b911(folder, start, budget):
-    # The archived planner imports final_checker and cutting as top-level modules.
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "b911_nfp2"))
-    from cutting.solver import Session
+    from .b911.solver import Session
 
     session = Session(dict(input=orjson.loads((folder / "input.json").read_bytes()),
-                           seed=911, device="cpu", task="order", rotation="free",
+                           seed=911, task="order", rotation="free",
                            seconds=budget - min(1.5, budget * .15)), start=start)
     last = -1
 

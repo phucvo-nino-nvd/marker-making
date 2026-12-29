@@ -8,7 +8,9 @@ from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
-LIB_DIR = Path(os.getenv("CUTTING_LIB_DIR", Path(__file__).resolve().parent)).resolve()
+TARGET = Path(__file__).resolve().parents[1] / "target"
+B911_DIR = Path(os.getenv("FINAL_LIB_DIR", TARGET / "b911/release")).resolve()
+LIB_DIR = Path(os.getenv("CUTTING_LIB_DIR", TARGET / "native")).resolve()
 BACKEND = os.getenv("CUTTING_BACKEND", "cpp")
 if BACKEND not in ("cpp", "rust"):
     raise ValueError("CUTTING_BACKEND must be cpp or rust")
@@ -16,8 +18,6 @@ if BACKEND not in ("cpp", "rust"):
 # opaque pointer to the other, even if stale libraries exist side by side.
 LIB = LIB_DIR / ("libcutting_rust.so" if BACKEND == "rust" else "libcutting.so")
 POPULATION_LIB = LIB if BACKEND == "rust" else LIB_DIR / "libpopulation.so"
-if BACKEND == "rust" and not LIB.is_file():
-    raise RuntimeError(f"Missing {LIB}. Run CUTTING_BACKEND=rust ./script/native/build.sh")
 
 
 @lru_cache(maxsize=2)
@@ -33,13 +33,19 @@ def library(path):
     return lib
 
 
-def native_available():
+def native_available(*, b911=False):
+    if b911:
+        return (B911_DIR / "libfinal.so").is_file()
+    if BACKEND == "rust" and not LIB.is_file():
+        raise RuntimeError(f"Missing {LIB}. Run CUTTING_BACKEND=rust ./script/setup.sh --native")
     return LIB.is_file()
 
 
 class Native:
-    def __init__(self, order):
-        self.lib = library(LIB)
+    def __init__(self, order, *, b911=False):
+        self.b911 = b911
+        self.population_lib = B911_DIR / "libpopulation.so" if b911 else POPULATION_LIB
+        self.lib = library(B911_DIR / "libfinal.so" if b911 else LIB)
         self.order = order
         self.ptr = None
         counts = (ct.c_int*len(order.shapes))(*(len(p.points) for p in order.shapes))
@@ -83,6 +89,19 @@ class Native:
         if code != 1:
             self.stats["failed" if code < 0 else "infeasible"] += 1
             return None
+        if self.b911 and style in (16, 17):
+            self.stats["row_runs"]+=1
+            self.stats["row_refills"]+=int(log[4])
+            self.stats["row_refill_items"]+=int(log[5])
+            self.stats["row_bounds"]+=int(log[6]>0.)
+            self.stats["row_skipped_items"]+=int(log[5]-log[6]) if log[6]>0. else 0
+            self.stats["row_improved"]+=int(log[7])
+            self.stats["row_allowance"]+=int(log[10])
+            self.stats["row_close"]+=int(log[11])
+            self.stats["row_close_pieces"]+=int(log[12])
+            self.stats["row_close_win"]+=int(log[13])
+            self.stats["row_close_sec"]+=log[14]
+            self.stats["row_close_mm"]+=log[15]
         self.stats["probes"] += int(log[0])
         self.stats["pairs"] += int(log[1])
         self.stats["profiles"] = int(log[2])

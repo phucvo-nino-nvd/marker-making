@@ -7,6 +7,7 @@ import orjson
 from pathlib import Path
 
 BINARY = Path(__file__).resolve().parents[1] / "target" / "release" / "strip"
+B911_COMMAND = (BINARY, "--b911")
 
 
 def available():
@@ -27,7 +28,7 @@ def compact(order,items,poses,seed,seconds,*,path=None):
     before=max(x+order.shapes[it.shape].width for it,(x,y,a) in zip(items,poses))
     try:
         run=subprocess.run([path,"--polish"],input=orjson.dumps(payload)+b"\n",
-            env=dict(os.environ,CUDA_VISIBLE_DEVICES="",RAYON_NUM_THREADS="1"),
+            env=dict(os.environ,RAYON_NUM_THREADS="1"),
             stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=seconds+.25)
         rows=run.stdout.splitlines()
     except subprocess.TimeoutExpired as exc:

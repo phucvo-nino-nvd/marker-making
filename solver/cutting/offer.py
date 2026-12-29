@@ -76,7 +76,9 @@ def offer_rows(planner, search, visit):
     if not (4<=len(items)<=600):
         return False
     planner.stats["row_calls"]+=1
-    poses=search.workers[0].search(items,planner.rng.getrandbits(63),16,64,min(.4,s.left()))
+    worker = search.workers[0]
+    style = 17 if worker.b911 and planner.order.rotation == "free" and visit % 5 in (1, 3) else 16
+    poses=worker.search(items,planner.rng.getrandbits(63),style,64,min(.4,s.left()))
     if poses is None:
         planner.stats["row_empty"]+=1
         return False

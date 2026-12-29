@@ -1,4 +1,4 @@
-"""Anytime, one-CPU insertion search with an optional leased CUDA decoder.
+"""Anytime insertion search on one CPU.
 
 Each Population borrows one exclusive Native and its profile cache. Calls on
 the same items resume their own archive. The caller checks and checkpoints
@@ -7,23 +7,15 @@ returned proposals as with Native.search.
 from __future__ import annotations
 
 from collections import Counter, OrderedDict
-from contextlib import contextmanager, ExitStack
 import ctypes as ct
 from functools import lru_cache
 import math
-import os
 import time
 
 import numpy as np
 
-from . import device
-from .native import LIB_DIR, POPULATION_LIB, native_available
 
 SCALE = 2048
-
-
-def population_available():
-    return native_available() and POPULATION_LIB.is_file()
 
 
 @lru_cache(maxsize=2)
@@ -36,74 +28,9 @@ def _library(path):
     lib.pop_destroy.restype = None
     lib.pop_prepare.argtypes = [p, i, p, p, d]
     lib.pop_prepare.restype = i
-    lib.pop_batch.argtypes = [p, i, i, i, p, p, p, p, p, p]
-    lib.pop_batch.restype = i
+    lib.repair_batch.argtypes = [p, i, i, i, p, p, p, p, p]
+    lib.repair_batch.restype = i
     return lib
-
-
-@lru_cache(maxsize=2)
-def _plugin(path):
-    lib = ct.CDLL(str(path.resolve()))
-    lib.pop_cuda_create.argtypes = [ct.c_char_p]
-    lib.pop_cuda_create.restype = ct.c_void_p
-    lib.pop_cuda_destroy.argtypes = [ct.c_void_p]
-    lib.pop_cuda_destroy.restype = None
-    lib.pop_cuda_refresh.argtypes = [ct.c_void_p]
-    lib.pop_cuda_refresh.restype = None
-    return lib
-
-
-class _Activity(ct.Structure):
-    _fields_ = [("pid",ct.c_uint),("stamp",ct.c_uint64),("sm",ct.c_uint),
-                ("mem",ct.c_uint),("enc",ct.c_uint),("dec",ct.c_uint)]
-
-
-class _Accelerator:
-    """One lease, one low priority stream and the device copy of the grid."""
-    def __init__(self, stack, plugin):
-        state = stack.enter_context(device.lease(max_util=20))
-        self.uuid = state["uuid"]
-        self.pid = os.getpid()
-        self.lib, self.gpu, _ = device._identity(self.pid, self.uuid)
-        self.samples = (_Activity*256)()
-        self.stamp = time.time_ns()//1000
-        self.next_probe = 0.
-        self.profiles = 0
-        self.mod = _plugin(plugin)
-        self.handle = self.mod.pop_cuda_create(self.uuid.encode())
-        if not self.handle:
-            raise device.DeviceUnavailable("Không mở được CUDA.")
-        stack.callback(self.mod.pop_cuda_destroy, self.handle)
-        self.stack = stack.pop_all()
-
-    def busy(self):
-        now = time.monotonic()
-        if now < self.next_probe:
-            return False
-        self.next_probe = now+.4
-        if os.getpid() != self.pid or device.configured() != self.uuid:
-            return True
-        n = ct.c_uint(len(self.samples))
-        try:
-            rc = self.lib.nvmlDeviceGetProcessUtilization(
-                self.gpu, self.samples, ct.byref(n), ct.c_uint64(self.stamp))
-        except (AttributeError, OSError):
-            return True
-        if rc == 6:  # NVML_ERROR_NOT_FOUND, no new sample in this interval.
-            return False
-        if rc:
-            return True
-        for item in self.samples[:n.value]:
-            self.stamp = max(self.stamp, item.stamp)
-            if item.pid != self.pid and item.sm >= 20:
-                return True
-        return False
-
-    def launch(self, profiles):
-        if profiles != self.profiles:
-            self.mod.pop_cuda_refresh(self.handle)
-            self.profiles = profiles
-        return self.handle, self.mod.pop_cuda_batch
 
 
 class _Island:
@@ -267,171 +194,6 @@ class _Island:
         return [(x/SCALE,(q>>1)*self.pitch,(q&1)*180) for x,q in poses.tolist()]
 
 
-class _BasePopulation:
-    """Search one order. Use one instance per thread and one Native per instance."""
-    def __init__(self, native, rows=96, *, batch=None, restart=16, cuda=None):
-        self.native = native
-        self.rows, self.batch, self.restart = rows, batch, restart
-        self.cuda = cuda
-        self.stats = Counter()
-        self.states = OrderedDict()
-        self.ptr = None
-        self.cooldown = 0.
-        self._accelerator = None
-        self._groups = 0
-        if batch is not None and not 1 <= batch <= 4096:
-            raise ValueError("Invalid batch size")
-        if not 32 <= rows <= 512 or rows%32 or restart<1:
-            raise ValueError("Invalid grid or restart interval")
-        if population_available():
-            self.lib = _library(POPULATION_LIB)
-            self.ptr = self.lib.pop_create(native.ptr, rows)
-
-    def close(self):
-        self.release_device()
-        if self.ptr:
-            self.lib.pop_destroy(self.ptr)
-            self.ptr = None
-        self.states.clear()
-
-    def __del__(self):
-        if getattr(self, "ptr", None):
-            self.close()
-
-    @contextmanager
-    def accelerated(self):
-        """Keep a lease for consecutive searches only. CPU fallback is automatic."""
-        self._groups += 1
-        try:
-            yield self
-        finally:
-            self._groups -= 1
-            if not self._groups:
-                self.release_device()
-
-    def release_device(self):
-        if self._accelerator is not None:
-            session, self._accelerator = self._accelerator, None
-            session.stack.close()
-            self.stats["released"] += 1
-
-    def _available(self):
-        if self._accelerator and self._accelerator.busy():
-            self.stats["device_busy"] += 1
-            self.cooldown = time.monotonic()+10.
-            self.release_device()
-        return self._accelerator is not None
-
-    @contextmanager
-    def _device(self, deadline):
-        # Do not risk a cold CUDA driver initialization on short web budgets.
-        eligible = self.cuda is not False and device.configured()
-        plugin = LIB_DIR/"libpopulation_cuda.so"
-        if (not self._accelerator and eligible and plugin.is_file() and
-                self.cooldown <= time.monotonic() < deadline and
-                (self.cuda is True or self._groups or deadline-time.monotonic() >= 2.)):
-            with ExitStack() as stack:
-                try:
-                    self._accelerator = _Accelerator(stack, plugin)
-                    self.stats["acquired"] += 1
-                except (device.DeviceUnavailable, OSError, AttributeError):
-                    self.cooldown = time.monotonic()+10.
-                    self.stats["device_unavailable"] += 1
-        try:
-            if self._available():
-                yield self._accelerator.launch(self.stats["profiles"])
-            else:
-                yield None, None
-        finally:
-            if not self._groups:
-                self.release_device()
-
-    def best(self, items):
-        state = self.states.get(tuple(items))
-        return state.decode(state.winner) if state and state.winner is not None else None
-
-    def search(self, items, seed, seconds=.25, initial=None, *, generations=None):
-        """Return the best proposal of this call. generations overrides seconds."""
-        start = time.monotonic()
-        deadline = math.inf if generations is not None else start+max(0., seconds)
-        items = tuple(items)
-        if (not self.ptr or not 1 <= len(items) <= 768 or any(t.lock is not None for t in items)
-                or deadline <= start or (generations is not None and generations < 1)):
-            return None
-        self.stats["calls"] += 1
-        try:
-            if items not in self.states:
-                state = _Island(self.native.order, items, self.rows, seed)
-                self.states[items] = state
-                if len(self.states) > 64:
-                    self.states.popitem(last=False)
-            self.states.move_to_end(items)
-            state = self.states[items]
-            if not state.ready:
-                dt = -1. if generations is not None else max(0., deadline-time.monotonic())
-                code = self.lib.pop_prepare(self.ptr, state.n, state.ids.ctypes.data,
-                                            state.angles.ctypes.data, dt)
-                self.stats["setup_s"] += time.monotonic()-start
-                if code <= 0:
-                    self.stats["incomplete" if code==0 else "failed"] += 1
-                    return None
-                self.stats["profiles"] = code
-                state.ready = True
-            with self._device(deadline) as gpu:
-                return self._search(state, deadline, initial, generations, gpu)
-        except (ValueError, OverflowError, IndexError):
-            self.stats["failed"] += 1
-            return None
-        finally:
-            self.stats["seconds"] += time.monotonic()-start
-
-    def _search(self, state, deadline, initial, generations, gpu):
-        best, winner, done = math.inf, None, 0
-        n = state.n
-        cpu_batch = max(4,min(40,int(22*(80/n)**2*96/self.rows)))
-        while generations is None or done < generations:
-            start = time.monotonic()
-            if start >= deadline:
-                break
-            if gpu[0] and not self._available():
-                gpu = (None,None)
-            count = self.batch or (512 if gpu[0] else cpu_batch)
-            if not gpu[0] and generations is None:
-                estimate = state.seconds_per_layout or (.0017*(n/80)**2*self.rows/96)
-                remaining = int((deadline-start)/max(estimate,1e-6))
-                if remaining < 1 and done:
-                    break
-                count = max(1,min(remaining,count))
-            seq, pitch = state.random(count)
-            children = state.offspring(seq,pitch) if state.archive is not None else 0
-            if not done and initial is not None:
-                state.warm(seq,pitch,initial)
-            poses = np.empty((count,n,2), dtype=np.int32)
-            ok = self.lib.pop_batch(self.ptr, n, count, state.both, state.ids.ctypes.data,
-                                    seq.ctypes.data,pitch.ctypes.data,poses.ctypes.data,*gpu)
-            if ok != 1:
-                if gpu[0]:
-                    self.stats["cuda_failure"] += 1
-                    self.cooldown = time.monotonic()+30.
-                    self.release_device()
-                    gpu = (None,None)
-                    continue
-                self.stats["failed"] += 1
-                break
-            before = state.restarts
-            length, candidate = state.observe(seq,pitch,poses,children,self.restart)
-            if length < best:
-                best, winner = length, candidate.copy()
-            done += 1
-            self.stats["generations"] += 1
-            self.stats["restarts"] += state.restarts-before
-            self.stats["cuda_layouts" if gpu[0] else "cpu_layouts"] += count
-            if not gpu[0]:
-                dt = (time.monotonic()-start)/count
-                state.seconds_per_layout = .65*(state.seconds_per_layout or dt)+.35*dt
-        return state.decode(winner) if winner is not None else None
-
-
 class Fragments:
     def __init__(self,state,order,seed):
         self.rng=np.random.default_rng(np.random.SeedSequence([seed,181]))
@@ -514,38 +276,76 @@ class Fragments:
         return frozen
 
 
-@lru_cache(maxsize=1)
-def _decoder():
-    p,i=ct.c_void_p,ct.c_int
-    lib=ct.CDLL(str(POPULATION_LIB))
-    lib.repair_batch.argtypes=[p,i,i,i,p,p,p,p,p]
-    lib.repair_batch.restype=i
-    lib.repair_launch.argtypes=lib.repair_batch.argtypes+[p,p]
-    lib.repair_launch.restype=i
-    return lib
+class Population:
+    """Search one order. Use one instance per thread and one Native per instance."""
+    def __init__(self, native, rows=96, *, batch=None, restart=16, fraction=.5):
+        self.native = native
+        self.rows, self.batch, self.restart = rows, batch, restart
+        self.fraction = fraction
+        self.stats = Counter()
+        self.states = OrderedDict()
+        self.ptr = None
+        if batch is not None and not 1 <= batch <= 4096:
+            raise ValueError("Invalid batch size")
+        if not 32 <= rows <= 512 or rows%32 or restart<1:
+            raise ValueError("Invalid grid or restart interval")
+        if native.population_lib.is_file():
+            self.lib = _library(native.population_lib)
+            self.ptr = self.lib.pop_create(native.ptr, rows)
 
+    def close(self):
+        if self.ptr:
+            self.lib.pop_destroy(self.ptr)
+            self.ptr = None
+        self.states.clear()
 
-class Population(_BasePopulation):
-    """Maintain an independent repair archive beside the original island."""
-    def __init__(self,*args,fraction=.5,**kw):
-        if population_available():
-            # Detect an older library before the first parallel batch. The
-            # outer portfolio falls back to the native lane on load failure.
-            _decoder()
-        super().__init__(*args,**kw)
-        self.fraction=fraction
+    def __del__(self):
+        if getattr(self, "ptr", None):
+            self.close()
 
-    def search(self,items,seed,seconds=.25,initial=None,*,generations=None):
-        self.seed=seed
-        return super().search(items,seed,seconds,initial,generations=generations)
+    def best(self, items):
+        state = self.states.get(tuple(items))
+        if state is None:
+            return None
+        winner = getattr(state, "spatial_winner", state.winner)
+        return state.decode(winner) if winner is not None else None
 
-    def best(self,items):
-        state=self.states.get(tuple(items))
-        if state is not None and hasattr(state,"spatial_winner"):
-            return state.decode(state.spatial_winner)
-        return super().best(items)
+    def search(self, items, seed, seconds=.25, initial=None, *, generations=None):
+        """Return the best proposal of this call. generations overrides seconds."""
+        start = time.monotonic()
+        self.seed = seed
+        deadline = math.inf if generations is not None else start+max(0., seconds)
+        items = tuple(items)
+        if (not self.ptr or not 1 <= len(items) <= 768 or any(t.lock is not None for t in items)
+                or deadline <= start or (generations is not None and generations < 1)):
+            return None
+        self.stats["calls"] += 1
+        try:
+            if items not in self.states:
+                state = _Island(self.native.order, items, self.rows, seed)
+                self.states[items] = state
+                if len(self.states) > 64:
+                    self.states.popitem(last=False)
+            self.states.move_to_end(items)
+            state = self.states[items]
+            if not state.ready:
+                dt = -1. if generations is not None else max(0., deadline-time.monotonic())
+                code = self.lib.pop_prepare(self.ptr, state.n, state.ids.ctypes.data,
+                                            state.angles.ctypes.data, dt)
+                self.stats["setup_s"] += time.monotonic()-start
+                if code <= 0:
+                    self.stats["incomplete" if code==0 else "failed"] += 1
+                    return None
+                self.stats["profiles"] = code
+                state.ready = True
+            return self._search(state, deadline, initial, generations)
+        except (ValueError, OverflowError, IndexError):
+            self.stats["failed"] += 1
+            return None
+        finally:
+            self.stats["seconds"] += time.monotonic()-start
 
-    def _generation(self,state,batch,initial,gpu):
+    def _generation(self,state,batch,initial):
         if not hasattr(state,"fragments"):
             state.fragments=Fragments(state,self.native.order,self.seed)
             state.spatial_best=np.inf
@@ -570,10 +370,7 @@ class Population(_BasePopulation):
             frozen[batch:]=state.fragments.apply(state,seq[batch:],pitch[batch:],poses[batch:],m,1.)
         args=(self.ptr,state.n,count,state.both,state.ids.ctypes.data,seq.ctypes.data,
               pitch.ctypes.data,poses.ctypes.data,frozen.ctypes.data)
-        if gpu[0]:
-            ok=_decoder().repair_launch(*args,gpu[0],self._accelerator.mod.pop_cuda_repair)
-        else:
-            ok=_decoder().repair_batch(*args)
+        ok=self.lib.repair_batch(*args)
         if ok!=1:
             return None
         prev,epochs=state.best,state.restarts
@@ -594,44 +391,33 @@ class Population(_BasePopulation):
             state.spatial_winner=winner.copy()
         self.stats["generations"]+=1
         self.stats["restarts"]+=state.restarts-epochs
-        self.stats["cuda_layouts" if gpu[0] else "cpu_layouts"]+=count
+        self.stats["cpu_layouts"]+=count
         self.stats["anchored_layouts"]+=int(np.count_nonzero(frozen))
         self.stats["inherited_items"]+=int(frozen.sum())
         return length,winner
 
-    def _search(self,state,deadline,initial,generations,gpu):
+    def _search(self,state,deadline,initial,generations):
         winner,best,done=None,math.inf,0
         cpu_batch=max(4,min(40,int(22*(80/state.n)**2*96/self.rows)))
-        if gpu[0] and not hasattr(self._accelerator.mod,"pop_cuda_repair"):
-            return super()._search(state,deadline,initial,generations,gpu)
         while generations is None or done<generations:
             t=time.monotonic()
             if t>=deadline:
                 break
-            if gpu[0] and not self._available():
-                gpu=(None,None)
-            batch=self.batch or (512 if gpu[0] else cpu_batch)
-            if not gpu[0] and generations is None:
+            batch=self.batch or cpu_batch
+            if generations is None:
                 estimate=state.seconds_per_layout or (.0017*(state.n/80)**2*self.rows/96)
                 remaining=int((deadline-t)/max(estimate,1e-6))
                 if remaining<1 and done:
                     break
                 batch=max(1,min(batch,remaining))
-            proposal=self._generation(state,batch,initial if not done else None,gpu)
+            proposal=self._generation(state,batch,initial if not done else None)
             if proposal is None:
-                if gpu[0]:
-                    self.stats["cuda_failure"]+=1
-                    self.cooldown=time.monotonic()+30.
-                    self.release_device()
-                    gpu=(None,None)
-                    continue
                 self.stats["failed"]+=1
                 break
             length,candidate=proposal
             if length<best:
                 winner,best=candidate.copy(),length
             done+=1
-            if not gpu[0]:
-                dt=(time.monotonic()-t)/batch
-                state.seconds_per_layout=.65*(state.seconds_per_layout or dt)+.35*dt
+            dt=(time.monotonic()-t)/batch
+            state.seconds_per_layout=.65*(state.seconds_per_layout or dt)+.35*dt
         return state.decode(winner) if winner is not None else None
