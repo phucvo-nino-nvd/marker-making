@@ -632,7 +632,7 @@ class FastChecker(Checker):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog="./script/run.sh check", description=__doc__)
     parser.add_argument("input", type=Path)
     parser.add_argument("result", type=Path)
     parser.add_argument("--rotation", choices=["fixed", "set", "free", "any"], default="free")

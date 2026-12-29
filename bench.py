@@ -25,25 +25,24 @@ def _sheet_args(argv):
 
 
 # Only the 16-lane order process needs single-threaded numerical libraries.
-# Importing this module from the GPU launcher must not disable its GPU.
 if __name__ == "__main__" and not _sheet_args(sys.argv[1:]):
     for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
                 "RAYON_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
         os.environ[key] = "1"
-    os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
 import orjson
 from tqdm import tqdm
 
 from checker import Checker, SIZES, aggregate
-from solver._sheet import check_file, set_area
+from solver.sheet import check_file, set_area
 
-from solver.cutting import nest
-from solve import v27_command
+from solver.cutting.rustification import nest
+from solver.solve import v27_command
 
 REPO = Path(__file__).resolve().parent
 root = REPO
-home = root / "runs" / "orders-gap0-90s"
+RUNS_DIR = root / "perf/runs"
+home = RUNS_DIR / "orders-gap0-90s"
 source_commit = "7a55fff714988fb0afad5b9d04779296296b664e"
 binary = nest.order_binary()
 
@@ -219,7 +218,7 @@ def run_portfolio(paths, seconds):
 
     slots = portfolio.slots()
     if not slots or not portfolio.ready():
-        raise SystemExit("Need at least 32 physical cores and both builds (./script/portfolio.sh).")
+        raise SystemExit("Need at least 32 physical cores and both builds (./script/setup.sh --portfolio).")
     require_gap(portfolio.rust_binary(), 0)
     home.mkdir(parents=True, exist_ok=True)
     save(home/'config.json', dict(started=now(), slots=slots, budget=seconds, gap_mm=0,
@@ -251,9 +250,9 @@ def run_portfolio(paths, seconds):
 def run_orders(argv):
     global home
     warnings.filterwarnings("ignore", message="Unrecognized options detected.*")
-    parser = argparse.ArgumentParser(
+    parser = argparse.ArgumentParser(prog="./script/run.sh bench",
         description="Race B911 + NFP2 and Rustification on 32 physical cores per order (0 mm).",
-        epilog="For fixed sheets use bench.py train --help. For C++/Rust use bench.py native --help.")
+        epilog="See ./script/run.sh bench train --help or ./script/run.sh bench native --help.")
 
     parser.add_argument('--output',type=Path,default=home)
     parser.add_argument('--rust-only', action='store_true', help='Original 16-core Rust benchmark')
@@ -314,7 +313,6 @@ def run_orders(argv):
 
 # Fixed-sheet commands always require a 1 mm binary.
 DATA_GLOB = "data/train/set_*.json"
-RUNS_DIR = "runs"
 DEFAULT_FILES = 20
 DEFAULT_CORES_PER_JOB = 4
 TIME_BUDGET = 110
@@ -382,18 +380,20 @@ def run(path, out_dir, slots, *, command=None, timeout=None):
 
 def train(argv=None, *, inputs=None, output_dir=None, build=solver_command, timeout=None):
     """Use the main solver or the caller's gap-checked 1 mm binary."""
-    if timeout is None:
-        timeout = TIME_LIMIT
-    parser = argparse.ArgumentParser(prog="bench.py train", description="Benchmark fixed sheets (1 mm).")
+    parser = argparse.ArgumentParser(prog="./script/run.sh bench train", description="Benchmark fixed sheets (1 mm).")
     parser.add_argument("count", nargs="?", type=int, default=DEFAULT_FILES)
     parser.add_argument("per_job", nargs="?", type=int, default=DEFAULT_CORES_PER_JOB)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--time-limit", type=float, default=TIME_BUDGET)
+    if timeout is None:
+        parser.add_argument("--timeout", type=int, default=TIME_LIMIT, help="Hard timeout per sheet in seconds")
     args = parser.parse_args(argv)
+    if timeout is None:
+        timeout = args.timeout
     count, per_job = args.count, args.per_job
     if count <= 0 or per_job <= 0:
         parser.error("count and per_job must be positive")
-    if args.time_limit > timeout:
+    if timeout <= 0 or args.time_limit > timeout:
         parser.error(f"--time-limit cannot exceed {timeout}s")
     paths = sorted(glob.glob(DATA_GLOB) if inputs is None else inputs)
     if not paths:
@@ -434,7 +434,7 @@ def train(argv=None, *, inputs=None, output_dir=None, build=solver_command, time
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     if args and args[0] == "native":
-        from solver.cutting.native.compare import main as compare
+        from solver.cutting.rustification.compare import main as compare
         return compare(args[1:])
     if _sheet_args(args):
         return train(args[1:] if args[0] == "train" else args)
