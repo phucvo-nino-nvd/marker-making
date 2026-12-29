@@ -7,12 +7,12 @@ Chạy các lệnh dưới đây từ gốc repo. Có thể dùng `./script/setu
 Trên Linux, sau khi cài các gói bên dưới, lệnh đầu kiểm tra hai bộ nghiệm lưu sẵn. Hai lệnh tiếp theo tự biên dịch rồi giải lại **11 đơn với khe 0 mm** trên 16 lõi vật lý, tối đa 90 giây mỗi đơn, mỗi lần dùng một thư mục mới. Lệnh `train` tự build riêng với khe **1 mm**.
 
 ```bash
-.venv/bin/python -B bench.py --verify-archive
-.venv/bin/python -m perf.speedup orders baseline --output runs/base-01
-.venv/bin/python -m perf.speedup orders cpu --output runs/cpu-01
+./script/run.sh bench --verify-archive
+./script/run.sh perf orders baseline --output perf/runs/base-01
+./script/run.sh perf orders cpu --output perf/runs/cpu-01
 ```
 
-`cpu` bật AVX khi phần cứng hỗ trợ và tăng tốc kiểm tra sơ đồ ứng viên. Checker gốc xác nhận phương án cuối. Hướng dẫn riêng có các lệnh cho PGO, CUDA và tập train. Các cờ tăng tốc mặc định tắt khi dùng lệnh cũ.
+`cpu` bật AVX khi phần cứng hỗ trợ và tăng tốc kiểm tra sơ đồ ứng viên. Checker gốc xác nhận phương án cuối. Hướng dẫn riêng có các lệnh cho PGO và tập train. Các cờ tăng tốc mặc định tắt khi dùng lệnh cũ.
 
 ## Số liệu lưu trên nhánh gốc
 
@@ -37,9 +37,8 @@ Hai tập có mục tiêu và cách tính điểm khác nhau. Thời gian thực
 Dùng Python 3.12 trên Linux. Các tệp nén của [lượt 0 mm](orders-gap0) và [lượt 1 mm](orders) lưu mã băm đầu vào, thời gian và toàn bộ tọa độ. Lệnh `--verify-archive` dùng bộ kiểm tra vòng chung kết để tính lại điểm cả hai lượt mà không chạy solver.
 
 ```bash
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python bench.py --verify-archive
+./script/setup.sh
+./script/run.sh bench --verify-archive
 (cd docs/results && sha256sum --check SHA256SUMS)
 ```
 
@@ -48,33 +47,18 @@ python3.12 -m venv .venv
 Cần Rust hỗ trợ edition 2024, trình biên dịch C++17, taskset và 16 lõi vật lý. Chương trình lần lượt giải 11 đơn. Mỗi đơn có 90 giây tính cả thời gian chọn số lớp và kiểm tra. Dùng thư mục đầu ra mới cho mỗi lượt.
 
 ```bash
-unset IU_CUDA
-cargo build --locked --release --manifest-path solver/Cargo.toml --target-dir solver/target
-.venv/bin/python -Bu bench.py --output runs/orders-gap0-90s
-.venv/bin/python -B bench.py --audit --output runs/orders-gap0-90s
+./script/run.sh bench --rust-only --output perf/runs/orders-gap0-90s
+./script/run.sh bench --audit --output perf/runs/orders-gap0-90s
 ```
 
 ## Cấu hình lượt train đã lưu
 
-Tập train vẫn yêu cầu khe 1 mm, được kiểm tra nội bộ trong `solver/_sheet.py`. Các lệnh trong mục này dùng phiên bản lịch sử cùng các tệp riêng của phiên bản đó. Để tái hiện lượt gốc, dùng [commit 08cb3c7](https://github.com/phucvo-nino-nvd/marker-making/tree/08cb3c713e7f51e33fb2ea04f993a7329181cb2d) trong thư mục riêng. Lượt gốc dùng CUDA 12.8 trên A100. [Báo cáo](results/report.html) và [CSV gốc](results/original.csv) được lưu cùng mã nguồn. `bench.py` mặc định giới hạn 120 giây. Lệnh dưới đây đặt giới hạn ngoài 300 giây cho riêng tiến trình benchmark và cấp 290 giây cho solver. Chạy sau khi chọn GPU và cấp phát CPU phù hợp.
+Lượt gốc dùng [commit 08cb3c7](https://github.com/phucvo-nino-nvd/marker-making/tree/08cb3c713e7f51e33fb2ea04f993a7329181cb2d), CUDA 12.8 và một A100 dùng chung cho 1.000 tấm, mỗi tấm có 2 luồng CPU. Xem [báo cáo](results/report.html) và [CSV gốc](results/original.csv).
+
+Phiên bản hiện tại chỉ dùng CPU. Sau `./script/setup.sh --train`, dùng lệnh sau để đo với cùng ngân sách thời gian. Mỗi tấm có tổng cộng 300 giây, trong đó solver được dùng 290 giây. Bộ kiểm tra trong `solver/sheet.py` yêu cầu khe 1 mm.
 
 ```bash
-repo="$(git rev-parse --show-toplevel)"
-git -C "$repo" worktree add --detach ../resonance-1mm 08cb3c713e7f51e33fb2ea04f993a7329181cb2d
-cd "$repo/../resonance-1mm"
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-export CUDA_HOME=/usr/local/cuda-12.8 IU_CUDA=1
-export IU_CUDA_UUID="$(nvidia-smi -i "${GPU_INDEX:-0}" --query-gpu=uuid --format=csv,noheader)"
-export CUDA_VISIBLE_DEVICES="$IU_CUDA_UUID"
-export IU_CUDA_GATES="$PWD/runs/gpu-gates"
-mkdir -p "$IU_CUDA_GATES"
-touch "$IU_CUDA_GATES/0"
-.venv/bin/python -u - 1000 2 --time-limit 290 --seed 223 <<'PY'
-import bench
-bench.TIME_LIMIT = 300
-bench.main()
-PY
+./script/run.sh bench train 1000 2 --timeout 300 --time-limit 290 --seed 223
 ```
 
 Xem [giấy phép dự án](../LICENSE) và [nguồn gốc solver cùng các thư viện đi kèm](../solver/README.md).
