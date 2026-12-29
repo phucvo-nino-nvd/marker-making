@@ -10,10 +10,10 @@ import tempfile
 from pathlib import Path
 
 from perf.gap import require_gap
-from solver._sheet import check_file
+from solver.sheet import check_file
 
 TIME_BUDGET = 110
-SOLVER_DIR = Path(__file__).resolve().parent / "solver"
+SOLVER_DIR = Path(__file__).resolve().parent
 
 
 def add_solver_arguments(parser):
@@ -35,7 +35,7 @@ def v27_command(budget=TIME_BUDGET, seed=1, threads=2):
 
 
 def _nest_binary():
-    # The performance runner builds isolated CPU / CUDA / PGO artifacts.
+    # The performance runner builds isolated CPU and PGO artifacts.
     # Rebuilding in the default directory here would silently discard the selected one.
     override = os.environ.get("IU_TRAIN_BIN")
     if override:
@@ -80,7 +80,7 @@ def solve(inp, path, budget=TIME_BUDGET, *, seed=1, threads=2):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(prog="./script/run.sh sheet")
     parser.add_argument("input")
     parser.add_argument("output")
     add_solver_arguments(parser)
