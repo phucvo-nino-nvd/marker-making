@@ -1,5 +1,5 @@
 //! Fixed-point population decoder. X is in 1/2048 mm, y in fabric-width / rows.
-//! Keep the grid and launch ABI in sync with native/population/grid.hpp.
+//! Keep coordinates and the batch interface in sync with population/kernel.cpp.
 
 use crate::profile::Tables;
 use std::ptr::NonNull;
@@ -121,8 +121,7 @@ impl Table {
                 if self.ready[i][j / 64] & bit != 0 {
                     continue;
                 }
-                // Preserve completed pairs on timeout. The global profile
-                // count is also the CUDA cache generation.
+                // Preserve completed pairs on timeout.
                 if self.profiles & 31 == 0
                     && seconds >= 0.
                     && start.elapsed().as_secs_f64() >= seconds

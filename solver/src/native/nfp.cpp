@@ -1,5 +1,5 @@
 // Resonance, independent implementation. Idea: TesseraX NFP-Sparrow 3cfb614,
-// UIT.CodongCanTinIU (MIT, see ../TesseraX-LICENSE). No upstream code.
+// UIT.CodongCanTinIU (MIT, see LICENSE.TesseraX). No upstream code.
 // Compiled together with this project's Dean geometry, using its convex cells.
 #include "planes.cpp"
 #include <queue>

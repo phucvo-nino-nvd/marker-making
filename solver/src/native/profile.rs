@@ -254,6 +254,7 @@ fn scalar_candidates(a: &Shape, b: &Shape, lines: &mut Vec<Segment>) {
 }
 
 #[cfg(all(feature = "profile-avx2", target_arch = "x86_64"))]
+#[path = "simd.rs"]
 mod simd;
 
 const BINS: usize = 64;

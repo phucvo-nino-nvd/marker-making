@@ -201,7 +201,7 @@ static float COS[65536], SIN[65536];
 static vector<Field> F;
 static int NT;
 static double envd(const char* k, double d) { const char* v = getenv(k); return v ? atof(v) : d; }
-static atomic<uint64_t> EV{0}, SEPOK{0}, SEPBAD{0}, RELOK{0}, REJ{0};
+static atomic<uint64_t> EV{0}, RELOK{0}, REJ{0};
 static float LC = (float)envd("LC", 0.3), QP = (float)envd("QP", 0.25);
 static int NC = (int)envd("NC", 60), NF = (int)envd("NF", 30), NOIMP = (int)envd("NOIMP", 80), STR = (int)envd("STR", 2);
 static int KB = (int)envd("KB", 4), RLX = (int)envd("RLX", 1);

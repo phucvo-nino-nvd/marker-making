@@ -1,43 +1,19 @@
-//! Host ABI used by population.py and the separately compiled CUDA plugin.
-//!
-//! Caller contract: handles are live, serialized and disjoint from the arrays.
-//! Buffers are contiguous int32 of the documented sizes. The callback must
-//! finish using all host pointers before returning, and must not unwind.
+//! CPU decoder called by population.py. Handles must stay live and serialized.
+//! The output buffer must be disjoint from the contiguous int32 input arrays.
 
-use super::{Placed, Rect, Table, Tables, MAX_ITEMS};
+use super::{Placed, Table, Tables, MAX_ITEMS};
 use crate::ffi::guard;
-use std::ffi::c_void;
 use std::mem::{size_of, MaybeUninit};
 use std::{ptr, slice};
 
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub(super) struct Grid {
-    pub(super) forms: i32,
-    pub(super) rows: i32,
-    pub(super) boxes: *const Rect,
-    pub(super) bands: *const i32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub(super) struct Batch {
-    pub(super) n: i32,
-    pub(super) count: i32,
-    pub(super) both: i32,
-    pub(super) ids: *const i32,
-    pub(super) order: *const i32,
-    pub(super) pitch: *const i32,
-    pub(super) poses: *mut i32,
-}
-
-type Launch = unsafe extern "C" fn(*mut c_void, Grid, Batch) -> i32;
-type Start = unsafe extern "C" fn(*mut c_void, Grid, Batch, *const i32) -> i32;
-
-enum Backend {
-    Cpu,
-    Cuda(*mut c_void, Launch),
-    Restore(*mut c_void, Start),
+struct Batch {
+    n: i32,
+    count: i32,
+    both: i32,
+    ids: *const i32,
+    order: *const i32,
+    pitch: *const i32,
+    poses: *mut i32,
 }
 
 fn valid<T>(p: *const T, len: usize) -> bool {
@@ -92,9 +68,8 @@ pub(super) unsafe extern "C" fn pop_prepare(
 }
 
 // ids[n], order[count*n], pitch[count], poses[count*n][2], frozen[count].
-// The plain decoder accepts uninitialized output. Only the frozen prefix
-// of each repair lane must have initialized coordinates in item order.
-unsafe fn run(raw: *const Table, b: Batch, frozen: Option<*const i32>, backend: Backend) -> i32 {
+// Only the frozen prefix of each lane has initialized coordinates.
+unsafe fn run(raw: *const Table, b: Batch, frozen: *const i32) -> i32 {
     if !valid(raw, 1) || !(1..=MAX_ITEMS as i32).contains(&b.n) || !(1..=4096).contains(&b.count) {
         return -1;
     }
@@ -112,7 +87,7 @@ unsafe fn run(raw: *const Table, b: Batch, frozen: Option<*const i32>, backend: 
     if !input(b.ids, n)
         || !input(b.order, total)
         || !input(b.pitch, count)
-        || frozen.is_some_and(|p| !input(p, count))
+        || !input(frozen, count)
     {
         return -1;
     }
@@ -121,7 +96,7 @@ unsafe fn run(raw: *const Table, b: Batch, frozen: Option<*const i32>, backend: 
     let ids = unsafe { slice::from_raw_parts(b.ids, n) };
     let order = unsafe { slice::from_raw_parts(b.order, total) };
     let pitch = unsafe { slice::from_raw_parts(b.pitch, count) };
-    let frozen = frozen.map(|p| unsafe { slice::from_raw_parts(p, count) });
+    let frozen = unsafe { slice::from_raw_parts(frozen, count) };
     let mut bound = 0i64;
     for &id in ids {
         if id as usize >= table.boxes.len() / 2 {
@@ -131,13 +106,7 @@ unsafe fn run(raw: *const Table, b: Batch, frozen: Option<*const i32>, backend: 
     }
     // Even with a frozen offset of INT_MAX/4 and 511 rows of pitch at
     // 1_000_000, this bounds the score, box edges and exclusion limits.
-    let cpu = matches!(backend, Backend::Cpu);
-    let limit = if cpu && frozen.is_some() {
-        i32::MAX / 4
-    } else {
-        i32::MAX / 2
-    };
-    if bound > i64::from(limit) {
+    if bound > i64::from(i32::MAX / 4) {
         return -1;
     }
 
@@ -145,7 +114,7 @@ unsafe fn run(raw: *const Table, b: Batch, frozen: Option<*const i32>, backend: 
     let mut required = [0u64; 4];
     for (lane, codes) in order.chunks_exact(n).enumerate() {
         if !(-1_000_000..=1_000_000).contains(&pitch[lane])
-            || frozen.is_some_and(|f| !(0..=b.n).contains(&f[lane]))
+            || !(0..=b.n).contains(&frozen[lane])
         {
             return -1;
         }
@@ -179,29 +148,11 @@ unsafe fn run(raw: *const Table, b: Batch, frozen: Option<*const i32>, backend: 
         }
     }
 
-    if !cpu {
-        let grid = Grid {
-            forms: table.boxes.len() as i32,
-            rows: table.rows,
-            boxes: table.boxes.as_ptr(),
-            bands: table.bands.as_ptr(),
-        };
-        // The fragment plugin checks frozen coordinates and orientations
-        // before uploading them. It expects the original order unmodified.
-        return match backend {
-            Backend::Cuda(device, launch) => unsafe { launch(device, grid, b) },
-            Backend::Restore(device, launch) => unsafe {
-                launch(device, grid, b, frozen.unwrap().as_ptr())
-            },
-            Backend::Cpu => unreachable!(),
-        };
-    }
-
     let poses =
         unsafe { slice::from_raw_parts_mut(b.poses.cast::<MaybeUninit<[i32; 2]>>(), total) };
     let mut prior = [Placed::default(); MAX_ITEMS];
     for (lane, codes) in order.chunks_exact(n).enumerate() {
-        let kept = frozen.map_or(0, |f| f[lane] as usize);
+        let kept = frozen[lane] as usize;
         let answers = &mut poses[lane * n..(lane + 1) * n];
         for (k, &code) in codes.iter().enumerate() {
             let item = (code >> 2) as usize;
@@ -235,36 +186,6 @@ unsafe fn run(raw: *const Table, b: Batch, frozen: Option<*const i32>, backend: 
 }
 
 #[no_mangle]
-pub(super) unsafe extern "C" fn pop_batch(
-    raw: *const Table,
-    n: i32,
-    count: i32,
-    both: i32,
-    ids: *const i32,
-    order: *const i32,
-    pitch: *const i32,
-    poses: *mut i32,
-    device: *mut c_void,
-    launch: Option<Launch>,
-) -> i32 {
-    let b = Batch {
-        n,
-        count,
-        both,
-        ids,
-        order,
-        pitch,
-        poses,
-    };
-    let backend = match launch {
-        Some(_) if device.is_null() => return -1,
-        Some(f) => Backend::Cuda(device, f),
-        None => Backend::Cpu,
-    };
-    guard(-1, || unsafe { run(raw, b, None, backend) })
-}
-
-#[no_mangle]
 pub(super) unsafe extern "C" fn repair_batch(
     raw: *const Table,
     n: i32,
@@ -285,37 +206,5 @@ pub(super) unsafe extern "C" fn repair_batch(
         pitch,
         poses,
     };
-    guard(-1, || unsafe { run(raw, b, Some(frozen), Backend::Cpu) })
-}
-
-#[no_mangle]
-pub(super) unsafe extern "C" fn repair_launch(
-    raw: *const Table,
-    n: i32,
-    count: i32,
-    both: i32,
-    ids: *const i32,
-    order: *const i32,
-    pitch: *const i32,
-    poses: *mut i32,
-    frozen: *const i32,
-    device: *mut c_void,
-    launch: Option<Start>,
-) -> i32 {
-    let Some(launch) = launch else { return -1 };
-    if device.is_null() {
-        return -1;
-    }
-    let b = Batch {
-        n,
-        count,
-        both,
-        ids,
-        order,
-        pitch,
-        poses,
-    };
-    guard(-1, || unsafe {
-        run(raw, b, Some(frozen), Backend::Restore(device, launch))
-    })
+    guard(-1, || unsafe { run(raw, b, frozen) })
 }

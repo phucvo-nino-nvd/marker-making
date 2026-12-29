@@ -1,6 +1,71 @@
 #include "../place.hpp"
-#include "grid.hpp"
 #include <climits>
+
+// The horizontal coordinate uses conservative sub-millimetre bounds. A
+// candidate y is an integer multiple of fabric_width / rows. Reconstruct
+// output using original vertices, never quantized vertices.
+namespace pop {
+constexpr int SCALE = 2048, MAX_ITEMS = 768, MAX_ROWS = 512;
+using Key = unsigned long long;
+struct Box { int width, height; };
+struct Placed { int left, right, row, id; };
+struct Grid {
+    int forms, rows;
+    const Box* box;
+    // Each ordered pair has 2*rows lower, then 2*rows upper exclusion limits.
+    const int* bands;
+};
+struct Batch {
+    int n, count, both;
+    const int *ids, *order, *pitch;
+    int* poses;
+};
+
+inline int offset(Grid g, int prior, int next, int shift) {
+    return (prior*g.forms+next)*(4*g.rows)+g.rows+shift;
+}
+
+// The boxes, not the exclusion intervals, are ordered by left edge. Jump
+// across each blocking interval and revisit any pending intervals crossed.
+inline int leftmost(Grid g, const Placed* prior, int count, int id,
+                       int row, int width, int x=0) {
+    int restart=count, frontier=0x7fffffff;
+    for (int i=0; i<count;) {
+        Placed q=prior[i++];
+        if (x+width<=q.left) break;
+        if (x>=q.right) continue;
+        int k=offset(g,q.id,id,row-q.row);
+        int high=q.left+g.bands[k+2*g.rows];
+        if (x>=high) continue;
+        int low=q.left+g.bands[k];
+        if (x<=low) {
+            if (frontier>low) frontier=low;
+            if (restart>=i) restart=i-1;
+        } else {
+            x=high;
+            if (x>frontier) {
+                i=restart;
+                restart=count;
+                frontier=0x7fffffff;
+            }
+        }
+    }
+    return x;
+}
+
+inline Key key(int x, int pitch, int row, int top, int turn) {
+    int side=pitch>=0 ? row : top-row;
+    int score=x+(pitch>=0 ? pitch : -pitch)*side;
+    return (Key(score)<<16) | ((side<<1)|turn);
+}
+
+inline Placed decode(Key best, int top, int pitch, int id, int width) {
+    int side=int((best&65535u)>>1);
+    int row=pitch>=0 ? side : top-side;
+    int x=int(best>>16)-(pitch>=0 ? pitch : -pitch)*side;
+    return {x,x+width,row,id^int(best&1)};
+}
+} // namespace pop
 
 namespace pop {
 using namespace iu;
@@ -106,13 +171,22 @@ inline Key evaluate(Grid g, const Placed* prior, int count, int id, int pitch, i
     return best;
 }
 
-inline void simulate(Grid g, Batch b, int lane) {
+bool fill(Grid g, Batch b, int lane, int kept) {
     Placed prior[MAX_ITEMS];
     int pitch=b.pitch[lane];
     for (int k=0;k<b.n;++k) {
         int code=b.order[lane*b.n+k], item=code>>2;
         int id=2*b.ids[item]+(code&1);
-        const Box f=g.box[id];
+        Box f=g.box[id];
+        int* dst=b.poses+2*(lane*b.n+item);
+        if (k<kept) {
+            int x=dst[0], r=dst[1]>>1;
+            if ((k && x<prior[k-1].left) || x<0 || x>INT_MAX/4 ||
+                r<0 || r+f.height>g.rows || (dst[1]&1)!=(id&1))
+                return false;
+            prior[k]={x,x+f.width,r,id};
+            continue;
+        }
         Key best=evaluate(g,prior,k,id,pitch,0);
         if (code&2) best=std::min(best,evaluate(g,prior,k,id^1,pitch,1));
         Placed q=decode(best,g.rows-f.height,pitch,id,f.width);
@@ -122,10 +196,10 @@ inline void simulate(Grid g, Batch b, int lane) {
             --j;
         }
         prior[j]=q;
-        int* answer=b.poses+2*(lane*b.n+item);
-        answer[0]=q.left;
-        answer[1]=(q.row<<1)|(q.id&1);
+        dst[0]=q.left;
+        dst[1]=(q.row<<1)|(q.id&1);
     }
+    return true;
 }
 } // namespace pop
 
@@ -143,25 +217,32 @@ int pop_prepare(void* p,int n,const int* ids,const int* angles,double seconds) {
         return table->prepare(n,ids,angles,seconds) ? table->profiles : 0;
     } catch (...) { return -1; }
 }
-int pop_batch(void* p,int n,int count,int both,const int* ids,const int* order,
-              const int* pitch,int* poses,void* device,pop::Launch launch) {
-    if (!p || count<1 || count>4096 || n<1 || n>pop::MAX_ITEMS) return -1;
-    pop::Grid grid=static_cast<pop::Table*>(p)->grid();
-    pop::Batch batch{n,count,both,ids,order,pitch,poses};
-    for (int i=0;i<n;++i)
-        if (ids[i]<0 || ids[i]>=grid.forms/2) return -1;
-    int seen[pop::MAX_ITEMS]{};
+}
+
+extern "C" int repair_batch(void* raw,int n,int count,int both,const int* ids,
+                    const int* order,const int* pitch,int* poses,const int* frozen) {
+    using namespace pop;
+    if (!raw || !ids || !order || !pitch || !poses || !frozen || n<1 || n>MAX_ITEMS || count<1 || count>4096) return -1;
+    auto* table=static_cast<Table*>(raw);
+    Grid g=table->grid();
+    Batch b{n,count,both,ids,order,pitch,poses};
+    int64_t bound=0;
+    for (int j=0;j<n;++j) {
+        if (ids[j]<0 || ids[j]>=g.forms/2) return -1;
+        bound+=g.box[2*ids[j]].width;
+    }
+    if (bound>INT_MAX/4) return -1;
+    int seen[MAX_ITEMS]{};
     for (int lane=0;lane<count;++lane) {
-        if (pitch[lane]<-1000000 || pitch[lane]>1000000) return -1;
+        if (frozen[lane]<0 || frozen[lane]>n ||
+            pitch[lane]<-1000000 || pitch[lane]>1000000) return -1;
         for (int i=0;i<n;++i) {
             int code=order[lane*n+i];
             if (code<0 || code>=4*n || (!both && (code&2)) || seen[code>>2]==lane+1)
                 return -1;
             seen[code>>2]=lane+1;
         }
+        if (!fill(g,b,lane,frozen[lane])) return -1;
     }
-    if (launch) return launch(device,grid,batch);
-    for (int lane=0;lane<count;++lane) pop::simulate(grid,batch,lane);
     return 1;
-}
 }

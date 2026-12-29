@@ -6,6 +6,7 @@ publish = false
 
 [lib]
 name = "cutting_rust"
+path = "lib.rs"
 crate-type = ["cdylib", "rlib"]
 
 [features]

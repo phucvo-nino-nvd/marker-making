@@ -1,3 +1,6 @@
+#ifdef IU_B911
+#include <deque>
+#endif /* IU_B911 */
 // Repeating principal-piece columns. All coordinates in mm.
 // A proposal is not an accepted marker until the final checker accepts it.
 #pragma once
@@ -168,6 +171,112 @@ struct Cell {
     vector<std::pair<int,int>> counts;
 };
 
+#ifdef IU_B911
+// Included inside namespace iu::strips, after Cell. Free rotation only.
+struct Slots {
+    Search& s;
+    struct Bar {double x,y,dy;Band band;};
+    vector<Bar> barriers;
+    vector<double> probes;
+    vector<std::pair<double,double>> ranges;
+    explicit Slots(Search& search):s(search) {
+        barriers.reserve(32); probes.reserve(128); ranges.reserve(96);
+    }
+
+    // All positions are normalized modulo P. Touching a neighbour across
+    // a seam is legal, but interpenetration must be excluded on both sides.
+    bool insert(Cell &c,int key,double bias,bool top,int grid) {
+        const double P=c.pitch,W=s.W;
+        auto &shape=s.table.shapes[0][2*key];
+        V h=shape.half;
+        if(h.x>P+EPS || h.y*2>W+EPS || shape.area+c.area>W*P+EPS ||
+           s.table.get(2*key,2*key).hi(0.)>P+EPS)return false;
+        double score=INF;
+        Placed best{};
+        probes.clear();
+        for(int i=0;i<grid;i++)probes.push_back((W-2*h.y)*(i+.5)/grid+h.y);
+        probes.push_back(h.y);probes.push_back(W-h.y);
+        for(auto& p:c.pieces) {
+            double lo=p.p.y-p.half.y-h.y,hi=p.p.y+p.half.y+h.y;
+            if(lo>=h.y)probes.push_back(lo);
+            if(hi<=W-h.y)probes.push_back(hi);
+        }
+        for(int bit=0;bit<=1;bit++) {
+            int id=2*key+bit;
+            barriers.clear();
+            for(auto &b:c.pieces)barriers.push_back({b.p.x,b.p.y,b.half.y+h.y,s.table.get(b.id,id)});
+            for(double y:probes) {
+                ranges.clear();
+                bool blocked=false;
+                for(auto &b:barriers) {
+                    double dy=y-b.y;
+                    if(std::abs(dy)>=b.dy-EPS)continue;
+                    double x=b.x+b.band.lo(dy),w=b.band.hi(dy)+b.x-x;
+                    if(w>P+EPS){blocked=true;break;}
+                    x-=P*std::floor(x/P);
+                    if(x+w>P-EPS)ranges.emplace_back(x-P,x+w-P);
+                    ranges.emplace_back(x,x+w);
+                }
+                if(blocked)continue;
+                std::sort(ranges.begin(),ranges.end());
+                auto gap=[&](double a,double b) {
+                    if(b<a-EPS)return;
+                    // Prefer a tight pocket and a small open-end overhang.
+                    for(double x:{a,b}) {
+                        double origin=0.5*(c.span);
+                        x-=std::round((x-origin)/P)*P;
+                        double overshoot=std::max(0.,h.x-x)+std::max(0.,x+h.x-c.span);
+                        double cost=overshoot*.38+(b-a)*bias+.014*(top?W-y:y);
+                        if(cost<score) {best={{x,y},h,id};score=cost;}
+                    }
+                };
+                double prev=0.;
+                for(auto [x1,x2]:ranges) {
+                    if(x1>=-EPS)gap(prev,x1);
+                    prev=std::max(prev,x2);
+                    if(prev>P+EPS)break;
+                }
+                gap(prev,P);
+            }
+            if(s.expired())return false;
+        }
+        if(score==INF)return false;
+        if(best.start()<0.) {
+            double off=-best.start();
+            for(auto &p:c.pieces)p.p.x+=off;
+            best.p.x+=off;
+            c.span+=off;
+        }
+        c.pieces.push_back(best);
+        c.span=std::max(c.span,best.end());
+        c.high=std::max(c.high,best.p.y+h.y);
+        c.area+=shape.area;
+        c.counts.emplace_back(key,1);
+        return true;
+    }
+
+    void augment(Cell &c,int copies,const vector<int> &remaining,const vector<int> &shapes) {
+        auto spare=remaining;
+        for(auto [j,num]:c.counts)spare[j]-=copies*num;
+        vector<std::pair<double,int>> ids;
+        for(int k:shapes)if(spare[k]>=copies) {
+            double a=s.table.shapes[0][2*k].area;
+            if(a+c.area>c.pitch*s.W+EPS)continue;
+            ids.emplace_back(-a*(.65+s.random()*.7),k);
+        }
+        std::sort(ids.begin(),ids.end());
+        double bias=.04+.20*s.random();
+        bool top=s.pick(2);
+        for(auto [cost,k]:ids) {
+            if(c.pieces.size()>=22||s.expired())break;
+            int cap=std::min(spare[k]/copies,2);
+            for(int j=0;j<cap;j++)if(!insert(c,k,bias,top,37))break;
+        }
+    }
+};
+
+
+#endif /* IU_B911 */
 // Compute a finite boundary cut for a cylindrical row. Changing the phase
 // by one pitch is an exact translation of the same repeating arrangement.
 inline void cut(Cell &c) {
@@ -221,7 +330,11 @@ inline bool anchor(Search &s, Layout &a, const vector<int> &ids, int style) {
 // Style 16. No manual locks. For grouped rotation, assign whole sets to
 // alternating half-turns before selecting the rows which consume them.
 // The outer search chooses a product mix and verifies the complete output.
+#ifndef IU_B911
 inline Layout row_layout(Search& s,int levels) {
+#else /* IU_B911 */
+inline Layout row_layout(Search& s,int levels,bool augment_rows,double* log) {
+#endif /* IU_B911 */
     using namespace strips;
     if(s.n<4 || s.n>800 || s.expired())return {};
     auto& lib=s.table.shapes[0];
@@ -300,6 +413,48 @@ inline Layout row_layout(Search& s,int levels) {
     double penalty=.05+.40*s.random();
     vector<int> remaining;
     for(const auto &group:available)remaining.push_back(int(group.size()));
+#ifdef IU_B911
+    std::deque<Cell> occupied;
+    if (augment_rows) {
+    bool augment=!fixed&&!grouped;
+    Slots slots(s);
+
+    double preference=.42+.5*s.random();
+    const int number=4+s.pick(6);
+    for(int round=0;round<24;round++) {
+        using Option=std::tuple<double,Cell*,int>;
+        vector<Option> shortlist;
+        for(auto &c:cells) {
+            int copies=s.n;
+            for(auto [j,n]:c.counts)copies=std::min(copies,remaining[j]/n);
+            if(copies<1)continue;
+            double score=c.area/(s.W*(c.pitch+penalty*(c.span-c.pitch)/copies));
+            if(variant==2)score*=.97+.05*s.random();
+            shortlist.emplace_back(score,&c,copies);
+        }
+        if(shortlist.empty())break;
+        int count=std::min<int>(augment?number:1,shortlist.size());
+        std::partial_sort(shortlist.begin(),shortlist.begin()+count,shortlist.end(),
+                          [](const Option& a,const Option& b){return std::get<0>(a)>std::get<0>(b);});
+        double best=round?floor:0.;
+        Cell win{};
+        int ncopy=0;
+        for(int x=0;x<count;x++){
+            auto [value,source,copies]=shortlist[x];
+            Cell c=*source;
+            if(augment && !s.expired())slots.augment(c,copies,remaining,shapes);
+            double score=value*(1+preference*(c.area/source->area-1));
+            score*=1.-std::min(.15,.2*(c.span-source->span)/(c.pitch*copies));
+            if(score>best){best=score;win=std::move(c);ncopy=copies;}
+        }
+        if(!ncopy)break;
+        for(auto [j,n]:win.counts)remaining[j]-=n*ncopy;
+        auto &part=occupied.emplace_back(std::move(win));
+        chosen.emplace_back(&part,ncopy);
+    }
+
+    } else {
+#endif /* IU_B911 */
     for(int round=0;round<24;round++) {
         double best=round?floor:0.;
         Cell *win=nullptr;
@@ -316,6 +471,9 @@ inline Layout row_layout(Search& s,int levels) {
         for(auto [j,n]:win->counts)remaining[j]-=n*count;
         chosen.emplace_back(win,count);
     }
+#ifdef IU_B911
+    }
+#endif /* IU_B911 */
     if(chosen.empty())return {};
     int mode=s.pick(4);
     if(mode)std::shuffle(chosen.begin(),chosen.end(),s.rng);
@@ -358,7 +516,96 @@ inline Layout row_layout(Search& s,int levels) {
         key[i]=a*(1.+noise_scale*(s.random()-.5));
     }
     std::stable_sort(todo.begin(),todo.end(),[&](int i,int j){return key[i]>key[j];});
+#ifdef IU_B911
+    const auto before=Clock::now();
+    const auto frame=layout;
+#endif /* IU_B911 */
     Insertion(s).fill(layout,todo,style,std::clamp(levels,28,96));
+#ifdef IU_B911
+    const auto finished=Clock::now();
+    if (todo.size()<4 || fixed || grouped)return layout;
+    double core=0.,best=Search::length(layout);
+    for(int i:pinned)core=std::max(core,layout[i].end());
+    if(core+EPS>=best)return layout;
+    if(finished+(finished-before)*11/10<=s.deadline) {
+    // Detect which types force a new section. Promote types consuming
+    // tail space disproportionately, before their pockets disappear.
+    vector<double> score(lib.size()/2),weight(lib.size()/2);
+    double edge=std::min(core,best*.88);
+    for(int i:todo) {
+        const auto& b=layout[i];
+        double z=std::max(0.,b.end()-edge)/(best-edge);
+        double pressure=std::min(1.,std::max(0.,b.end()-edge)/(2*b.half.x));
+        score[b.id/2]+=pressure*(.25+.75*z);
+        weight[b.id/2]+=1.;
+    }
+    double gain=2.+4.*s.random();
+    for(int i:todo) {
+        int k=layout[i].id/2;
+        key[i]=lib[2*k].area*(1.+gain*std::sqrt(score[k]/weight[k]));
+    }
+    std::stable_sort(todo.begin(),todo.end(),[&](int i,int j){return key[i]>key[j];});
+    Layout other=frame;
+    Insertion extra(s);
+    extra.tight=.12+.77*s.random();
+    log[4]=1.;
+    log[5]=todo.size();
+    if(extra.fill(other,todo,s.pick(4),std::clamp(levels,28,96),best-EPS,&log[6])
+       && Search::length(other)<best-EPS && s.feasible(other)){
+        layout=std::move(other);
+        best=Search::length(layout);
+        log[7]=1.;
+    }
+    }
+    // The immutable frame is already installed. Allocate short suffix
+    // retries only once the actual insertion runtime and quality are known.
+    const auto start_local=Clock::now();
+    if(start_local>=s.deadline)return layout;
+    double ideal=0.;
+    for(const auto& spec:s.spec)ideal+=lib[spec.shape].area/s.W;
+    if(!(ideal>0.))return layout;
+    log[8]=ideal;
+    log[9]=best;
+    auto allowance=s.table.follow.trials(best/ideal,s.n,s.rng,s.spec);
+    log[10]=allowance;
+    const double per=std::chrono::duration<double>(finished-before).count()/todo.size();
+    for(int k=0;k<allowance;++k) {
+        if(best<=core+EPS || s.expired())break;
+        vector<int> subset;
+        double reach=k==0 ? .018 : .025+.067*s.random();
+        double edge=best-std::min(950.,std::max(95.,best*reach));
+        for(int i:todo)if(layout[i].end()>edge)subset.push_back(i);
+        if(subset.empty())break;
+        const double left=std::chrono::duration<double>(s.deadline-Clock::now()).count();
+        if(left<per*subset.size()*2.4+.0003)break;
+        if(k==0){
+            for(int i:subset)key[i]=lib[layout[i].id].area;
+        } else {
+            const double gain=.4+2.8*s.random();
+            for(int i:subset) {
+                double difficulty=(layout[i].end()-edge)/(best-edge);
+                double area=lib[layout[i].id].area;
+                key[i]=area*(1.+gain*difficulty)*(.87+.26*s.random());
+            }
+        }
+        std::stable_sort(subset.begin(),subset.end(),[&](int i,int j){return key[i]>key[j];});
+        Layout trial=layout;
+        Insertion move(s);
+        if(k>0)move.tight=.15+.70*s.random();
+        ++log[11];
+        log[12]+=subset.size();
+        if(!move.fill(trial,subset,k==0 ? 0:s.pick(4),std::clamp(levels,28,96),best-EPS))continue;
+        double length=Search::length(trial);
+        if(length<best-EPS && s.feasible(trial)) {
+            ++log[13];
+            log[15]+=best-length;
+            best=length;
+            layout=std::move(trial);
+        }
+    }
+    log[14]=std::chrono::duration<double>(Clock::now()-start_local).count();
+
+#endif /* IU_B911 */
     return layout;
 }
 } // namespace iu

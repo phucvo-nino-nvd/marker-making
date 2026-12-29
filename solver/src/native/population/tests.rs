@@ -1,8 +1,7 @@
 use super::abi::*;
 use super::*;
 use crate::profile::V;
-use std::ffi::c_void;
-use std::mem::{size_of, MaybeUninit};
+use std::mem::MaybeUninit;
 use std::ptr::{null, null_mut};
 
 const IDS: [i32; 6] = [0, 1, 2, 0, 1, 2];
@@ -30,7 +29,7 @@ fn shapes() -> Tables {
 
 #[test]
 fn cpp_batch_and_fragment_coordinates() {
-    // Golden output of native/population/repair.cpp at 96 rows, same inputs
+    // Golden output of native/population/kernel.cpp at 96 rows, same inputs
     // for all three lanes. Check actual encoded coordinates and orientation.
     let native = shapes();
     unsafe {
@@ -42,7 +41,7 @@ fn cpp_batch_and_fragment_coordinates() {
         assert_eq!(prepare(0.), 36);
         let mut out = MaybeUninit::<[i32; 36]>::uninit();
         assert_eq!(
-            pop_batch(
+            repair_batch(
                 pop,
                 6,
                 3,
@@ -51,8 +50,7 @@ fn cpp_batch_and_fragment_coordinates() {
                 ORDER.as_ptr(),
                 PITCH.as_ptr(),
                 out.as_mut_ptr().cast(),
-                null_mut(),
-                None
+                [0; 3].as_ptr(),
             ),
             1
         );
@@ -165,7 +163,7 @@ fn rejects_bad_inputs_before_use() {
         assert_eq!(pop_prepare(pop, 1, [-1].as_ptr(), ids, 1.), -1);
         let mut out = [0; 4];
         let run = |order: &[i32; 2], pitch, dest| {
-            pop_batch(
+            repair_batch(
                 pop,
                 2,
                 1,
@@ -174,8 +172,7 @@ fn rejects_bad_inputs_before_use() {
                 order.as_ptr(),
                 [pitch].as_ptr(),
                 dest,
-                null_mut(),
-                None,
+                [0].as_ptr(),
             )
         };
         assert_eq!(run(&[0, 4], 0, out.as_mut_ptr()), -1);
@@ -204,80 +201,6 @@ fn rejects_bad_inputs_before_use() {
         ] {
             assert_eq!(repair(invalid.as_mut_ptr(), [2].as_ptr()), -1);
         }
-        pop_destroy(pop);
-    }
-}
-
-unsafe extern "C" fn launch(device: *mut c_void, g: Grid, b: Batch) -> i32 {
-    if g.rows == 32
-        && g.forms == 6
-        && b.n == 6
-        && b.count == 3
-        && b.both == 1
-        && !g.bands.is_null()
-        && unsafe { (*g.boxes).width } == 18944
-        && unsafe { *b.order.add(7) } == 14
-        && unsafe { *b.pitch.add(1) } == -377
-        && unsafe { *b.ids.add(2) } == 2
-        && !b.poses.is_null()
-    {
-        unsafe { *device.cast::<i32>() }
-    } else {
-        -1
-    }
-}
-
-unsafe extern "C" fn restore(device: *mut c_void, g: Grid, b: Batch, keep: *const i32) -> i32 {
-    unsafe { launch(device, g, b) + *keep.add(1) }
-}
-
-#[test]
-fn by_value_cuda_callbacks_propagate_status() {
-    if size_of::<usize>() == 8 {
-        assert_eq!(size_of::<Grid>(), 24);
-        assert_eq!(size_of::<Batch>(), 48);
-        assert_eq!(size_of::<Rect>(), 8);
-    }
-    let native = shapes();
-    let mut code = 41i32;
-    let handle = (&mut code as *mut i32).cast();
-    let mut out = [0; 36];
-    unsafe {
-        let pop = pop_create(&native, 32);
-        assert_eq!(pop_prepare(pop, 6, IDS.as_ptr(), ANGLES.as_ptr(), -1.), 36);
-        assert_eq!(
-            pop_batch(
-                pop,
-                6,
-                3,
-                1,
-                IDS.as_ptr(),
-                ORDER.as_ptr(),
-                PITCH.as_ptr(),
-                out.as_mut_ptr(),
-                handle,
-                Some(launch)
-            ),
-            41
-        );
-        let mut call = |keep, f| {
-            repair_launch(
-                pop,
-                6,
-                3,
-                1,
-                IDS.as_ptr(),
-                ORDER.as_ptr(),
-                PITCH.as_ptr(),
-                out.as_mut_ptr(),
-                keep,
-                handle,
-                f,
-            )
-        };
-        assert_eq!(call([0, 1, 0].as_ptr(), Some(restore)), 42);
-        assert_eq!(call(null(), Some(restore)), -1);
-        assert_eq!(call([0, 1, 0].as_ptr(), None), -1);
         pop_destroy(pop);
     }
 }

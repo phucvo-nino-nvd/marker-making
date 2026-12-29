@@ -1,6 +1,8 @@
 #include "guided.hpp"
 #include "rows.hpp"
+#ifdef IU_B911
 #include "tail.hpp"
+#endif /* IU_B911 */
 
 using namespace iu;
 
@@ -30,12 +32,20 @@ int iu_search(void *ptr, int n, const int *data, const double *initial,
         Search s(table,n,data,initial,seed,seconds);
         Insertion insert(s);
         Layout a;
+#ifndef IU_B911
+        if (style == 16) {
+#else /* IU_B911 */
         if (style == 161) {
             if (!initial) return -1;
             a=Ejection(s).run(levels);
         } else if (style == 16 || style == 17) {
+#endif /* IU_B911 */
             if (initial || n>600) return -1;
+#ifndef IU_B911
+            a=row_layout(s,levels);
+#else /* IU_B911 */
             a=row_layout(s,levels,style==17,stats);
+#endif /* IU_B911 */
         } else if (style == 13) {
             if (!initial || n>2048) return -1;
             a=Guide(s).run(s.input,levels);
@@ -62,8 +72,10 @@ int iu_search(void *ptr, int n, const int *data, const double *initial,
             out[3*i+1]=low.y;
             out[3*i+2]=(a[i].id&1)*180.;
         }
+#ifdef IU_B911
         if((style==16||style==17) && stats[8]>0.)
             table.follow.observe(stats[9]/stats[8],Search::length(a)/stats[8]);
+#endif /* IU_B911 */
         stats[0]=double(s.probes);
         stats[1]=double(s.pairs);
         stats[2]=double(table.cache.size());

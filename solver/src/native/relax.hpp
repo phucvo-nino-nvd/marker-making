@@ -136,6 +136,7 @@ inline void add(Field& a,const Field& b,double w) {
     for (size_t i=0; i<a.size(); ++i) a[i]=a[i]+b[i]*w;
 }
 
+#ifdef IU_B911
 // One pair stays in exactly the same pair of profile segments for many of
 // the small line-search steps. Cache only an open interval certified by both
 // neighboring segment ranges. Anything near an endpoint takes the old path.
@@ -176,12 +177,15 @@ struct ProjectionWindow {
     }
 };
 
+#endif /* IU_B911 */
 struct Energy {
     struct Near {
         int i, j;
         Band band;
         V half;
+#ifdef IU_B911
         ProjectionWindow memo{};
+#endif /* IU_B911 */
     };
     Search& search;
     const Layout& a;
@@ -271,7 +275,11 @@ struct Energy {
             V d=x[k.j]-x[k.i];
             if (std::abs(d.x)>=k.half.x || std::abs(d.y)>=k.half.y) continue;
             Projection proj;
+#ifndef IU_B911
+            if (proj.inside(k.band,d*(1./factor))) {
+#else /* IU_B911 */
             if (k.memo.project(proj,k.band,d*(1./factor))) {
+#endif /* IU_B911 */
                 V diff=proj.d*factor;
                 double mult=weights ? weights[k.i*n+k.j] : 1.;
                 sum+=diff.norm2()*mult;
@@ -354,7 +362,7 @@ inline double lower_bound(const Search& s, const Layout& a) {
 }
 
 // Reconcile an initially infeasible layout, e.g. after a mixed-size
-// substitution or a CUDA batch. Let the length grow when that is cheaper
+// substitution or a population batch. Let the length grow when that is cheaper
 // than moving obstructed pieces. Return only checked feasible arrangements.
 inline Layout reconcile(Search& s,Layout a,int passes) {
     const double lower=lower_bound(s,a);
