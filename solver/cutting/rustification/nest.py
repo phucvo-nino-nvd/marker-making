@@ -18,7 +18,7 @@ from checker import SIZES
 
 
 def order_binary():
-    default = Path(__file__).resolve().parents[1] / "target" / "release" / "nest"
+    default = Path(__file__).resolve().parents[2] / "target" / "release" / "nest"
     return Path(os.environ.get("IU_NEST_BIN") or default)
 
 

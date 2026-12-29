@@ -9,7 +9,7 @@ from pathlib import Path
 
 import orjson
 
-BINARY = Path(__file__).resolve().parents[1] / "target" / "release" / "turn"
+BINARY = Path(__file__).resolve().parents[2] / "target" / "release" / "turn"
 
 
 def available():
@@ -32,7 +32,7 @@ def improve(order, rows, angles, length, seconds, seed, stop):
     request = orjson.dumps(dict(width=order.width, length=length, seconds=seconds, seed=seed, threads=2,
                                 items=items, shapes=[p.points for p in shapes], initial=initial))
     with subprocess.Popen([BINARY], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                          env=dict(os.environ, CUDA_VISIBLE_DEVICES="", RAYON_NUM_THREADS="1")) as proc:
+                          env=dict(os.environ, RAYON_NUM_THREADS="1")) as proc:
         try:
             proc.stdin.write(request)
             proc.stdin.close()

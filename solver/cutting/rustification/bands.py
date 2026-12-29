@@ -33,7 +33,6 @@ def native(request, flag, deadline):
             env=dict(
                 os.environ,
                 RAYON_NUM_THREADS="1",
-                CUDA_VISIBLE_DEVICES="",
                 PRICE_STRICT="1",
                 PRICE_ITERS="2",
             ),

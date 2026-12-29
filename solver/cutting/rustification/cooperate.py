@@ -8,8 +8,8 @@ from __future__ import annotations
 from collections import Counter
 import math,os,subprocess,time
 import orjson
-from . import strip,master
-from .offer import offer_rows
+from .. import master, strip
+from ..offer import offer_rows
 
 
 class Duet:
@@ -97,10 +97,6 @@ class Duet:
     def play(self,search,mix,duration):
         p=self.p
         s=p.s
-        # One busy native lane plus one strip lane. Return the CUDA lease
-        # on its owner thread before beginning a long CPU-only episode.
-        if search.population is not None and search.request_cuda:
-            search.pool.submit(search.population.release_device).result()
         items=p.items[mix]
         order=p.order
         poses=p.cols[mix].poses
@@ -110,7 +106,7 @@ class Duet:
             initial=poses,seed=p.rng.getrandbits(63),seconds=max(0.,duration-.10),threads=1))+b"\n"
         try:
             child=subprocess.Popen([strip.BINARY],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
-                     stderr=subprocess.DEVNULL,env=dict(os.environ,CUDA_VISIBLE_DEVICES="",RAYON_NUM_THREADS="1"))
+                     stderr=subprocess.DEVNULL,env=dict(os.environ,RAYON_NUM_THREADS="1"))
         except OSError:
             return False
         pending=b""

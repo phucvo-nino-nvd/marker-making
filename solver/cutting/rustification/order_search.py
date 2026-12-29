@@ -12,7 +12,9 @@ import time
 import orjson
 
 from perf.gap import require_gap
-from . import master, nest, periodic
+from .. import master
+from . import nest
+from .periodic import Options
 from .planner import Planner
 
 
@@ -21,7 +23,7 @@ def supports(session):
     # table limits or other rotation modes. Keep those on their native paths.
     return (not session.single and session.initial is None and not session.constraints
             and not session.angles and not session.order.limits and session.rotation == "free"
-            and session.req.get("device", "cpu") == "cpu" and session.periodic == periodic.Options())
+            and session.periodic == Options())
 
 
 def _workers():
@@ -46,8 +48,7 @@ def _trial(session, binary, lane, folder, seconds):
         return []
     args = lane.command(binary, inp, out, seconds, session.seed)
     with subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                          stderr=subprocess.DEVNULL, env=dict(os.environ, CUDA_VISIBLE_DEVICES="",
-                                                              RAYON_NUM_THREADS="1")) as child:
+                          stderr=subprocess.DEVNULL, env=dict(os.environ, RAYON_NUM_THREADS="1")) as child:
         deadline = min(session.deadline, time.monotonic() + seconds + .4)
         while child.poll() is None:
             left = deadline - time.monotonic()

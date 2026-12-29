@@ -1,6 +1,6 @@
 """Fixed-work CPU comparison. Run from the repository root, for example:
 
-python -m solver.cutting.native.compare data/orders/dev3-105-pcs.json \
+./script/run.sh bench native data/orders/dev3-105-pcs.json \
     --cpp-dir /path/to/cpp --rust-dir /path/to/rust --repeat 3
 
 Each timed unit is a search call returning one marker for the selected mix.
@@ -19,7 +19,7 @@ from statistics import median
 from time import perf_counter
 
 NATIVE = dict(style=20, levels=32)
-POPULATION = dict(rows=96, batch=8, cuda=False)
+POPULATION = dict(rows=96, batch=8)
 GENERATIONS = 2
 GUARD_S = 120.0
 EPS = 1e-8
@@ -33,7 +33,7 @@ def measure(path, seed):
     from checker import Checker
     from ..model import Order, by_size
     from ..population import Population
-    from . import Native
+    from ..native import Native
 
     raw = path.read_bytes()
     data = json.loads(raw)
@@ -96,22 +96,21 @@ def measure(path, seed):
 
 
 def worker(paths, seed):
-    from . import LIB, POPULATION_LIB, library
-    from ..population import _decoder, _library
+    from ..native import LIB, POPULATION_LIB, library
+    from ..population import _library
 
     # Load both ABIs before the first timer, using the production bindings.
     library(LIB)
     _library(POPULATION_LIB)
-    _decoder()
     return {p.name: measure(p, seed) for p in paths}
 
 
 def run_backend(backend, folder, args):
     # Opaque C++ and Rust handles must never cross a library boundary.
     env = dict(os.environ, CUTTING_BACKEND=backend, CUTTING_LIB_DIR=str(folder),
-               CUDA_VISIBLE_DEVICES="", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
+               OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
                MKL_NUM_THREADS="1", RAYON_NUM_THREADS="1", NUMEXPR_NUM_THREADS="1")
-    command = [sys.executable, "-B", "-m", "solver.cutting.native.compare",
+    command = [sys.executable, "-B", "-m", "solver.cutting.rustification.compare",
                str(args.input), "--worker", "--seed", str(args.seed)]
     return json.loads(subprocess.check_output(command, env=env))
 
@@ -189,7 +188,7 @@ def summarize(cases):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog="./script/run.sh bench native", description=__doc__)
     parser.add_argument("input", type=Path, help="One order JSON file or a directory of orders")
     parser.add_argument("--cpp-dir", type=Path)
     parser.add_argument("--rust-dir", type=Path)
