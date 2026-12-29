@@ -154,7 +154,11 @@ fn main() -> Result<()> {
     match mode.as_deref() {
         Some("--price") => price::run(&line, &mut out),
         Some("--ring") => ring::run(&serde_json::from_str(&line)?, &mut out),
+        Some("--b911") => {
+            sparrow::sample::search::enable_vacancies();
+            run(&serde_json::from_str(&line)?, &mut out, false)
+        }
         None | Some("--polish") => run(&serde_json::from_str(&line)?, &mut out, mode.is_some()),
-        _ => anyhow::bail!("usage: strip [--polish | --ring | --price]"),
+        _ => anyhow::bail!("usage: strip [--b911 | --polish | --ring | --price]"),
     }
 }

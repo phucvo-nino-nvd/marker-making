@@ -1,12 +1,8 @@
-//! Bounded CPU and CUDA proposals. Every proposal comes back in the
-//! input coordinate system and must pass the same original-outline checks.
+//! Compress candidate layouts on CPU and verify them against the original outlines.
 use super::{Outline, Placed, Problem, polish};
 use crate::problem::Shape;
 use jagua_rs::probs::spp::entities::SPSolution;
-#[path = "cpu.rs"]
-mod cpu;
-#[cfg(iu_cuda)]
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 const CELL: f32 = 0.5;
@@ -15,11 +11,7 @@ const TRAVEL: f32 = 24.0;
 const GRID_LIMIT: usize = 32_000_000;
 const LANES: i32 = 16;
 const ITERATIONS: i32 = 2048;
-#[cfg(iu_cuda)]
-static DISABLED: AtomicBool = AtomicBool::new(false);
 
-// ABI shared with cuda/model.h. Lengths are checked before the FFI call.
-#[repr(C)]
 #[derive(Default)]
 struct Map {
     first: i32,
@@ -34,7 +26,6 @@ struct Map {
     inv_radius: f32,
     radius: f32,
 }
-#[repr(C)]
 #[derive(Default, Clone, Copy)]
 struct Pose {
     x: f32,
@@ -43,132 +34,19 @@ struct Pose {
     kind: i32,
 }
 
-#[repr(C)]
 #[derive(Default, Clone, Copy)]
 struct Score {
     energy: f32,
     worst: f32,
 }
 
-#[repr(C)]
-#[derive(Default)]
-struct Stats {
-    workspace: u64,
-    steps: i32,
-    line: i32,
-    setup_ms: f32,
-    elapsed_ms: f32,
-}
-
-#[repr(C)]
 struct Params {
-    kinds: i32,
-    points: i32,
-    pieces: i32,
-    pairs: i32,
-    cells: i32,
-    lanes: i32,
     steps: i32,
     seed: u32,
     width: f32,
     height: f32,
     excess: f32,
-    cell: f32,
     travel: f32,
-}
-const _: () = {
-    assert!(size_of::<Map>() == 44 && size_of::<Pose>() == 16);
-    assert!(size_of::<Params>() == 52 && size_of::<Stats>() == 24);
-    assert!(size_of::<Score>() == 8);
-};
-
-#[cfg(iu_rust_cuda)]
-mod rust_launch {
-    use super::{Map, Params, Pose, Score, Stats};
-    include!(concat!(env!("IU_CUDA_SRC"), "/compress.rs"));
-}
-#[cfg(iu_rust_cuda)]
-use rust_launch::iu_compress;
-#[cfg(all(iu_cuda, not(iu_rust_cuda)))]
-unsafe extern "C" {
-    fn iu_compress(
-        module: *const u8,
-        uuid: *const u8,
-        params: *const Params,
-        shapes: *const Map,
-        vertices: *const [f32; 2],
-        poses: *const Pose,
-        pairs: *const [i32; 2],
-        result: *mut Pose,
-        scores: *mut Score,
-        budget_ms: f32,
-        stats: *mut Stats,
-    ) -> i32;
-}
-
-#[cfg(iu_cuda)]
-#[repr(align(16))]
-struct Module<const N: usize>([u8; N]);
-#[cfg(iu_cuda)]
-const IMAGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/compress.fatbin"));
-#[cfg(iu_cuda)]
-static BINARY: Module<{ IMAGE.len() }> =
-    Module(*include_bytes!(concat!(env!("OUT_DIR"), "/compress.fatbin")));
-
-/// Refuse ordinals, lists, UUID prefixes and a missing explicit opt-in.
-#[cfg(any(test, iu_cuda))]
-fn uuid(visible: &str, selected: &str) -> Option<[u8; 16]> {
-    if visible != selected {
-        return None;
-    }
-    let bytes = visible.strip_prefix("GPU-")?.as_bytes();
-    if bytes.len() != 36 {
-        return None;
-    }
-    let mut value = [0u8; 16];
-    let mut j = 0;
-    for (i, &ch) in bytes.iter().enumerate() {
-        if matches!(i, 8 | 13 | 18 | 23) {
-            if ch != b'-' {
-                return None;
-            }
-        } else {
-            let digit = (ch as char).to_digit(16)? as u8;
-            value[j / 2] = (value[j / 2] << 4) | digit;
-            j += 1;
-        }
-    }
-    Some(value)
-}
-
-pub(crate) enum Device {
-    Cpu(usize),
-    #[cfg(iu_cuda)]
-    Cuda(std::fs::File, [u8; 16]),
-}
-
-pub(crate) fn reserve(threads: usize) -> Option<Device> {
-    // A busy shared GPU should not change the established GPU search schedule.
-    #[cfg(iu_cuda)]
-    if std::env::var_os("IU_CUDA_UUID").is_some() {
-        return reserve_gpu();
-    }
-    Some(Device::Cpu(threads.max(1)))
-}
-
-#[cfg(iu_cuda)]
-fn reserve_gpu() -> Option<Device> {
-    if DISABLED.load(Ordering::Relaxed) {
-        return None;
-    }
-    let id = uuid(&std::env::var("CUDA_VISIBLE_DEVICES").ok()?, &std::env::var("IU_CUDA_UUID").ok()?)?;
-    // The runner supplies one shared, empty file. This lease covers driver
-    // initialization, all allocations, kernel work and private context teardown.
-    // No other job waits here or exchanges any instance or solution data.
-    let path = std::path::PathBuf::from(std::env::var_os("IU_CUDA_GATES")?).join("0");
-    let gate = std::fs::File::options().read(true).write(true).open(path).ok()?;
-    gate.try_lock().ok()?;
-    Some(Device::Cuda(gate, id))
 }
 
 #[derive(Default)]
@@ -385,28 +263,19 @@ impl Outline<'_> {
         if self.best_n >= n || deadline.saturating_duration_since(Instant::now()).as_secs_f64() < 2.5 {
             return None;
         }
-        let device = reserve(self.threads)?;
         let input = build(&self.problem, self.shift);
         let batch = Batch::new(&self.problem, &input, n, excess)?;
         let size = input.len();
         let p = Params {
-            kinds: batch.maps.len() as i32,
-            points: batch.vertices.len() as i32,
-            pieces: size as i32,
-            pairs: batch.pairs.len() as i32,
-            cells: batch.cells as i32,
-            lanes: LANES,
             steps: ITERATIONS,
             seed: (seed ^ (seed >> 32)) as u32,
             width: self.problem.length as f32,
             height: self.problem.width as f32,
             excess,
-            cell: CELL,
             travel: TRAVEL,
         };
         let mut result = vec![Pose::default(); size * LANES as usize];
         let mut scores = vec![Score::default(); LANES as usize];
-        let mut stats = Stats::default();
         let budget = deadline
             .saturating_duration_since(Instant::now())
             .saturating_sub(Duration::from_secs(1))
@@ -414,61 +283,16 @@ impl Outline<'_> {
         if budget < Duration::from_millis(500) {
             return None;
         }
-        let backend = match device {
-            Device::Cpu(threads) => {
-                let start = Instant::now();
-                stats.steps = batch.run_cpu(&p, threads, start + budget, &mut result, &mut scores);
-                if stats.steps == 0 { return None; }
-                stats.elapsed_ms = start.elapsed().as_secs_f32() * 1000.;
-                "CPU"
-            }
-            #[cfg(iu_cuda)]
-            Device::Cuda(gate, id) => {
-                // SAFETY: every length in Params comes from its corresponding
-                // slice. The blocking driver call retains no Rust pointer and
-                // destroys its private context before releasing the gate.
-                let rc = unsafe {
-                    iu_compress(
-                        BINARY.0.as_ptr(),
-                        id.as_ptr(),
-                        &p,
-                        batch.maps.as_ptr(),
-                        batch.vertices.as_ptr(),
-                        batch.poses.as_ptr(),
-                        batch.pairs.as_ptr(),
-                        result.as_mut_ptr(),
-                        scores.as_mut_ptr(),
-                        budget.as_secs_f32() * 1000.,
-                        &mut stats,
-                    )
-                };
-                drop(gate);
-                if rc != 0 {
-                    log::warn!(
-                        "[CUDA] CPU fallback rc={rc} line={} steps={} ms={:.2}",
-                        stats.line,
-                        stats.steps,
-                        stats.elapsed_ms
-                    );
-                    if rc != -4 {
-                        DISABLED.store(true, Ordering::Relaxed);
-                    }
-                    return Some(false);
-                }
-                "CUDA"
-            }
-        };
+        let start = Instant::now();
+        let steps = batch.run(&p, self.threads.max(1), start + budget, &mut result, &mut scores);
+        if steps == 0 { return None; }
         let mut order: Vec<usize> = (0..scores.len()).collect();
         order.sort_by(|&i, &j| scores[i].energy.total_cmp(&scores[j].energy));
         let lead = scores[order[0]];
         log::info!(
-            "[{backend}] n={n} over={excess:.3} mm parts={size} pairs={} lanes={} steps={} bytes={} setup_ms={:.2} ms={:.2} loss={:.5} peak={:.5} action={action}",
-            p.pairs,
-            p.lanes,
-            stats.steps,
-            stats.workspace,
-            stats.setup_ms,
-            stats.elapsed_ms,
+            "[CPU] n={n} over={excess:.3} mm parts={size} pairs={} lanes={LANES} steps={steps} ms={:.2} loss={:.5} peak={:.5} action={action}",
+            batch.pairs.len(),
+            start.elapsed().as_secs_f32() * 1000.,
             lead.energy,
             lead.worst
         );
@@ -496,11 +320,348 @@ impl Outline<'_> {
                 self.best_n = n;
                 self.pending = Some(candidate);
                 self.flush();
-                log::info!("[{backend}] verified n={n} lane={i} saved={}", self.saved(n));
+                log::info!("[CPU] verified n={n} lane={i} saved={}", self.saved(n));
                 return Some(self.saved(n));
             }
         }
         Some(false)
+    }
+}
+
+struct Field<'a> {
+    batch: &'a Batch,
+    cells: Vec<AtomicU32>,
+}
+
+impl Field<'_> {
+    // Compute only cells reached by a boundary sample. Racing workers calculate
+    // the same value and do not need to synchronize any other data.
+    fn distance(&self, shape: &Map, i: usize, j: usize) -> f32 {
+        let slot = &self.cells[shape.offset as usize + j * shape.nx as usize + i];
+        let cached = f32::from_bits(slot.load(Relaxed));
+        if !cached.is_nan() {
+            return cached;
+        }
+        let x = shape.x0 + i as f32 * CELL;
+        let y = shape.y0 + j as f32 * CELL;
+        let poly = &self.batch.vertices[shape.first as usize..][..shape.count as usize];
+        let mut a = poly[poly.len() - 1];
+        let mut d = f32::MAX;
+        let mut inside = false;
+        for &b in poly {
+            let (ux, uy) = (b[0] - a[0], b[1] - a[1]);
+            let (vx, vy) = (x - a[0], y - a[1]);
+            let t = ((ux * vx + uy * vy) / (ux * ux + uy * uy).max(1e-15)).clamp(0., 1.);
+            let (dx, dy) = (vx - t * ux, vy - t * uy);
+            d = d.min(dx * dx + dy * dy);
+            if (a[1] > y) != (b[1] > y) && vx < ux * vy / uy {
+                inside = !inside;
+            }
+            a = b;
+        }
+        let value = if inside { -d.sqrt() } else { d.sqrt() };
+        slot.store(value.to_bits(), Relaxed);
+        value
+    }
+
+    fn sample(&self, s: &Map, x: f32, y: f32) -> Option<(f32, f32, f32)> {
+        if s.radius > 0. {
+            let r = (x * x + y * y).sqrt();
+            return Some(if r > 1e-7 {
+                (r - s.radius, x / r, y / r)
+            } else {
+                (r - s.radius, 1., 0.)
+            });
+        }
+        let (x, y) = ((x - s.x0) / CELL, (y - s.y0) / CELL);
+        if !(x >= 0. && y >= 0. && x < (s.nx - 1) as f32 && y < (s.ny - 1) as f32) {
+            return None;
+        }
+        let (i, j) = (x as usize, y as usize);
+        let (x, y) = (x - i as f32, y - j as f32);
+        let a = self.distance(s, i, j);
+        let b = self.distance(s, i + 1, j);
+        let c = self.distance(s, i, j + 1);
+        let d = self.distance(s, i + 1, j + 1);
+        let gx = b - a + y * ((d - c) - (b - a));
+        let gy = c - a + x * ((d - b) - (c - a));
+        let norm = (gx * gx + gy * gy).max(1e-12).sqrt();
+        let lower = a + x * (b - a);
+        Some((lower + y * (c + x * (d - c) - lower), gx / norm, gy / norm))
+    }
+}
+
+fn noise(mut x: u32) -> f32 {
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7feb352d);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x846ca68b);
+    x ^= x >> 16;
+    (x >> 8) as f32 * (2. / 16777216.) - 1.
+}
+
+#[derive(Default, Clone, Copy)]
+struct Motion {
+    x: f32,
+    y: f32,
+    angle: f32,
+}
+struct State {
+    pose: Pose,
+    sin: f32,
+    cos: f32,
+    velocity: Motion,
+    push: Motion,
+    weight: f32,
+}
+
+impl State {
+    fn push(&mut self, x: f32, y: f32, angle: f32, weight: f32) {
+        self.push.x += x;
+        self.push.y += y;
+        self.push.angle += angle;
+        self.weight += weight;
+    }
+
+    fn advance(&mut self, initial: Pose, shape: &Map, params: &Params, beta: f32, gain: f32) {
+        let gain = gain / self.weight.max(1.);
+        let v = &mut self.velocity;
+        v.x = v.x * beta + gain * self.push.x;
+        v.y = v.y * beta + gain * self.push.y;
+        v.angle = v.angle * beta + gain * self.push.angle;
+        self.push = Motion::default();
+        self.weight = 0.;
+        let clip = (3.5 / (1e-9 + v.x * v.x + v.y * v.y + v.angle * v.angle).sqrt()).min(1.);
+        v.x *= clip;
+        v.y *= clip;
+        v.angle *= clip;
+        let a = &mut self.pose;
+        a.x += v.x;
+        a.y += v.y;
+        a.angle += v.angle * shape.inv_radius;
+        // Stay inside the motion envelope used to build the pair list.
+        let pivot = a.x.clamp(initial.x - params.excess, initial.x);
+        let r = if shape.radius > 0. {
+            0.
+        } else {
+            1.44 / shape.inv_radius
+        };
+        let change =
+            (a.x - pivot).abs().max((a.y - initial.y).abs()) + r * (a.angle - initial.angle).abs();
+        if change > params.travel {
+            let k = params.travel / change;
+            a.x = pivot + k * (a.x - pivot);
+            a.y = initial.y + k * (a.y - initial.y);
+            a.angle = initial.angle + k * (a.angle - initial.angle);
+            *v = Motion::default();
+        }
+        (self.sin, self.cos) = a.angle.sin_cos();
+    }
+}
+
+impl Field<'_> {
+    fn relax(
+        &self,
+        p: &Params,
+        lane: usize,
+        until: Instant,
+        out: &mut [Pose],
+        score: &mut Score,
+    ) -> i32 {
+        let batch = self.batch;
+        let gradual = matches!(lane % 4, 1 | 2);
+        let guided = lane >= 8;
+        let pad = 0.0125 + 0.015 * (lane % 3) as f32;
+        let jitter = if lane & 7 >= 4 {
+            2f32.min(0.25 + 0.14 * p.excess)
+        } else {
+            0.
+        };
+        let mut state: Vec<_> = batch
+            .poses
+            .iter()
+            .enumerate()
+            .map(|(i, &a)| {
+                let shape = &batch.maps[a.kind as usize];
+                let key = p
+                    .seed
+                    .wrapping_add(16127 * lane as u32)
+                    .wrapping_add(2654435761u32.wrapping_mul(i as u32));
+                let amount = if gradual { 0.65 } else { 1. };
+                let mut pose = a;
+                pose.x -= amount * p.excess * (a.x / (p.width + p.excess)).clamp(0., 1.);
+                pose.x += jitter * noise(key);
+                pose.y += jitter * noise(key.wrapping_add(1));
+                pose.angle += jitter * shape.inv_radius * noise(key.wrapping_add(2));
+                let (sin, cos) = pose.angle.sin_cos();
+                State {
+                    pose,
+                    sin,
+                    cos,
+                    velocity: Motion::default(),
+                    push: Motion::default(),
+                    weight: 0.,
+                }
+            })
+            .collect();
+        let mut pressure = vec![0f32; batch.pairs.len()];
+        let rate = if lane % 4 < 2 { 0.04 } else { 0.095 };
+        let decay = if lane % 2 == 1 { 0.9925 } else { 0.976 };
+        let rot = match lane % 4 {
+            3 => 0.22,
+            1 => 1.7,
+            _ => 0.8,
+        };
+        let start = Instant::now();
+        let seconds = until.saturating_duration_since(start).as_secs_f32();
+        if seconds <= 0. {
+            return 0;
+        }
+        for step in 0..p.steps {
+            // Reach the physical width even if the wall clock cuts a lane short.
+            let fraction =
+                (step as f32 / p.steps as f32).max(start.elapsed().as_secs_f32() / seconds);
+            let width = p.width
+                + if gradual {
+                    0.35 * p.excess * (1. - 3. * fraction).max(0.)
+                } else {
+                    0.
+                };
+            let (mut energy, mut peak) = (0f32, 0f32);
+            for (k, &[i, j]) in batch.pairs.iter().enumerate() {
+                if k % 32 == 0 && Instant::now() >= until {
+                    return step;
+                }
+                let (i, j) = (i as usize, j as usize);
+                let (a, b) = (&state[i], &state[j]);
+                let (u, v) = (
+                    &batch.maps[a.pose.kind as usize],
+                    &batch.maps[b.pose.kind as usize],
+                );
+                let mut worst = if guided { -0.6 } else { 0. };
+                let (mut nx, mut ny, mut ra, mut rb) = (0., 0., 0., 0.);
+                let points = &batch.vertices[u.points as usize..][..u.samples as usize];
+                for &[px, py] in points {
+                    let ax = a.cos * px - a.sin * py;
+                    let ay = a.sin * px + a.cos * py;
+                    let (x, y) = (a.pose.x + ax, a.pose.y + ay);
+                    let (dx, dy) = (x - b.pose.x, y - b.pose.y);
+                    let (error, gx, gy) = if i == j {
+                        let mut hit = (pad - x, 1., 0.);
+                        if x + pad - width > hit.0 {
+                            hit = (x + pad - width, -1., 0.);
+                        }
+                        if pad - y > hit.0 {
+                            hit = (pad - y, 0., 1.);
+                        }
+                        if y + pad - p.height > hit.0 {
+                            hit = (y + pad - p.height, 0., -1.);
+                        }
+                        hit
+                    } else {
+                        let Some((sdf, sx, sy)) =
+                            self.sample(v, b.cos * dx + b.sin * dy, b.cos * dy - b.sin * dx)
+                        else {
+                            continue;
+                        };
+                        (
+                            1. + pad - sdf,
+                            b.cos * sx - b.sin * sy,
+                            b.sin * sx + b.cos * sy,
+                        )
+                    };
+                    if error > worst {
+                        worst = error;
+                        nx = gx;
+                        ny = gy;
+                        ra = (ax * gy - ay * gx) * u.inv_radius;
+                        rb = if i == j {
+                            0.
+                        } else {
+                            (dy * gx - dx * gy) * v.inv_radius
+                        };
+                    }
+                }
+                if guided {
+                    pressure[k] = (decay * pressure[k] + rate * worst).clamp(0., 4.);
+                    if worst <= -0.6 {
+                        continue;
+                    }
+                }
+                let correction = worst + pressure[k];
+                if correction <= 0. {
+                    continue;
+                }
+                let load = if i == j { 1. } else { 0.55 };
+                let movement = load * correction
+                    / ((if i == j { 1. } else { 2. }) + rot * (ra * ra + rb * rb));
+                state[i].push(movement * nx, movement * ny, movement * rot * ra, load);
+                if i != j {
+                    state[j].push(-movement * nx, -movement * ny, movement * rot * rb, load);
+                }
+                energy += worst.max(0.).powi(2);
+                peak = peak.max(worst);
+            }
+            energy += 4. * peak * peak;
+            if width == p.width && energy < score.energy {
+                *score = Score {
+                    energy,
+                    worst: peak,
+                };
+                for (o, s) in out.iter_mut().zip(&state) {
+                    *o = s.pose;
+                }
+                if peak == 0. {
+                    return step + 1;
+                }
+            }
+            let mode = (lane / 2 % 4) as f32;
+            let beta = if guided {
+                0.52 + 0.064 * mode
+            } else {
+                (0.95 + 0.009 * mode) * (1. - 0.24 * (6. * fraction - 5.).clamp(0., 1.))
+            };
+            let gain = (if lane % 2 == 1 { 0.66 } else { 0.92 }) * (if guided { 1. } else { 0.74 });
+            for (s, &a) in state.iter_mut().zip(&batch.poses) {
+                s.advance(a, &batch.maps[a.kind as usize], p, beta, gain);
+            }
+        }
+        p.steps
+    }
+}
+
+impl Batch {
+    fn run(
+        &self,
+        p: &Params,
+        threads: usize,
+        until: Instant,
+        result: &mut [Pose],
+        scores: &mut [Score],
+    ) -> i32 {
+        let field = Field {
+            batch: self,
+            cells: (0..self.cells)
+                .map(|_| AtomicU32::new(f32::NAN.to_bits()))
+                .collect(),
+        };
+        let mut jobs: Vec<_> = result
+            .chunks_mut(self.poses.len())
+            .zip(scores)
+            .map(|(poses, s)| {
+                s.energy = f32::MAX;
+                (poses, s, 0)
+            })
+            .collect();
+        let chunk = jobs.len().div_ceil(threads);
+        let count = jobs.len();
+        crate::cpu_trials(&mut jobs, threads, |lane, (out, score, steps)| {
+            let left = (chunk - lane % chunk).min(count - lane);
+            let now = Instant::now();
+            let stop = now + until.saturating_duration_since(now) / left as u32;
+            *steps = field.relax(p, lane, stop, out, score);
+        });
+        jobs.iter().map(|j| j.2).sum()
     }
 }
 
@@ -510,18 +671,7 @@ mod tests {
     use crate::problem::PieceType;
     use std::sync::atomic::Ordering;
     #[test]
-    fn only_one_explicit_full_uuid_is_eligible() {
-        let id = "GPU-01234567-89ab-cdef-0123-456789abcdef";
-        assert_eq!(uuid(id, id).unwrap()[0], 1);
-        for bad in ["", "0", "1,2", "GPU-012345", "GPU-01234567-89ab-0000-0123-456789abcdef"] {
-            assert!(uuid(id, bad).is_none());
-            assert!(uuid(bad, id).is_none());
-        }
-        assert!(uuid(&format!("{id},{id}"), &format!("{id},{id}")).is_none());
-    }
-    #[test]
-    #[cfg_attr(iu_cuda, ignore = "requires the selected CUDA device and an uncontested gate")]
-    fn device_result_passes_exact_validation_and_publishes_once() {
+    fn batch_result_passes_exact_validation_and_publishes_once() {
         use crate::engine::{Engine, EngineConfig};
         use jagua_rs::geometry::DTransformation;
         use jagua_rs::probs::spp::entities::{SPPlacement, SPProblem};
@@ -563,11 +713,6 @@ mod tests {
         let fine = &mut engine.fine;
         fine.checkpoint = Some(&write);
         let until = Instant::now() + Duration::from_secs(10);
-        #[cfg(iu_cuda)]
-        {
-            let _lease = reserve_gpu().expect("CUDA acceptance test needs a free lease");
-            assert!(fine.batch_compress(&layout, 2, 8., until, 19).is_none());
-        }
         assert_eq!(fine.batch_compress(&layout, 2, 8., until, 19), Some(true));
         assert!(fine.saved(2));
         assert!(fine.batch_compress(&layout, 2, 8., until, 19).is_none());

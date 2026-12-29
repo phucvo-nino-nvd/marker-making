@@ -1,9 +1,7 @@
 use super::{Board, DTransformation, Instant, Mask, SPPlacement, SPProblem, templates};
-use crate::contact::{Device, reserve};
-mod cpu;
+use std::time::Duration;
 use rand::rngs::Xoshiro256PlusPlus;
 use rand::{RngExt, SeedableRng};
-#[repr(C)]
 struct SlotBatch {
     rows: i32,
     width: i32,
@@ -15,68 +13,18 @@ struct SlotBatch {
     rotations: i32,
     solid: i32,
 }
-#[repr(C)]
 #[derive(Clone, Copy, Default)]
 struct Form {
     start: i32,
     height: i32,
     width: i32,
 }
-#[repr(C)]
 #[derive(Clone, Copy, Default)]
 struct Pick {
     first: u16,
     count: u16,
     slope: u16,
     kind: u16,
-}
-#[repr(C)]
-#[derive(Default)]
-struct Stats {
-    workspace: u64,
-    steps: i32,
-    line: i32,
-    setup_ms: f32,
-    elapsed_ms: f32,
-}
-#[cfg(iu_cuda)]
-#[repr(align(16))]
-struct Module<const N: usize>([u8; N]);
-#[cfg(iu_cuda)]
-const IMAGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/slots.fatbin"));
-#[cfg(iu_cuda)]
-static BINARY: Module<{ IMAGE.len() }> =
-    Module(*include_bytes!(concat!(env!("OUT_DIR"), "/slots.fatbin")));
-const _: () = {
-    assert!(
-        size_of::<SlotBatch>() == 36
-            && size_of::<Stats>() == 24
-            && size_of::<Form>() == 12
-            && size_of::<Pick>() == 8
-    );
-};
-#[cfg(iu_rust_cuda)]
-mod rust_launch {
-    use super::{Form, Pick, SlotBatch, Stats};
-    include!(concat!(env!("IU_CUDA_SRC"), "/slots.rs"));
-}
-#[cfg(iu_rust_cuda)]
-use rust_launch::iu_slots;
-#[cfg(all(iu_cuda, not(iu_rust_cuda)))]
-unsafe extern "C" {
-    fn iu_slots(
-        image: *const u8,
-        uuid: *const u8,
-        params: *const SlotBatch,
-        initial: *const [u16; 2],
-        len: *const i32,
-        forms: *const Form,
-        spans: *const [u16; 4],
-        order: *const Pick,
-        result: *mut [u16; 4],
-        budget: f32,
-        stats: *mut Stats,
-    ) -> i32;
 }
 const UNIT: f32 = 8.;
 const GAP_LIMIT: usize = 96;
@@ -118,9 +66,7 @@ impl Slots {
         (initial, len)
     }
 
-    // The original lanes keep the same orders and masks. An extra
-    // group retries the same orders with the open projection. Both
-    // groups share one launch sequence and one device workspace.
+    // Retry the same orders with the open projection.
     fn pair(&mut self, base: &SPProblem, extra: usize) -> Option<()> {
         let solid = &self.params;
         let n = usize::try_from(solid.objects).ok()?;
@@ -276,7 +222,7 @@ impl Slots {
             cell,
         })
     }
-    fn run(&self, until: Instant, device: Device) -> Option<Vec<[u16; 4]>> {
+    fn run(&self, until: Instant, threads: usize) -> Option<Vec<[u16; 4]>> {
         let rows = usize::try_from(self.params.rows).ok()?;
         let cap = usize::try_from(self.params.capacity).ok()?;
         let boards = if self.params.solid == 0 { 1 } else { 2 };
@@ -286,52 +232,7 @@ impl Slots {
         {
             return None;
         }
-        match device {
-            Device::Cpu(threads) => self.run_cpu(until, threads),
-            #[cfg(iu_cuda)]
-            Device::Cuda(lease, uuid) => self.run_cuda(until, lease, uuid),
-        }
-    }
-    #[cfg(iu_cuda)]
-    fn run_cuda(&self, until: Instant, lease: std::fs::File, uuid: [u8; 16]) -> Option<Vec<[u16; 4]>> {
-        let mut res = vec![[0u16; 4]; self.order.len()];
-        let mut stats = Stats::default();
-        let budget =
-            (until.saturating_duration_since(Instant::now()).as_secs_f32() * 1000. - 150.).min(2700.);
-        if budget < 500. {
-            return None;
-        }
-        // SAFETY: the lengths in SlotBatch are derived from the slices
-        // above. The synchronous driver validates every range and never
-        // keeps a host pointer or a CUDA context after returning.
-        let rc = unsafe {
-            iu_slots(
-                BINARY.0.as_ptr(),
-                uuid.as_ptr(),
-                &self.params,
-                self.initial.as_ptr(),
-                self.len.as_ptr(),
-                self.forms.as_ptr(),
-                self.spans.as_ptr(),
-                self.order.as_ptr(),
-                res.as_mut_ptr(),
-                budget,
-                &mut stats,
-            )
-        };
-        drop(lease);
-        log::info!(
-            "[SLOT] code={rc} at={} parts={} cells={} layouts={} processed={} workspace={} setup={:.2} ms={:.3}",
-            stats.line,
-            self.params.objects,
-            self.params.rows,
-            self.params.layouts,
-            stats.steps,
-            stats.workspace,
-            stats.setup_ms,
-            stats.elapsed_ms
-        );
-        (rc == 0).then_some(res)
+        self.run_cpu(until, threads.max(1))
     }
     fn valid_choice(&self, row: &[u16; 4], p: Pick) -> Option<usize> {
         let [x, y, a, kind] = *row;
@@ -387,8 +288,7 @@ fn select_fill(widths: [Option<f32>; 2], step: f32) -> usize {
 }
 
 impl crate::engine::Engine<'_> {
-    /// Complete a panel stack in parallel. Rebuild only the leading strips
-    /// on the host. A failed attempt leaves the CPU solution untouched.
+    /// Complete a panel stack in parallel and rebuild only the leading strips.
     pub(in crate::engine) fn batch_fill(
         &self,
         n: usize,
@@ -410,9 +310,6 @@ impl crate::engine::Engine<'_> {
             log::info!("[SCHEDULE] CPU repair on the longer strip, length={bound:.2}");
             return Ok(None);
         }
-        let Some(lease) = reserve(self.cfg.threads) else {
-            return Ok(None);
-        };
         let mut base = SPProblem::new(self.instance.clone())?;
         base.change_strip_width(1.22 * self.target_width)?;
         let mut rem = self.row_counts(n);
@@ -429,7 +326,7 @@ impl crate::engine::Engine<'_> {
         if pack.pair(&base, 96).is_none() {
             return Ok(None);
         }
-        let Some(rows) = pack.run(until, lease) else {
+        let Some(rows) = pack.run(until, self.cfg.threads) else {
             return Ok(None);
         };
         let mut ordered = [Vec::new(), Vec::new()];
@@ -483,15 +380,275 @@ impl crate::engine::Engine<'_> {
     }
 }
 
-#[cfg(all(test, iu_cuda, feature = "slots-diff"))]
-mod slots_diff;
+type Gap = [i32; 2];
+
+#[derive(Clone, Copy)]
+struct Slab {
+    row: usize,
+    left: Gap,
+    right: Option<Gap>,
+}
+
+fn start(row: &[Gap], [l, r]: Gap, x: i32) -> i32 {
+    let Some(&[a, b]) = row.last() else {
+        return 65535;
+    };
+    if x + r > b {
+        return 65535;
+    }
+    if x + l >= a {
+        return x;
+    }
+    let k = row.partition_point(|g| g[1] < x + r);
+    row[k..]
+        .iter()
+        .find(|g| g[1] - g[0] >= r - l)
+        .map_or(65535, |g| x.max(g[0] - l))
+}
+
+fn cut(row: &mut Vec<Gap>, [l, r]: Gap, x: i32, cap: usize) -> Option<()> {
+    let (l, r) = (x + l, x + r);
+    let k = row.partition_point(|g| g[1] < r);
+    let [a, b] = *row.get(k)?;
+    if l < a || r > b {
+        return None;
+    }
+    if l > a && r < b && row.len() < cap {
+        row[k][1] = l;
+        row.insert(k + 1, [r, b]);
+    } else if l > a && l - a >= b - r {
+        row[k][1] = l;
+    } else if r < b {
+        row[k][0] = r;
+    } else {
+        row.remove(k);
+    }
+    Some(())
+}
+
+fn waste(x: i32) -> i32 {
+    let d = (x.max(0) + 2) / 4;
+    4 * d * 9216 / (9216 + d * d)
+}
+
+fn charge(rule: usize, width: i32, gaps: &[Vec<Gap>], mask: &[Slab], x: i32, y: usize) -> i32 {
+    if rule == 0 {
+        return 0;
+    }
+    let (mut fragments, mut voids) = (0, 0);
+    for i in 0..8 {
+        let s = mask[(2 * i + 1) * mask.len() / 16];
+        let [l, r] = s
+            .right
+            .filter(|[a, b]| b - a > s.left[1] - s.left[0])
+            .unwrap_or(s.left);
+        let row = &gaps[y + s.row];
+        let [a, b] = row[row.partition_point(|g| g[1] < x + r)];
+        let left = x + l - a;
+        fragments += waste(left) + waste(b - x - r) - waste(b - a);
+        voids += (if b == width { left } else { l - r }).clamp(-1100, 1100);
+    }
+    match rule {
+        1 => (40 * fragments).max(0),
+        2 => 14 * voids,
+        _ => 9 * voids + 26 * fragments,
+    }
+}
+
+impl Slots {
+    fn profiles(&self, open: bool) -> Option<Vec<Vec<Slab>>> {
+        self.forms
+            .iter()
+            .map(|f| {
+                let begin = f.start as usize;
+                let end = begin.checked_add(f.height as usize)?;
+                let spans = self.spans.get(begin..end)?;
+                if spans.is_empty() {
+                    return None;
+                }
+                spans
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &[l, r, y, offset])| {
+                        if l >= r || i32::from(r) > f.width || i32::from(y) >= f.height {
+                            return None;
+                        }
+                        let mut s = Slab {
+                            row: y as usize,
+                            left: [l.into(), r.into()],
+                            right: None,
+                        };
+                        if open && offset != 0 {
+                            let &[a, b, dy, _] = self.spans.get(begin + i + offset as usize)?;
+                            if !(l < a && a < b && b < r && y == dy) {
+                                return None;
+                            }
+                            s.left[1] = a.into();
+                            s.right = Some([b.into(), r.into()]);
+                        }
+                        Some(s)
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn fill(
+        &self,
+        lane: usize,
+        masks: &[Vec<Slab>],
+        out: &mut [[u16; 4]],
+        until: Instant,
+    ) -> Option<()> {
+        let p = &self.params;
+        let (rows, cap) = (p.rows as usize, p.capacity as usize);
+        let offset = usize::from(lane < p.solid as usize) * rows;
+        let mut gaps = Vec::with_capacity(rows);
+        for y in 0..rows {
+            let count = self.len[offset + y] as usize;
+            if count > cap {
+                return None;
+            }
+            gaps.push(
+                (0..count)
+                    .map(|j| self.initial[offset * cap + j * rows + y].map(i32::from))
+                    .collect::<Vec<_>>(),
+            );
+        }
+        let order = &self.order[lane * out.len()..][..out.len()];
+        let mut lower = vec![(0, false); rows * p.rotations as usize];
+        let mut previous = (0, 0, 0, 0);
+        let mut saturated = false;
+        for (k, q) in order.iter().enumerate() {
+            if Instant::now() >= until {
+                return None;
+            }
+            let reuse = k > 0 && q.first == order[k - 1].first && q.count == order[k - 1].count;
+            let mut winners = [(i32::MAX, 0usize, 0); 256];
+            for a in 0..q.count as usize {
+                let index = q.first as usize + a;
+                let f = &self.forms[index];
+                let mask = &masks[index];
+                if mask.len() > rows {
+                    continue;
+                }
+                for y in 0..=rows - mask.len() {
+                    if y % 128 == 0 && Instant::now() >= until {
+                        return None;
+                    }
+                    let j = a * rows + y;
+                    let best = &mut winners[j % 256];
+                    let cost = f.width * 256 + i32::from(q.slope) * y as i32;
+                    let bound = (p.width - f.width).min((best.0 - cost) / 256);
+                    let (mut x, valid) = if reuse { lower[j] } else { (0, false) };
+                    // Reuse the previous fit only if the new cut could not invalidate it.
+                    // At capacity a row may discard a gap even outside the cut.
+                    let (x0, x1, y0, y1) = previous;
+                    let disjoint = y >= y1
+                        || y + mask.len() <= y0
+                        || (!saturated && (x >= x1 || x + f.width <= x0));
+                    let mut checked = if valid && disjoint { mask.len() } else { 0 };
+                    let mut probe = 0;
+                    for _ in 0..8192 {
+                        if x > bound || checked == mask.len() {
+                            break;
+                        }
+                        let s = mask[probe];
+                        let row = &gaps[y + s.row];
+                        let mut next = start(row, s.left, x);
+                        if let Some(right) = s.right {
+                            next = next.max(start(row, right, x));
+                            if next != x {
+                                x = next;
+                                checked = 0;
+                                continue;
+                            }
+                        }
+                        if next != x {
+                            checked = 0;
+                        }
+                        x = next;
+                        checked += 1;
+                        probe += 1;
+                        if probe == mask.len() {
+                            probe = 0;
+                        }
+                    }
+                    lower[j] = (x, checked == mask.len());
+                    if checked == mask.len() && x <= bound {
+                        *best = (*best).min((cost + 256 * x, j, x));
+                    }
+                }
+            }
+            let (_, j, x) = winners
+                .into_iter()
+                .filter(|w| w.0 != i32::MAX)
+                .map(|(cost, j, x)| {
+                    let mask = &masks[q.first as usize + j / rows];
+                    (
+                        cost + charge(lane % 4, p.width, &gaps, mask, x, j % rows),
+                        j,
+                        x,
+                    )
+                })
+                .min()?;
+            let y = j % rows;
+            let idx = q.first as usize + j / rows;
+            previous = (x, x + self.forms[idx].width, y, y + masks[idx].len());
+            saturated = false;
+            for s in &masks[idx] {
+                let row = &mut gaps[y + s.row];
+                saturated |= row.len() + usize::from(s.right.is_some()) >= cap;
+                if let Some(right) = s.right {
+                    if row.len() + 2 > cap && cut(row, [s.left[0], right[1]], x, cap).is_some() {
+                        continue;
+                    }
+                    cut(row, s.left, x, cap)?;
+                    cut(row, right, x, cap)?;
+                } else {
+                    cut(row, s.left, x, cap)?;
+                }
+            }
+            out[k] = [x as u16, y as u16, idx as u16 + 1, q.kind];
+        }
+        Some(())
+    }
+
+    fn run_cpu(&self, until: Instant, threads: usize) -> Option<Vec<[u16; 4]>> {
+        let start = Instant::now();
+        let stop = until
+            .checked_sub(Duration::from_millis(150))?
+            .min(start + Duration::from_millis(2700));
+        let solid = self.profiles(false)?;
+        let open = self.profiles(true)?;
+        let n = self.params.objects as usize;
+        let split = self.params.solid as usize;
+        let mut result = vec![[0; 4]; self.order.len()];
+        let mut jobs = result.chunks_exact_mut(n).enumerate().collect::<Vec<_>>();
+        // A single worker should still try both projections under a short deadline.
+        if threads == 1 && split * 2 == jobs.len() {
+            jobs.sort_by_key(|(i, _)| (i % split, i / split));
+        }
+        crate::cpu_trials(&mut jobs, threads, |_, (lane, out)| {
+            if Instant::now() < stop {
+                self.fill(*lane, if *lane < split { &solid } else { &open }, out, stop);
+            }
+        });
+        let done = jobs.iter().filter(|(_, out)| out[n - 1][2] != 0).count();
+        log::info!(
+            "[SLOT-CPU] parts={n} complete={done}/{} ms={:.1}",
+            jobs.len(),
+            start.elapsed().as_secs_f32() * 1000.
+        );
+        Some(result)
+    }
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn early_allocation_tracks_the_physical_width_of_a_set() {
-        use std::time::Duration;
         let now = Duration::ZERO;
         assert_eq!(first_wave(now, 200., 200.), Some(true));
         assert_eq!(first_wave(now, 200., 199.), Some(false));
@@ -499,12 +656,6 @@ mod tests {
         assert_eq!(first_wave(Duration::from_secs(64), 200., 100.), None);
     }
 
-    fn test_device() -> Device {
-        let device = reserve(2).unwrap();
-        #[cfg(iu_cuda)]
-        assert!(matches!(device, Device::Cuda(..)));
-        device
-    }
     fn synthetic() -> (SlotBatch, Vec<Pick>) {
         (
             SlotBatch {
@@ -560,8 +711,7 @@ mod tests {
         }
     }
     #[test]
-    #[cfg_attr(iu_cuda, ignore = "requires the selected GPU with a single lease")]
-    fn device_places_a_second_form_inside_a_clipped_cavity() {
+    fn cpu_places_a_second_form_inside_a_clipped_cavity() {
         let mut f = fixture();
         f.params.variants = 2;
         f.params.spans = 8;
@@ -576,7 +726,7 @@ mod tests {
             chunk[1].first = 1;
             chunk[1].kind = 1;
         }
-        let run = |p: &Slots| p.run(Instant::now() + std::time::Duration::from_secs(6), test_device());
+        let run = |p: &Slots| p.run(Instant::now() + std::time::Duration::from_secs(6), 2);
         let out = run(&f).unwrap();
         for q in out.chunks_exact(2) {
             assert_eq!(q[0], [0, 0, 1, 0]);
@@ -590,8 +740,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(iu_cuda, ignore = "requires the selected GPU with a single lease")]
-    fn device_rechecks_both_sides_when_an_opening_straddles_an_obstacle() {
+    fn cpu_rechecks_both_sides_when_an_opening_straddles_an_obstacle() {
         let mut f = fixture();
         f.params.spans = 6;
         f.params.objects = 1;
@@ -612,7 +761,7 @@ mod tests {
         // must move again to x>=150. Both fit across disjoint intervals.
         for cap in [8, 3] {
             f.params.capacity = cap;
-            let out = f.run(Instant::now() + std::time::Duration::from_secs(6), test_device()).unwrap();
+            let out = f.run(Instant::now() + std::time::Duration::from_secs(6), 2).unwrap();
             assert_eq!(out, [[150, 0, 1, 0]; 2]);
         }
     }
@@ -626,15 +775,14 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(iu_cuda, ignore = "requires the selected GPU with a single lease")]
-    fn device_lanes_read_separate_initial_intervals() {
+    fn cpu_lanes_read_separate_initial_intervals() {
         let mut set = fixture();
         set.params.solid = 1;
         let mut plain = set.initial.clone();
         plain[..4].fill([8, 800]);
         set.initial.extend(plain);
         set.len.extend_from_within(..);
-        let rows = set.run(Instant::now() + std::time::Duration::from_secs(6), test_device()).unwrap();
+        let rows = set.run(Instant::now() + std::time::Duration::from_secs(6), 2).unwrap();
         assert_eq!(rows[0], [8, 0, 1, 0]);
         assert_eq!(rows[2], [0, 0, 1, 0]);
     }
@@ -657,26 +805,22 @@ mod tests {
         assert_eq!(problem.valid_choice(&[0, 0, 1, 0], pick), None);
     }
     #[test]
-    #[cfg_attr(iu_cuda, ignore = "requires the selected GPU with a single lease")]
-    fn device_result_passes_a_two_level_slot_test() {
+    fn cpu_result_passes_a_two_level_slot_test() {
         let set = fixture();
-        let lease = test_device();
         let rows = set
-            .run(Instant::now() + std::time::Duration::from_secs(6), lease)
+            .run(Instant::now() + std::time::Duration::from_secs(6), 2)
             .unwrap();
         assert_eq!(rows, vec![[0, 0, 1, 0], [0, 2, 1, 0], [0, 0, 1, 0], [0, 2, 1, 0]]);
     }
 
     #[test]
-    #[cfg_attr(iu_cuda, ignore = "requires the selected GPU with a single lease")]
-    fn device_mixed_rows_use_clipped_fragment_cost_before_breaking_ties() {
+    fn cpu_mixed_rows_use_clipped_fragment_cost_before_breaking_ties() {
         let mut set = fixture();
         set.params.objects = 1;
         set.params.layouts = 4;
         set.initial[2..4].copy_from_slice(&[[8, 408]; 2]);
-        let lease = test_device();
         let rows = set
-            .run(Instant::now() + std::time::Duration::from_secs(6), lease)
+            .run(Instant::now() + std::time::Duration::from_secs(6), 2)
             .unwrap();
         // A two-cell mask may straddle rows 1 and 2. At x=8 the wide
         // row and one closed row already give a negative sum. The
@@ -694,8 +838,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(iu_cuda, ignore = "requires the selected GPU with a single lease")]
-    fn device_fragment_cost_prefers_an_isolated_narrow_pocket() {
+    fn cpu_fragment_cost_prefers_an_isolated_narrow_pocket() {
         let mut set = fixture();
         set.params.rows = 5;
         set.params.objects = 1;
@@ -704,26 +847,22 @@ mod tests {
         set.initial[2] = [0, 0];
         set.initial[3..5].fill([8, 408]);
         set.len = vec![1, 1, 0, 1, 1];
-        let lease = test_device();
         let rows = set
-            .run(Instant::now() + std::time::Duration::from_secs(6), lease)
+            .run(Instant::now() + std::time::Duration::from_secs(6), 2)
             .unwrap();
         assert_eq!(rows, vec![[0, 0, 1, 0], [8, 3, 1, 0]]);
     }
-    // Fourteen copies fill seven columns. Force a second kernel launch
-    // and ensure the fifteenth copy cannot reuse an invalidated cursor.
+    // Fourteen copies fill seven columns. The fifteenth copy must fail.
     #[test]
-    #[cfg_attr(iu_cuda, ignore = "requires the selected GPU with a single lease")]
-    fn device_cache_survives_a_batch_boundary_and_detects_a_full_strip() {
+    fn cpu_cache_survives_a_batch_boundary_and_detects_a_full_strip() {
         let mut set = fixture();
         set.params.objects = 15;
         set.params.layouts = 4;
         set.params.width = 2800;
         set.initial[..4].fill([0, 2800]);
         set.order.resize(60, set.order[0]);
-        let lease = test_device();
         let output = set
-            .run(Instant::now() + std::time::Duration::from_secs(6), lease)
+            .run(Instant::now() + std::time::Duration::from_secs(6), 2)
             .unwrap();
         assert_eq!(output.len(), 60);
         for row in output.chunks_exact(15) {

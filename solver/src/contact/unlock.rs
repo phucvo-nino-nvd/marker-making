@@ -421,7 +421,7 @@ pub fn unlock_with_finish(
     {
         use rand::RngExt;
         let excess = (bounds[2] - goal).max(0.) as f32;
-        // Preserve the CPU stream if the device is busy or the attempt fails.
+        // The repair attempt must not advance the separator's random stream.
         let seed = sep.rng.clone().random();
         fine.batch_repair(&prob, &bodies, &checkpoint, excess, deadline, seed);
     }

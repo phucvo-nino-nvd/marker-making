@@ -1073,7 +1073,6 @@ impl Engine<'_> {
             // the shape changes justified by the first layout.
             let mut pending_fill = None;
             // The batch proposal competes against the ordinary fill.
-            // Give back the lease before the two separator workers resume.
             if crate::contact::BATCH_PROPOSALS {
                 let now = Instant::now();
                 let room = sample_until.saturating_duration_since(now);
@@ -2875,7 +2874,6 @@ impl Engine<'_> {
             consecutive += 1;
             // A jammed row near the target is a useful seed for an
             // independent population of continuous, full-sheet poses.
-            // A busy device never blocks the ordinary CPU search.
             if crate::contact::BATCH_PROPOSALS && row_cut && w_feas - self.target_width <= batch_until
                 && (step <= 0.6 * self.cfg.step_min || consecutive > 1
                     || w_feas - self.target_width < 2.5 * self.cfg.step_min * self.target_width)

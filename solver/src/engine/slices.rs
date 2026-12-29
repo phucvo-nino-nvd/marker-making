@@ -85,8 +85,7 @@ impl Board {
             cell,
             gap: vec![vec![Span { l: 0., r: width }]; h],
         };
-        // Keep the CPU seed independent of how a CUDA lane uses a
-        // fragmented cavity. The two paths can explore different fills.
+        // Open and solid projections can explore different fills.
         if pockets {
             let mut raster = cells::Cells::default();
             for (_, pi) in p.layout().placed_items().iter() {

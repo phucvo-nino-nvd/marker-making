@@ -2,7 +2,7 @@
 //! the simplified, inflated search model may still have enough space.
 //! Keep such candidates separate from the search model and only emit
 //! verified complete sets through the usual f64 writer.
-pub(super) mod gpu;
+mod batch;
 
 mod rigid;
 mod transport;
@@ -316,7 +316,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(iu_cuda))]
     fn batch_repairs_overlapping_checkpoint_on_one_cpu_thread() {
         let square = PieceType {
             id: "square".into(), quantity: 2, area: 400.,
