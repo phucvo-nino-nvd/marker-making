@@ -1,36 +1,31 @@
 import json
-import os
 from unittest.mock import patch
 
 import numpy as np
 
 from frontend import server
-from solver._sheet import check
+from solver.sheet import check
 
 inp = json.loads((server.ROOT / "data/train/set_000005.json").read_text())
 pieces = {p["id"]: np.array(p["vertices"]) for p in inp["pieces"] if "vertices" in p}
 
-with patch.object(server, "GPU_AVAILABLE", False):
-    for device, rotation in (("gpu", "free"), ("cpu", "other"), ("other", "fixed")):
-        try:
-            server.enqueue({"sample": inp}, 3, 1, device, rotation)
-        except ValueError:
-            continue
-        raise AssertionError((device, rotation))
+try:
+    server.enqueue({"sample": inp}, 3, 1, "other")
+except ValueError:
+    pass
+else:
+    raise AssertionError("invalid rotation")
 
-with patch.object(server, "GPU_AVAILABLE", True), patch.dict(os.environ, CUDA_VISIBLE_DEVICES="GPU-test", IU_CUDA_UUID="GPU-test"):
-    with patch("subprocess.Popen") as spawn, patch.object(server, "require_gap") as gap:
-        for device in ("cpu", "gpu"):
-            server.enqueue({device: inp}, 3, 1, device, "free")
-            server.launch(server.jobs[device])
-            gap.assert_called_with(server.NEST, 1)
-            env = spawn.call_args.kwargs["env"]
-            assert env["CUDA_VISIBLE_DEVICES"] == ("" if device == "cpu" else "GPU-test")
-            assert ("IU_CUDA_UUID" in env) == (device == "gpu")
+with patch("subprocess.Popen"), patch.object(server, "require_gap") as gap:
+    server.enqueue({"sample": inp}, 3, 1, "free")
+    server.launch(server.jobs["sample"])
+    gap.assert_called_with(server.NEST, 1)
+    assert "device" not in server.jobs["sample"]
+    server.jobs.pop("sample")
 
 # The fixed-sheet checker permits any rotation. Check grain direction separately.
 for mode in ("fixed", "set"):
-    server.enqueue({"sample": inp}, 3, 1, "cpu", mode)
+    server.enqueue({"sample": inp}, 3, 1, mode)
     job = server.jobs["sample"]
     server.launch(job)
     assert job["proc"].wait(timeout=10) == 0

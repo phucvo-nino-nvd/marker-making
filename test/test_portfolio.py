@@ -1,10 +1,14 @@
 import json
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 import unittest
 from unittest.mock import Mock, patch
 
-from solver.cutting import portfolio
+from checker import Checker
+from solver.cutting import native, order_worker, portfolio, strip
+from solver.cutting.model import Order
 from solver.cutting.solver import Session
 
 
@@ -20,6 +24,49 @@ def plan(offset):
 
 
 class PortfolioTests(unittest.TestCase):
+    def test_geometry_and_population_use_the_same_backend(self):
+        model = Order(order(), "free", {})
+        with patch.object(native, "library") as library:
+            normal = native.Native(model)
+            library.assert_called_with(native.LIB)
+            self.assertEqual(normal.population_lib, native.POPULATION_LIB)
+            b911 = native.Native(model, b911=True)
+            library.assert_called_with(native.B911_DIR / "libfinal.so")
+            self.assertEqual(b911.population_lib, native.B911_DIR / "libpopulation.so")
+
+    @unittest.skipUnless(strip.available(), "Requires the shared strip build")
+    def test_b911_strip_accepts_an_initial_marker(self):
+        request = dict(W=100, shapes=[order()["pieces"][0]["vertices"]], items=[[0, -1]],
+                       initial=[[0, 0, 0]], seconds=0, threads=1, seed=911)
+        output = subprocess.check_output(strip.B911_COMMAND, input=json.dumps(request), text=True, timeout=5)
+        self.assertEqual(json.loads(output.splitlines()[0])["length_mm"], 40)
+
+    @unittest.skipUnless((portfolio.NATIVE / "libtxnfp.so").is_file(), "Requires the B911 build")
+    def test_shared_b911_geometry(self):
+        from solver.cutting.b911.dean import Geometry, Narrow
+        from solver.cutting.b911.tx import Oracle
+
+        model = Order(order(), "free", {})
+        geom = Geometry(model)
+        lp = Narrow(model, model.items((2, 0, 0, 0)), [(0, 0, 0), (41, 0, 0)], 1,
+                    reach=5, geometry=geom, options=None)
+        rows, _ = geom.planes(lp.ids, lp.anchor, 5)
+        self.assertGreater(len(rows), 0)
+        self.assertEqual(lp.offset, 1)
+        self.assertEqual(lp.update(rows), (len(rows), 0))
+        self.assertEqual(lp.update(rows[:0]), (0, len(rows)))
+        self.assertEqual(lp.update(rows), (0, len(rows)))
+        point = Oracle(geom).project(lp.ids, lp.anchor, 1, 0, (41, 0), (0, 0, 60, 75))
+        self.assertEqual(tuple(point), (41, 0))
+
+    def test_b911_worker_exports_a_checked_plan(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "input.json").write_text(json.dumps(order()))
+            order_worker.b911(folder, monotonic(), 1)
+            result = json.loads((folder / "b911.json").read_bytes())
+            self.assertTrue(Checker(order()).check(result)["valid"])
+
     def test_distinct_cores_and_cap(self):
         def topology(path):
             return str(int(path.parts[-3][3:]) % 96)

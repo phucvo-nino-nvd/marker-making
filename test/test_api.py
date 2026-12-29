@@ -19,7 +19,7 @@ from urllib.request import Request, urlopen
 from checker import check
 from frontend import server
 from frontend.api import JOB_TTL, CuttingService
-from solver.cutting.nest import order_binary
+from solver.cutting.rustification.nest import order_binary
 
 
 def sample():
@@ -35,7 +35,6 @@ class ApiTest(unittest.TestCase):
         cls.tmp = TemporaryDirectory()
         cls.service = CuttingService(Path(cls.tmp.name))
         cls.service.parallel = 1
-        cls.service.gpu = False
         cls.patches = patch.multiple(server, PASSWORD="", cutting=cls.service)
         cls.patches.start()
         cls.http = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
@@ -111,7 +110,7 @@ class ApiTest(unittest.TestCase):
 
     def test_samples_and_nesting(self):
         info = self.req("/api/info")
-        self.assertFalse(info["gpu"])
+        self.assertNotIn("gpu", info)
         self.assertIn("dev3-105-pcs.json", info["samples"])
         self.assertEqual(info["samples"], [s["name"] for s in info["sample_info"]])
         self.assertEqual(self.req("/api/sample?name=dev3-105-pcs.json")["order"], {"M":105})
@@ -199,7 +198,7 @@ class ApiTest(unittest.TestCase):
 
     @unittest.skipUnless(order_binary().is_file(), "Build the 0 mm order binary")
     def test_default_order_worker_runs_rust_and_exports_only_the_plan(self):
-        req = dict(input=sample(), rotation="free", task="order", device="cpu", seconds=2)
+        req = dict(input=sample(), rotation="free", task="order", seconds=2)
         report = self.run_job(req)
         self.assertEqual(report["engine"], "nest")
         self.assertGreater(report["nest_trials"], 0)

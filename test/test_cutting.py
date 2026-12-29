@@ -9,12 +9,14 @@ from pathlib import Path
 import unittest
 
 from checker import Checker
-from solver.cutting import master,periodic,transfer,turn
+from solver.cutting import master, transfer
+from solver.cutting.rustification import turn
+from solver.cutting.rustification import periodic
 from solver.cutting.explore import Portfolio
 from unittest.mock import patch
 from solver.cutting.model import Order,Shape,by_size
 from solver.cutting.native import Native,native_available
-from solver.cutting.planner import Planner
+from solver.cutting.rustification.planner import Planner
 from solver.cutting.pricing import Pricing
 from solver.cutting.quick import pack
 from solver.cutting.solver import Session,simple_marker
@@ -92,7 +94,7 @@ class CuttingAngles(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Session(dict(self.req, angles=rules))
 
-    @patch("solver.cutting.periodic.strip.available", return_value=True)
+    @patch("solver.cutting.strip.available", return_value=True)
     def test_periodic_only_without_rules(self, _):
         req = dict(self.req, input=model(dict(S=200, M=1)), seconds=60)
         self.assertTrue(periodic.eligible(Session(dict(req, angles=[]))))
@@ -111,7 +113,7 @@ class AnyRotation(unittest.TestCase):
                 self.assertTrue(score["valid"], score)
         return reply
 
-    @unittest.skipUnless(turn.available(), "cargo build --release")
+    @unittest.skipUnless(turn.available(), "./script/setup.sh")
     def test_turns_pieces_and_never_loses_the_half_turn_plan(self):
         inp = model(dict(S=4, M=2))
         for extra in ({}, dict(task="marker", mix=dict(S=2, M=1))):
@@ -122,7 +124,7 @@ class AnyRotation(unittest.TestCase):
                 yield from original(*args)
 
             original = turn.improve
-            with patch("solver.cutting.turn.improve", improve):
+            with patch("solver.cutting.rustification.turn.improve", improve):
                 reply = self.solve(dict(input=inp, **extra), seconds=1.5)
             self.assertTrue(calls)
             self.assertTrue(any(a % 180 for a in reply["candidates"][0]["score"]["angles"]))
@@ -359,7 +361,7 @@ class CuttingMaster(unittest.TestCase):
     @unittest.skipUnless(native_available(),"native geometry not compiled")
     def test_missing_period_does_not_replace_valid_order(self):
         from solver.cutting.offer import offer_rows
-        from solver.cutting.planner import Planner
+        from solver.cutting.rustification.planner import Planner
         s=Session(dict(input=model(),rotation='set',seconds=2.0))
         p=Planner(s)
         for m in p.units:
@@ -372,36 +374,29 @@ class CuttingMaster(unittest.TestCase):
         self.assertEqual(before,s.response()["candidates"][0]["result"])
 
     @unittest.skipUnless(native_available(),"native geometry not compiled")
-    def test_strip_fallback_and_gpu_handoff(self):
-        from solver.cutting.planner import Planner
+    def test_strip_fallback(self):
+        from solver.cutting.rustification.planner import Planner
         from unittest.mock import MagicMock
         import io
-        s=Session(dict(input=model(),seconds=2.,device="gpu"))
+        s=Session(dict(input=model(),seconds=2.))
         p=Planner(s)
         for m in p.units:
             p.quick(m,[0])
         m=p.units[0]
-        released=[]
-        def release():
-            released.append(True)
         fake=MagicMock()
         fake.stdin.write.side_effect=BrokenPipeError()
         fake.stdin.close.side_effect=BrokenPipeError()
         fake.stdout=io.BytesIO()
         fake.poll.return_value=3
         with Portfolio(s) as search:
-            search.population=SimpleNamespace(release_device=release,stats={},close=lambda:None)
-            search.request_cuda=True
-            with patch("solver.cutting.cooperate.subprocess.Popen",return_value=fake):
+            with patch("solver.cutting.rustification.cooperate.subprocess.Popen",return_value=fake):
                 self.assertFalse(p.duet.play(search,m,.15))
-            self.assertEqual(released,[True])
             self.assertTrue(fake.stdout.closed)
             self.assertTrue(s.response(True)["candidates"][0]["score"]["valid"])
-            self.assertTrue(any("CUDA" in text for text in s.response(True)["warnings"]))
 
     @unittest.skipUnless(native_available(),"native geometry not compiled")
     def test_live_strip_candidate(self):
-        from solver.cutting.planner import Planner
+        from solver.cutting.rustification.planner import Planner
         from solver.cutting import strip
         if not strip.available():
             self.skipTest("optional strip unavailable")

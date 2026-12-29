@@ -1,6 +1,6 @@
 """Check the native search ABI against the C++ reference on small fixed workloads.
 
-Build both libraries, then run python3 test/test_native_rust.py.
+Build both libraries, then run ./script/run.sh test test/test_native_rust.py.
 CUTTING_LIB_DIR contains libcutting_rust.so. CUTTING_REFERENCE_DIR defaults
 to the same directory and contains libcutting.so. No Python solver imports
 are needed, and each backend owns a separate, fresh geometry handle.
@@ -12,7 +12,7 @@ import unittest
 from itertools import chain
 from pathlib import Path
 
-NATIVE = Path(__file__).resolve().parents[1] / "solver" / "cutting" / "native"
+NATIVE = Path(__file__).resolve().parents[1] / "solver" / "target" / "native"
 RUST_DIR = Path(os.environ.get("CUTTING_LIB_DIR", NATIVE))
 CPP_DIR = Path(os.environ.get("CUTTING_REFERENCE_DIR", RUST_DIR))
 EPS = 1e-8

@@ -1,8 +1,8 @@
 """Browser-level smoke tests, private localhost only, no external page assets.
 
-Run with PYTHONPATH=. python test/test_browser.py after installing
+Run with ./script/run.sh test test/test_browser.py after installing
 Playwright Chromium (or set CHROMIUM_PATH). WEB_EVIDENCE=1 also writes snapshots and downloads to
-runs/web/ in a distinct directory for each run.
+perf/runs/web/ in a distinct directory for each run.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from frontend.api import CuttingService
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNS = ROOT / "runs"
+RUNS = ROOT / "perf/runs"
 DON = {
     "W": 175,
     "order": {"S": 31, "L": 17},
@@ -55,7 +55,7 @@ class CuttingBrowser(unittest.TestCase):
             print("Browser evidence", cls.out, flush=True)
         cls.tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.tmp.cleanup)
-        env = dict(OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", OMP_NUM_THREADS="1", CUDA_VISIBLE_DEVICES="")
+        env = dict(OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", OMP_NUM_THREADS="1")
         if (RUNS / "browser").is_dir() and not os.getenv("PLAYWRIGHT_BROWSERS_PATH"):
             env["PLAYWRIGHT_BROWSERS_PATH"] = str(RUNS / "browser")
         override = patch.dict(os.environ, env)
@@ -64,11 +64,10 @@ class CuttingBrowser(unittest.TestCase):
         cls.playwright = sync_playwright().start()
         cls.addClassCleanup(cls.playwright.stop)
         cls.browser = cls.playwright.chromium.launch(
-            args=["--disable-gpu"], executable_path=os.getenv("CHROMIUM_PATH"))
+            executable_path=os.getenv("CHROMIUM_PATH"))
         cls.addClassCleanup(cls.browser.close)
         cls.service = CuttingService(Path(cls.tmp.name))
         cls.service.parallel = 1
-        cls.service.gpu = False
         overrides = patch.multiple(server, PASSWORD="", cutting=cls.service, WORK=Path(cls.tmp.name),
                                    jobs={}, settings={"parallel": 1})
         overrides.start()
@@ -204,7 +203,7 @@ class CuttingBrowser(unittest.TestCase):
         self.p("#configBox > summary").click()
         expect(self.p("[data-mode='any']")).to_be_visible()
         expect(self.p("#deepField")).to_be_hidden()
-        expect(self.p("#device option[value=gpu]")).to_be_disabled()
+        expect(self.p("#device")).to_have_count(0)
         self.assertEqual(self.requests, [])
 
     def test_piece_angles_through_repack_and_export(self):
@@ -449,7 +448,7 @@ class CuttingBrowser(unittest.TestCase):
 
     @unittest.skipUnless(server.NEST, "Build nest to test fixed sheets")
     def test_prelim_single_sheet_and_batch(self):
-        from solver._sheet import check as check_sheet
+        from solver.sheet import check as check_sheet
 
         self.p("nav a[href='/prelim']").click()
         self.pick_sheet()

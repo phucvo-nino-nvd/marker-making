@@ -11,19 +11,19 @@ import numpy as np
 import orjson
 
 from checker import check
-from solver.cutting import periodic, strip
-from solver.cutting.periodic import Options
-from solver.cutting.periodic.assembly import (
+from solver.cutting import strip
+from solver.cutting.rustification import periodic
+from solver.cutting.rustification.periodic import Options, choose
+from solver.cutting.rustification.assembly import (
     layout,
     leftovers,
     result,
     sequence,
+    shorten,
     split,
     verified_blocks,
 )
-from solver.cutting.periodic.pricing import Pool, native
-from solver.cutting.periodic.selection import choose
-from solver.cutting.periodic.squeeze import shorten
+from solver.cutting.rustification.bands import Pool, native
 from solver.cutting.solver import Session
 
 
@@ -57,7 +57,6 @@ class PeriodicTests(unittest.TestCase):
             {"limits": {"max_layers": 1}},
             {"limits": {"max_sets": 3}},
             {"limits": {"max_length_mm": 9000}},
-            {"device": "gpu"},
             {"rotation": "set"},
             {"rotation": "fixed"},
             {"task": "marker"},
@@ -99,10 +98,9 @@ class PeriodicTests(unittest.TestCase):
         session = Session(self.s.req, options=Options(plan))
         with (
             patch.object(Pool, "generate", insert),
-            patch("solver.cutting.periodic.assembly.sequence", quick),
-            patch("solver.cutting.periodic.assembly.layout", return_value=([(0, 0, 0, 0)] * 8, [])),
-            patch("solver.cutting.periodic.selection.sequence", quick),
-            patch("solver.cutting.periodic.squeeze.shorten", side_effect=lambda o, rows, *a: rows),
+            patch("solver.cutting.rustification.assembly.sequence", quick),
+            patch("solver.cutting.rustification.assembly.layout", return_value=([(0, 0, 0, 0)] * 8, [])),
+            patch("solver.cutting.rustification.assembly.shorten", side_effect=lambda o, rows, *a: rows),
         ):
             reply = session.run()
         self.assertEqual(reply["candidates"][0]["result"], plan)
@@ -129,7 +127,7 @@ class PeriodicTests(unittest.TestCase):
     def test_fractional_relaxation_and_expired_solver(self):
         key = self.o.add(PAIR, 10)
         with patch(
-            "solver.cutting.periodic.selection.optimize",
+            "solver.cutting.rustification.periodic.optimize",
             return_value=(np.array([0.5]), np.array([5.0])),
         ):
             picked = choose(self.o, {}, time.monotonic() - 1, self.s.stop)

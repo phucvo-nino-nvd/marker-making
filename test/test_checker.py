@@ -1,6 +1,6 @@
 import math
 
-from solver._sheet import check
+from solver.sheet import check
 
 EXAMPLE = {"L": 6000, "W": 1500, "pieces": [
     {"id": "R1", "quantity": 2, "vertices": [[0, 0], [60, 0], [60, 80], [0, 80]]},

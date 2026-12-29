@@ -6,7 +6,8 @@ import unittest
 from unittest.mock import patch
 
 from checker import Checker
-from solver.cutting import nest, order_search, periodic
+from solver.cutting.rustification import nest, order_search
+from solver.cutting.rustification.periodic import Options
 from solver.cutting.solver import Session, solve
 
 
@@ -21,13 +22,13 @@ class OrderSearchTests(unittest.TestCase):
         request = dict(input=order(), seconds=.2)
         self.assertTrue(order_search.supports(Session(request)))
         for options in (dict(task="marker"), dict(rotation="fixed"), dict(rotation="any"),
-                        dict(rotation="set"), dict(device="gpu"), dict(limits={"max_layers": 4}),
+                        dict(rotation="set"), dict(limits={"max_layers": 4}),
                         dict(angles=[dict(size="S", piece_id=7, angle=180)]),
                         dict(initial={}, target_marker=1)):
             with self.subTest(options=options):
                 self.assertFalse(order_search.supports(Session(request | options)))
-        with patch("solver.cutting.periodic.strip.available", return_value=True):
-            explicit = Session(request, options=periodic.Options(workers=4))
+        with patch("solver.cutting.strip.available", return_value=True):
+            explicit = Session(request, options=Options(workers=4))
             self.assertFalse(order_search.supports(explicit))
 
     def test_mixed_marker_keeps_id_types_and_meets_demand(self):

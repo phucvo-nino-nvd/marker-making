@@ -1,7 +1,8 @@
-"""Launcher checks without needing a compiler, CUDA or a solver run."""
+"""Launcher checks without a compiler or a solver run."""
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -9,18 +10,24 @@ from unittest.mock import patch
 
 from perf import pgo, speedup
 from perf.gap import require_gap
-from solve import v27_command
+from solver.solve import v27_command
 
 
 class Launcher(unittest.TestCase):
+    @unittest.skipUnless((pgo.ROOT / ".venv/bin/python").is_file(), "Requires script/setup.sh")
+    def test_script_routes_help(self):
+        script = pgo.ROOT / "script/run.sh"
+        for args, option in [(("order",), "--save-bands"), (("b911",), "--mix"),
+                             (("bench", "train"), "--timeout"), (("sheet",), "--threads")]:
+            with self.subTest(args=args):
+                help_text = subprocess.check_output([script, *args, "--help"], cwd=script.parent, text=True)
+                self.assertIn(option, help_text)
+
     def test_pair_isolation(self):
-        with patch.dict(os.environ, {"IU_C_ROT_CACHE": "1", "IU_CUDA_LAUNCHER": "rust"}):
-            for first, second, flag in (("cpu", "cpu-rot", "IU_C_ROT_CACHE"),
-                                        ("hybrid", "hybrid-rust", "IU_CUDA_LAUNCHER")):
-                a, b = [speedup.settings(speedup.MODES[name]) for name in (first, second)]
-                self.assertEqual({k for k in a if a[k] != b[k]}, {flag})
-                self.assertEqual(a[flag], "0" if first == "cpu" else "cpp")
-                self.assertEqual(b[flag], "1" if first == "cpu" else "rust")
+        with patch.dict(os.environ, {"IU_C_ROT_CACHE": "1"}):
+            a, b = [speedup.settings(speedup.MODES[name]) for name in ("cpu", "cpu-rot")]
+            self.assertEqual({k for k in a if a[k] != b[k]}, {"IU_C_ROT_CACHE"})
+            self.assertEqual((a["IU_C_ROT_CACHE"], b["IU_C_ROT_CACHE"]), ("0", "1"))
 
     def test_manifest_is_repeatable_and_excludes_profile_inputs(self):
         fit, available = pgo.split()
@@ -35,22 +42,21 @@ class Launcher(unittest.TestCase):
             choose(available, len(available)+1, None)
 
     def test_isolation_and_binary_selection(self):
-        with patch.dict(os.environ, {"IU_CUDA": "1", "IU_CUDA_CACHE": "1", "IU_C_RUST": "1",
+        with patch.dict(os.environ, {"IU_C_RUST": "1",
                                     "IU_FAST_CHECK": "1", "CARGO_BUILD_TARGET": "stale",
                                     "IU_NEST_BIN": "/wrong", "IU_TRAIN_BIN": "/stale",
                                     "RUSTFLAGS": "-Ctarget-cpu=native"}):
             env = speedup.settings(speedup.MODES["baseline"])
             self.assertTrue(all(env[k] == "0" for k in
-                                ("IU_CUDA", "IU_CUDA_CACHE", "IU_C_RUST", "IU_FAST_CHECK")))
+                                ("IU_C_RUST", "IU_FAST_CHECK")))
             for name in ("RUSTFLAGS", "CARGO_BUILD_TARGET", "IU_NEST_BIN", "IU_TRAIN_BIN"):
                 self.assertNotIn(name, env)
-            self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "")
             os.environ["IU_TRAIN_BIN"] = "relative/nest"
             with self.assertRaises(ValueError):
                 v27_command()
             os.environ["IU_TRAIN_BIN"] = sys.executable
-            with (patch("solve.subprocess.run", side_effect=AssertionError("unexpected rebuild")),
-                  patch("solve.require_gap") as gap):
+            with (patch("solver.solve.subprocess.run", side_effect=AssertionError("unexpected rebuild")),
+                  patch("solver.solve.require_gap") as gap):
                 self.assertEqual(v27_command()[0], sys.executable)
                 gap.assert_called_once_with(Path(sys.executable), 1)
 
@@ -58,9 +64,9 @@ class Launcher(unittest.TestCase):
         target = pgo.SOLVER / "target-train"
         binary = target / "release" / "nest"
         with (patch.dict(os.environ, IU_NEST_BIN=sys.executable, IU_TRAIN_BIN=""),
-              patch("solve.shutil.which", return_value=sys.executable),
-              patch("solve.subprocess.run") as build,
-              patch("solve.require_gap") as gap):
+              patch("solver.solve.shutil.which", return_value=sys.executable),
+              patch("solver.solve.subprocess.run") as build,
+              patch("solver.solve.require_gap") as gap):
             self.assertEqual(v27_command()[0], str(binary))
             command = build.call_args.args[0]
             self.assertEqual(command[command.index("--features") + 1], "train-gap-1mm")
@@ -89,41 +95,28 @@ class Launcher(unittest.TestCase):
             data.write_bytes(b"counters")
             (folder / "training.json").write_text(json.dumps(
                 dict(recipe={"v": 1}, sha256=pgo.digest(data))))
-            self.assertEqual(pgo.profile(folder, False), data)
+            self.assertEqual(pgo.profile(folder), data)
             data.write_bytes(b"other")
             with self.assertRaises(ValueError):
-                pgo.profile(folder, False)
+                pgo.profile(folder)
 
     def test_cached_and_fresh_profiles(self):
-        for label in ("all", "pgo"):
-            mode = speedup.MODES[label]
-            env = {"IU_PERF_DIR": str(pgo.ROOT / "runs")}
-            train = mode.cuda
-            folder = pgo.ROOT / "runs" / ("train-gap1" if train else "orders-gap0") / label
+        mode = speedup.MODES["pgo"]
+        for train in (False, True):
+            env = {"IU_PERF_DIR": str(pgo.ROOT / "perf/runs")}
+            folder = pgo.ROOT / "perf/runs" / ("train-gap1" if train else "orders-gap0") / "pgo"
             with (patch.object(pgo, "fit", return_value=Path(__file__)) as fit,
                   patch.object(pgo, "profile", return_value=Path(__file__)) as reuse,
                   patch.object(pgo, "build", return_value=Path("nest")) as build):
                 self.assertEqual(speedup.artifact(mode, env, fit=True, train=train),
                                  speedup.artifact(mode, env, train=train))
-                fit.assert_called_once_with(folder, env, mode.cuda, train)
-                reuse.assert_called_once_with(folder, mode.cuda, train)
+                fit.assert_called_once_with(folder, env, train)
+                reuse.assert_called_once_with(folder, train)
                 self.assertEqual(build.call_count, 2)
                 self.assertEqual(build.call_args.kwargs["use"], Path(__file__))
 
-    def test_gpu_flags_and_observed_calls(self):
-        for name, cache in (("gpu-base", "0"), ("gpu-avx", "0"), ("hybrid", "1"), ("all", "1")):
-            env = speedup.settings(speedup.MODES[name])
-            self.assertEqual((env["IU_CUDA"], env["IU_CUDA_CACHE"]), ("1", cache))
-        with self.assertRaises(ValueError):
-            speedup.check_gpu({"IU_CUDA_UUID": "0", "CUDA_VISIBLE_DEVICES": "0"})
-        with TemporaryDirectory() as tmp:
-            folder = Path(tmp)
-            (folder / "a.json.log").write_text("[SLOT] code=0 at=0\n[CUDA] n=4\n")
-            (folder / "b.json.log").write_text("[SLOT] code=-3 at=40\n[CUDA] CPU fallback rc=-1\n")
-            (folder / "c.json.log").write_text("")
-            self.assertEqual(speedup.gpu_activity(folder),
-                             dict(logs=3, cases_with_success=1, slot_calls=1,
-                                  compression_calls=1, reported_errors=2))
+    def test_cpu_profiles(self):
+        self.assertEqual(set(speedup.MODES), {"baseline", "avx", "cpu", "cpu-rot", "pgo"})
 
     def test_train_passes_only_sheet_binary(self):
         with TemporaryDirectory() as tmp:
@@ -160,7 +153,6 @@ class Launcher(unittest.TestCase):
                 self.assertEqual(env["IU_C_RUST"], str(int(label != "baseline")))
                 self.assertEqual(env["IU_FAST_CHECK"], str(int(label in ("cpu", "cpu-rot", "pgo"))))
                 self.assertEqual(env["IU_C_ROT_CACHE"], str(int(label == "cpu-rot")))
-                self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "")
                 self.assertTrue(json.loads((output / "speedup.json").read_text())["completed"])
 
 
