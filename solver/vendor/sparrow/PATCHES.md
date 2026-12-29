@@ -1,5 +1,9 @@
 # Local patches to sparrow 0.3.0 (rev 6186a79e)
 
+The shared strip executable enables the existing vacancy sampler for B911
+with `enable_vacancies()`. This keeps the full strip width and leaves ordinary
+non-periodic searches unchanged. Each worker still owns its own vacancy list.
+
 1. `src/optimizer/separator.rs`, `Separator::separate`: check `term.kill()` at the start of every iteration of the
    inner loop. Upstream checks it only between strikes, so one call could run for tens of seconds past its deadline on
    large or tight instances.

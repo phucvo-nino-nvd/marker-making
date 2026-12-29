@@ -11,6 +11,14 @@ use rand::Rng;
 use jagua_rs::geometry::primitives::Rect;
 use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static VACANCIES: AtomicBool = AtomicBool::new(false);
+
+/// B911 runs a single strip per process and reuses vacated boxes across its workers' moves.
+pub fn enable_vacancies() {
+    VACANCIES.store(true, Ordering::Relaxed);
+}
 
 #[derive(Debug, Clone, Copy)]
 pub struct SampleConfig {
@@ -55,7 +63,8 @@ pub fn search_placement(l: &Layout, item: &Item, ref_pk: Option<PItemKey>, mut e
         }
     }
 
-    let hints = if periodic {
+    let use_vacancies = periodic || VACANCIES.load(Ordering::Relaxed);
+    let hints = if use_vacancies {
         ref_pk.map(|id| vacate_samples(l, item, id)).unwrap_or_default()
     } else {
         Vec::new()
@@ -91,7 +100,7 @@ pub fn search_placement(l: &Layout, item: &Item, ref_pk: Option<PItemKey>, mut e
         refine_coord_desc(s, &mut evaluator, final_refine_cd_config(item), rng)
     );
 
-    if let (true, Some(pk), Some((answer, _))) = (periodic, ref_pk, final_sample) {
+    if let (true, Some(pk), Some((answer, _))) = (use_vacancies, ref_pk, final_sample) {
         let obj = &l.placed_items()[pk];
         vac_save(obj.shape().bbox(), obj.d_transf(), answer);
     }
