@@ -1,8 +1,7 @@
 .venv/
 __pycache__/
 runs/
-solver/cutting/native/*.so
-solver/cutting/native-rs/target/
+/perf/autoresearch/
 solver/target/
 solver/target-train/
 solver/target-static/
@@ -10,5 +9,3 @@ solver/bin/
 .lavish/
 *.log
 docs/01*
-
-/b911/solver/target/
