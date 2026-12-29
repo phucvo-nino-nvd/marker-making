@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import random
-import re
 import subprocess
 import sys
 
@@ -17,11 +16,8 @@ from .gap import require_gap
 class Mode:
     avx: bool = False
     checker: bool = False
-    cuda: bool = False
-    cache: bool = False
     pgo: bool = False
     rotation_cache: bool = False
-    rust_launcher: bool = False
 
 
 MODES = {
@@ -29,12 +25,7 @@ MODES = {
     "avx": Mode(avx=True),
     "cpu": Mode(avx=True, checker=True),
     "cpu-rot": Mode(avx=True, checker=True, rotation_cache=True),
-    "gpu-base": Mode(cuda=True),
-    "gpu-avx": Mode(avx=True, cuda=True),
-    "hybrid": Mode(avx=True, cuda=True, cache=True),
-    "hybrid-rust": Mode(avx=True, cuda=True, cache=True, rust_launcher=True),
     "pgo": Mode(avx=True, checker=True, pgo=True),
-    "all": Mode(avx=True, cuda=True, cache=True, pgo=True),
 }
 
 
@@ -47,67 +38,21 @@ def settings(mode):
     for name in list(env):
         if name.startswith("CARGO_PROFILE_RELEASE_") or name.endswith("_RUSTFLAGS"):
             del env[name]
-    for key, value in (("IU_C_RUST", mode.avx), ("IU_FAST_CHECK", mode.checker),
-                       ("IU_CUDA", mode.cuda), ("IU_CUDA_CACHE", mode.cache)):
-        env[key] = str(int(value))
+    env["IU_C_RUST"] = str(int(mode.avx))
+    env["IU_FAST_CHECK"] = str(int(mode.checker))
     env["IU_C_ROT_CACHE"] = str(int(mode.rotation_cache))
-    env["IU_CUDA_LAUNCHER"] = "rust" if mode.rust_launcher else "cpp"
-    if not mode.cuda:
-        env["CUDA_VISIBLE_DEVICES"] = ""
     return env
-
-
-def check_gpu(env):
-    uuid = env.get("IU_CUDA_UUID", "")
-    if (not re.fullmatch(r"GPU-[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", uuid)
-            or env.get("CUDA_VISIBLE_DEVICES") != uuid):
-        raise ValueError("Set CUDA_VISIBLE_DEVICES and IU_CUDA_UUID to the same full GPU UUID")
-    gates = env.get("IU_CUDA_GATES")
-    if not gates or not (Path(gates) / "0").is_file():
-        raise ValueError("Missing shared gate file $IU_CUDA_GATES/0")
-    with (Path(gates) / "0").open("r+b"):
-        pass
-    devices = subprocess.check_output(
-        ["nvidia-smi", "--query-gpu=uuid", "--format=csv,noheader"], text=True)
-    if uuid.lower() not in devices.lower().splitlines():
-        raise ValueError("The selected GPU is not listed by nvidia-smi")
 
 
 def artifact(mode, env, fit=False, *, train=False):
     base = Path(env.get("IU_PERF_DIR", pgo.SOLVER / "target" / "perf")).resolve()
     base /= "train-gap1" if train else "orders-gap0"
     if mode.pgo:
-        folder = base / ("all" if mode.cuda else "pgo")
-        profile = (pgo.fit(folder, env, mode.cuda, train) if fit
-                   else pgo.profile(folder, mode.cuda, train))
+        folder = base / "pgo"
+        profile = pgo.fit(folder, env, train) if fit else pgo.profile(folder, train)
         sha = pgo.digest(profile)
         return pgo.build(folder / sha, env, train=train, use=profile), sha
-    flavor = "cuda-cache" if mode.cache else ("cuda" if mode.cuda else "cpu")
-    if mode.rust_launcher:
-        flavor += "-rust"
-    return pgo.build(base / flavor, env, train=train), None
-
-
-def gpu_activity(folder):
-    """Count confirmed calls. A busy GPU gate can skip the call without logging."""
-    slots = compress = errors = observed = logs = 0
-    for path in folder.glob("*.json.log"):
-        logs += 1
-        before = slots + compress
-        with path.open(errors="replace") as stream:
-            for line in stream:
-                if "[SLOT] code=" in line:
-                    if "[SLOT] code=0 " in line:
-                        slots += 1
-                    else:
-                        errors += 1
-                elif "[CUDA] n=" in line:
-                    compress += 1
-                elif "[CUDA] CPU fallback" in line:
-                    errors += 1
-        observed += (slots + compress > before)
-    return dict(logs=logs, cases_with_success=observed, slot_calls=slots,
-                compression_calls=compress, reported_errors=errors)
+    return pgo.build(base / "cpu", env, train=train), None
 
 
 def evaluation_files(available, count, sample_seed):
@@ -120,7 +65,7 @@ def evaluation_files(available, count, sample_seed):
 
 def run_train(args, env, files):
     import bench
-    from solve import v27_command
+    from solver.solve import v27_command
 
     os.environ.update(env)
     bench.train([str(args.count), str(args.threads), "--time-limit", str(args.seconds),
@@ -129,16 +74,15 @@ def run_train(args, env, files):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog="./script/run.sh perf", description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
     for name in ("build", "fit", "orders", "train"):
         sub = actions.add_parser(name)
-        choices = [key for key, m in MODES.items()
-                   if (name != "fit" or m.pgo) and (name != "orders" or not m.cuda)]
+        choices = [key for key, mode in MODES.items() if name != "fit" or mode.pgo]
         sub.add_argument("mode", choices=choices)
         if name in ("fit", "build"):
             sub.add_argument("--train", action="store_true",
-                             help="Build for fixed sheets (1 mm). Implicit in CUDA modes.")
+                             help="Build for fixed sheets (1 mm).")
         if name in ("orders", "train"):
             sub.add_argument("--output", type=Path, required=True, help="Fresh run directory")
         if name == "train":
@@ -165,9 +109,7 @@ def main():
             parser.error("Requested threads exceed CPU affinity")
         excluded, available = pgo.split()
         files = evaluation_files(available, args.count, args.sample_seed)
-        if mode.cuda:
-            check_gpu(env)
-    train = mode.cuda or args.action == "train" or getattr(args, "train", False)
+    train = args.action == "train" or getattr(args, "train", False)
     binary, profile_sha = artifact(mode, env, args.action == "fit", train=train)
     require_gap(binary, int(train))
     env["IU_TRAIN_BIN" if train else "IU_NEST_BIN"] = str(binary)
@@ -194,11 +136,6 @@ def main():
         report["completed"] = True
     finally:
         if args.output.is_dir():
-            if mode.cuda:
-                report["gpu"] = dict(uuid=env["IU_CUDA_UUID"], **gpu_activity(args.output))
-                if not report["gpu"]["slot_calls"]:
-                    print("No successful SLOT calls. This run cannot measure slots cache.",
-                          file=sys.stderr)
             with (args.output / "speedup.json").open("x") as f:
                 json.dump(report, f, indent=2)
                 f.write("\n")

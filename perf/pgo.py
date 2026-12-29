@@ -35,25 +35,26 @@ def rustc(*args):
     return subprocess.check_output(["rustc", *args], text=True).strip()
 
 
-def recipe(cuda, train=False):
-    # Include the two vendored crates, build script, CUDA and the profiling recipe.
-    files = [p for folder in ("src", "vendor", "cuda") for p in (SOLVER / folder).rglob("*")
-             if p.suffix in {".rs", ".toml", ".cu", ".cpp", ".h", ".lock"} and p.is_file()]
-    files += [SOLVER / name for name in ("Cargo.toml", "Cargo.lock", "build.rs")]
+def recipe(train=False):
+    # Fingerprint the nest source, its vendored crates and this recipe.
+    files = [p for folder in ("src", "vendor") for p in (SOLVER / folder).rglob("*")
+             if p.suffix in {".rs", ".toml", ".lock"} and p.is_file()
+             and not p.is_relative_to(SOLVER / "src/native")]
+    files += [SOLVER / name for name in ("Cargo.toml", "Cargo.lock")]
     files.append(Path(__file__).resolve())
     source = hashlib.sha256()
     for path in sorted(files):
         source.update(str(path.relative_to(ROOT)).encode() + b"\0" + digest(path).encode())
-    return dict(source=source.hexdigest(), rustc=rustc("-vV"), cuda=cuda, seed=SEED,
+    return dict(source=source.hexdigest(), rustc=rustc("-vV"), seed=SEED,
                 gap_mm=int(train), seconds=SECONDS,
                 train={p.name: digest(p) for p in split()[0]} if train else {},
                 synthetic_orders=0 if train else FIT_COUNT)
 
 
-def profile(folder, cuda, train=False):
+def profile(folder, train=False):
     meta = json.loads((folder / "training.json").read_text())
     data = folder / "merged.profdata"
-    if meta["recipe"] != recipe(cuda, train) or meta["sha256"] != digest(data):
+    if meta["recipe"] != recipe(train) or meta["sha256"] != digest(data):
         raise ValueError("PGO recipe, toolchain, sources or counters changed. Run fit again.")
     return data
 
@@ -102,14 +103,14 @@ def _check_order(problem, out):
     return Checker(order, cache=False).check(result, limits={"max_length_mm": problem["L"]})
 
 
-def fit(folder, env, cuda, train=False):
-    from solver._sheet import check_file
+def fit(folder, env, train=False):
+    from solver.sheet import check_file
 
     tools = Path(rustc("--print", "target-libdir")).parent / "bin"
     merger = Path(os.environ.get("LLVM_PROFDATA", tools / "llvm-profdata"))
     if not merger.is_file():
         raise ValueError("Install matching llvm-tools-preview or set LLVM_PROFDATA")
-    meta = recipe(cuda, train)
+    meta = recipe(train)
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=folder) as work:
         work = Path(work)
@@ -132,7 +133,7 @@ def fit(folder, env, cuda, train=False):
                    "--seed", str(SEED)]
             if not train or i % 2:
                 cmd += ["--blocks", "1", "--rot-step", "180"]
-            run_env = dict(env, CUDA_VISIBLE_DEVICES="", IU_C_RUST="1",
+            run_env = dict(env, IU_C_RUST="1",
                            LLVM_PROFILE_FILE=str(raw / f"{i}-%p.profraw"))
             subprocess.run(cmd, env=run_env, check=True, timeout=SECONDS + 15)
             score = check_file(problem, out) if train else _check_order(problem, out)
@@ -148,4 +149,4 @@ def fit(folder, env, cuda, train=False):
         record.write_text(json.dumps(dict(recipe=meta, sha256=digest(merged)), indent=2) + "\n")
         merged.replace(folder / merged.name)
         record.replace(folder / record.name)
-    return profile(folder, cuda, train)
+    return profile(folder, train)
