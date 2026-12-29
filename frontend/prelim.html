@@ -280,7 +280,7 @@
   @media (max-width: 980px) {
     .layout { padding: 12px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .files { flex-basis: auto; height: auto; max-height: 166px; }
-    .options { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
+    .options { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
     .wide { grid-column: 1 / -1; }
     .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
     .field input, .field select { width: 100%; text-align: left; padding-inline: 9px; }
@@ -311,6 +311,7 @@
   }
   @media (max-width: 700px) {
     .options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .options [for="time"] { grid-column: 1 / -1; }
     .empty { display: flex; align-items: center; justify-content: center; text-align: left; padding: 12px; }
     .empty .icon { width: 24px; height: 24px; }
     .view { min-height: 220px; }
@@ -427,12 +428,6 @@
             <option value="set">S · Theo bộ (0° hoặc 180°)</option>
           </select>
         </label>
-        <label class="field">Thiết bị
-          <select id="device" disabled>
-            <option value="cpu">CPU</option>
-            <option value="gpu" id="gpu" disabled>GPU không khả dụng</option>
-          </select>
-        </label>
         <label class="field" for="time">Thời gian (giây)<input id="time" type="number" value="110" min="1" max="600" step="any" data-step="10" required></label>
         <label class="field" for="threads">Số luồng mỗi tệp<input id="threads" type="number" value="2" min="1" max="64" required></label>
         <label class="field" for="parallel">Số tệp chạy cùng lúc<input id="parallel" type="number" value="1" min="1" max="64" required></label>
@@ -507,6 +502,7 @@ const active = j => j && ["running", "queued"].includes(j.state);
 const sum = (list, f) => list.reduce((s, j) => s + f(j), 0);
 const decimal = (n, digits) => n.toFixed(digits).replace(".", ",");
 const area = n => `${decimal(n / 1e6, 3)} <small>m²</small>`;
+let configured = false;
 let files = new Map(), checked = new Set(), selected = null, jobs = {}, shownKey = null;
 
 function themeLabel() {
@@ -569,9 +565,8 @@ $("selectAll").onchange = e => { checked = new Set(e.target.checked ? files.keys
 
 function updateConfigSummary() {
   const direction = $("rotation").selectedOptions[0].textContent;
-  const device = $("device").value.toUpperCase();
   const time = $("time").validity.valid ? `${$("time").value} giây` : "Kiểm tra thời gian";
-  $("configSummary").textContent = `${direction} · ${device} · ${time}`;
+  $("configSummary").textContent = `${direction} · ${time}`;
 }
 
 function clearConfigError() {
@@ -612,7 +607,7 @@ $("run").onclick = async () => {
   }
   const names = [...files.keys()].filter(n => checked.has(n));
   const body = Object.fromEntries(names.map(n => [n, files.get(n)]));
-  const q = new URLSearchParams(["time", "threads", "parallel", "device", "rotation"].map(id => [id, $(id).value]));
+  const q = new URLSearchParams(["time", "threads", "parallel", "rotation"].map(id => [id, $(id).value]));
   try {
     const r = await fetch(`/run?${q}`, { method: "POST", body: JSON.stringify(body) });
     if (!r.ok) return alert(runError(r.status));
@@ -730,7 +725,7 @@ function renderSingle(j) {
   const { L, W } = files.get(selected);
   $("filename").textContent = selected;
   $("sheetSize").textContent = L && W ? `${L} × ${W} mm` : "";
-  $("runConfig").textContent = j ? `${j.device.toUpperCase()} · ${$("rotation").querySelector(`option[value="${j.rotation}"]`).textContent}` : "";
+  $("runConfig").textContent = j ? `${$("rotation").querySelector(`option[value="${j.rotation}"]`).textContent}` : "";
   metric("state", j ? STATES[j.state] : "Chưa tính");
   metric("elapsed", j && j.elapsed != null ? `${j.elapsed.toFixed(0)} <small>/ ${j.time} s</small>` : "–");
   $("bar").style.width = j && j.elapsed != null ? Math.min(100, j.elapsed / j.time * 100) + "%" : 0;
@@ -783,14 +778,9 @@ async function poll() {
 
 async function refresh() {
   const status = await (await fetch("/status")).json();
-  if ($("device").disabled) {
+  if (!configured) {
+    configured = true;
     $("parallel").value = Math.min(+$("parallel").max, Math.max(1, Math.floor(status.cpus / 4)));
-    if (status.gpu) {
-      $("gpu").disabled = false;
-      $("gpu").textContent = "GPU";
-      $("device").value = "gpu";
-    }
-    $("device").disabled = false;
     updateConfigSummary();
   }
   jobs = status.jobs;

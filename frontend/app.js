@@ -88,7 +88,7 @@ $("options").addEventListener("invalid", () => $("options").showPopover(), true)
 
 const files = new Map();
 let current = null, serial = 0, editor = null;
-let info = { max_parallel: 1, max_seconds: 3600, gpu: false };
+let info = { max_parallel: 1, max_seconds: 3600 };
 const selectedFiles = () => [...files.values()].filter(f => f.checked);
 const active = f => Boolean(f?.job);
 const sheetMode = () => !!current?.sheet;
@@ -254,7 +254,7 @@ function readOptions() {
     limits[key] = input.valueAsNumber;
   }
   const options = {
-    task: task(), rotation: $("rotation").value, limits, device: $("device").value,
+    task: task(), rotation: $("rotation").value, limits,
     seconds: $("seconds").valueAsNumber, seed: 223
   };
   if (options.task === "marker" && $("manualMix").checked) {
@@ -550,12 +550,11 @@ function renderContent() {
 }
 
 // Fixed sheets and size-based orders share the picker, toolbar and file list.
-// Keep their time and device settings separate when the selected file changes.
+// Keep their time and parallelism settings separate when the selected file changes.
 const settings = {
-  sheet: { seconds: 110, parallel: 1, device: "cpu" },
-  order: { seconds: 15, parallel: 1, device: "cpu" }
+  sheet: { seconds: 110, parallel: 1 },
+  order: { seconds: 15, parallel: 1 }
 };
-let machine = { gpu: false, cpus: 4 };
 function configureSolver(initial = false) {
   const sheet = sheetMode();
   const previous = sheet ? settings.order : settings.sheet;
@@ -563,7 +562,6 @@ function configureSolver(initial = false) {
   if (!initial) for (const key of Object.keys(previous)) previous[key] = $(key).value;
   $("seconds").max = sheet ? 600 : info.max_seconds;
   $("parallel").max = sheet ? 64 : info.max_parallel;
-  $("device").querySelector('[value="gpu"]').disabled = !(sheet ? machine.gpu : info.gpu);
   for (const key of Object.keys(next)) $(key).value = next[key];
 }
 
@@ -604,7 +602,7 @@ function renderSheet() {
   $("state").textContent = sheetStates[j?.state] || "";
   $("state").className = "status" + (j?.valid ? " good" : j?.state === "failed" ? " bad" : "");
   $("subtitle").textContent = `Tấm vải cố định · ${f.input.L} × ${f.input.W} mm · ${f.input.pieces.length} loại rập`;
-  $("sheetConfig").textContent = j ? `${j.device.toUpperCase()} · ${rotationLabels[j.rotation]}` : "";
+  $("sheetConfig").textContent = j ? `${rotationLabels[j.rotation]}` : "";
   message("warnings");
   message("jobError", f.error);
   message("optionError");
@@ -642,7 +640,7 @@ function renderSheet() {
 
 async function runSheets(selected) {
   const query = new URLSearchParams({ time: $("seconds").value });
-  for (const id of ["threads", "parallel", "device", "rotation"]) query.set(id, $(id).value);
+  for (const id of ["threads", "parallel", "rotation"]) query.set(id, $(id).value);
   try {
     $("run").disabled = true;
     const body = Object.fromEntries(selected.map(f => [f.name, f.input]));
@@ -651,7 +649,7 @@ async function runSheets(selected) {
     for (const f of selected) {
       f.error = null;
       f.job = newJob(+query.get("time"));
-      f.score = { state: "queued", device: query.get("device"), rotation: query.get("rotation") };
+      f.score = { state: "queued", rotation: query.get("rotation") };
     }
     renderFiles();
     renderOptions();
@@ -1152,9 +1150,9 @@ $("report").onclick = () => saveFile(exportName(current, "html"), report(current
 async function initialize() {
   if (previewOnly) return;
   try {
-    [info, machine] = await Promise.all([api("info"), fetch("/status").then(r => r.json())]);
+    const [config, machine] = await Promise.all([api("info"), fetch("/status").then(r => r.json())]);
+    info = config;
     settings.sheet.parallel = Math.min(64, Math.max(1, Math.floor(machine.cpus / 4)));
-    settings.sheet.device = machine.gpu ? "gpu" : "cpu";
     settings.order.parallel = info.max_parallel;
     settings.order.seconds = Math.min(info.max_seconds, 15);
     configureSolver(true);

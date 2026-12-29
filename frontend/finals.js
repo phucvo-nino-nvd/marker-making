@@ -127,7 +127,7 @@ $("closeHelp").onclick = () => $("guide").close();
 
 const files = new Map();
 let current = null, serial = 0, editor = null;
-let info = { samples: [], sample_info: [], max_parallel: 1, max_seconds: 600, gpu: false };
+let info = { samples: [], sample_info: [], max_parallel: 1, max_seconds: 600 };
 const selectedFiles = () => [...files.values()].filter(f => f.checked);
 const active = f => Boolean(f?.job);
 const task = () => $("options").elements.task.value;
@@ -358,7 +358,7 @@ function readOptions() {
     limits[key] = input.valueAsNumber;
   }
   const options = {
-    task: task(), rotation: $("rotation").value, limits, device: info.gpu ? $("device").value : "cpu",
+    task: task(), rotation: $("rotation").value, limits,
     seconds: $("seconds").valueAsNumber
   };
   if (options.task === "marker" && $("manualMix").checked) {
@@ -1791,7 +1791,6 @@ async function initialize() {
     info = { ...info, ...await api("info") };
     $("seconds").max = info.max_seconds;
     $("seconds").value = Math.min(info.max_seconds, 60);
-    $("device").querySelector('[value="gpu"]').disabled = !info.gpu;
     $("directions").querySelector('[data-mode="any"]').hidden = !info.any_rotation;
     $("rotation").querySelector('[value="any"]').disabled = !info.any_rotation;
     renderSamples();

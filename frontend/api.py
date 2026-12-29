@@ -93,7 +93,6 @@ def failure(handler, code, message):
 class Job:
     work: Path
     seconds: float
-    device: str
     created: float
     state: str = "queued"
     version: int = 0
@@ -125,12 +124,9 @@ class Job:
         # A cancelled worker can leave temporary marker inputs behind.
         # Put them in its job directory so normal expiry also cleans them.
         env["TMPDIR"] = str(self.work.resolve())
-        if self.device == "cpu":
-            env["CUDA_VISIBLE_DEVICES"] = ""
-            env.pop("IU_CUDA_UUID", None)
         with (self.work / "error.txt").open("wb") as error:
             self.proc = subprocess.Popen(
-                [sys.executable, "-m", "solver.cutting", self.work / "request.json", self.path, "--request"],
+                [sys.executable, "-m", "solver.cutting.cli", self.work / "request.json", self.path, "--request"],
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=error, cwd=ROOT,
                 env=env, start_new_session=True)
         self.started = time.monotonic()
@@ -178,7 +174,6 @@ class CuttingService:
         self.max_seconds = max(1, int(os.getenv("CUTTING_WEB_SECONDS", "3600")))
         self.jobs = {}
         self.lock = threading.RLock()
-        self.gpu = False
 
     def tick(self):
         with self.lock:
@@ -208,11 +203,8 @@ class CuttingService:
     def enqueue(self, req):
         _, order, mix = validate_request(req)
         seconds = req.get("seconds", 15)
-        device = req.get("device", "cpu")
         if seconds > self.max_seconds:
             raise ValueError(f"Máy chủ cho phép chạy tối đa {self.max_seconds} giây.")
-        if device == "gpu" and not self.gpu:
-            raise ValueError("Máy chủ chưa hỗ trợ GPU khi lập kế hoạch cắt.")
         # HTTP resource guards. They do not change the user's order or mix.
         if (mix and sum(n*c for n, c in zip(mix, order.counts)) > 10000
                 or any(c > 10000 for c in order.counts)
@@ -222,7 +214,7 @@ class CuttingService:
         with self.lock:
             if sum(job.end is None for job in self.jobs.values()) >= 64:
                 return None
-            job = Job(self.work / token, seconds, device, time.monotonic())
+            job = Job(self.work / token, seconds, time.monotonic())
             job.work.mkdir(mode=0o700)
             (job.work / "request.json").write_text(json.dumps(req, allow_nan=False))
             self.jobs[token] = job
@@ -233,7 +225,7 @@ class CuttingService:
             return static_file(handler, route)
         if route == "/api/info":
             samples = sample_catalogue()
-            return reply(handler, 200, dict(gpu=self.gpu, max_parallel=self.parallel,
+            return reply(handler, 200, dict(max_parallel=self.parallel,
                                             max_seconds=self.max_seconds, sample_info=samples,
                                             samples=[s["name"] for s in samples],
                                             any_rotation=True, any_angles=False,

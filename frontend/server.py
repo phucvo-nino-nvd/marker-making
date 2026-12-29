@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 
 from frontend.api import CuttingService, JOB_TTL, STATIC
 from perf.gap import require_gap
-from solver._sheet import check, set_area
+from solver.sheet import check, set_area
 
 PORT = int(os.environ.get("PORT", 8000))
 # Fixed sheets need the 1 mm build. The default Cargo target belongs to orders.
@@ -38,14 +38,6 @@ MAX_PARALLEL = int(os.environ.get("MAX_PARALLEL", 64))
 MAX_THREADS = int(os.environ.get("MAX_THREADS", 64))
 MAX_SECONDS = 600
 MAX_BODY = 64 << 20
-GPU_AVAILABLE = (
-    os.getenv("IU_CUDA") == "1"
-    and os.getenv("IU_CUDA_UUID", "").startswith("GPU-")
-    and os.getenv("CUDA_VISIBLE_DEVICES") == os.getenv("IU_CUDA_UUID")
-    and bool(os.getenv("IU_CUDA_GATES"))
-    and os.access(Path(os.environ["IU_CUDA_GATES"]) / "0", os.R_OK | os.W_OK)
-)
-DEFAULT_DEVICE = "gpu" if GPU_AVAILABLE else "cpu"
 
 lock = threading.Lock()
 jobs = {}
@@ -78,11 +70,7 @@ def launch(j):
     cmd = [binary, j["dir"] / "input.json", output(j), "--time-limit", str(j["time"]), "--threads", str(j["threads"])]
     if j["rotation"] != "free":
         cmd.extend(["--rotation", j["rotation"]])
-    env = os.environ.copy()
-    if j["device"] == "cpu":
-        env["CUDA_VISIBLE_DEVICES"] = ""
-        env.pop("IU_CUDA_UUID", None)
-    j["proc"] = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    j["proc"] = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     j.update(state="running", start=time.monotonic(), end=None, score={}, mtime=None)
 
 
@@ -121,11 +109,9 @@ def schedule(stop=None):
         time.sleep(TICK)
 
 
-def enqueue(files, seconds, threads, device, rotation):
-    if device not in ("cpu", "gpu") or rotation not in ("free", "fixed", "set"):
-        raise ValueError("Thiết bị hoặc hướng xoay không hợp lệ.")
-    if device == "gpu" and not GPU_AVAILABLE:
-        raise ValueError("Máy chủ này chưa hỗ trợ tăng tốc bằng GPU.")
+def enqueue(files, seconds, threads, rotation):
+    if rotation not in ("free", "fixed", "set"):
+        raise ValueError("Hướng xoay không hợp lệ.")
     for name, inp in files.items():
         assert isinstance(inp, dict) and inp["L"] > 0 and inp["W"] > 0 and inp["pieces"], f"{name} không phải tệp rập hợp lệ."
     for name, inp in files.items():
@@ -134,7 +120,7 @@ def enqueue(files, seconds, threads, device, rotation):
         d = WORK / hashlib.sha1(name.encode()).hexdigest()[:16]
         d.mkdir(exist_ok=True)
         upper = int(inp["L"] * inp["W"] // set_area(inp))
-        jobs[name] = dict(inp=inp, dir=d, time=seconds, threads=threads, device=device, rotation=rotation,
+        jobs[name] = dict(inp=inp, dir=d, time=seconds, threads=threads, rotation=rotation,
                           upper=upper, state="queued", start=None, end=None, score={}, mtime=None)
 
 
@@ -144,7 +130,7 @@ def summary(j):
     elapsed = None if j["start"] is None else (j["end"] or time.monotonic()) - j["start"]
     s = j["score"]
     return {"state": j["state"], "elapsed": elapsed, "time": j["time"], "upper": j["upper"],
-            "device": j["device"], "rotation": j["rotation"],
+            "rotation": j["rotation"],
             "n": s.get("n"), "valid": s.get("valid"), "utilization": s.get("utilization"), "WA": s.get("WA")}
 
 
@@ -209,7 +195,7 @@ class Handler(BaseHTTPRequestHandler):
             self.job_file(q, "output.json", "application/json")
         elif url.path == "/status":
             with lock:
-                body = {"cpus": os.cpu_count(), "gpu": GPU_AVAILABLE, "jobs": {name: summary(j) for name, j in jobs.items()}}
+                body = {"cpus": os.cpu_count(), "jobs": {name: summary(j) for name, j in jobs.items()}}
             self.reply(200, json.dumps(body).encode())
         else:
             self.reply(404)
@@ -248,10 +234,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(503, json.dumps({"error": "Vòng loại cần bản nest có khe 1 mm. Hãy chạy ./script/setup.sh và kiểm tra biến NEST."}).encode())
         try:
             files = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if q.get("device", ["cpu"])[0] != "cpu":
+                raise ValueError("Máy chủ chỉ hỗ trợ CPU.")
             with lock:
                 parallel = min(MAX_PARALLEL, max(1, int(q["parallel"][0])))
                 enqueue(files, max(1.0, min(MAX_SECONDS, float(q["time"][0]))), min(MAX_THREADS, max(1, int(q["threads"][0]))),
-                        q.get("device", [DEFAULT_DEVICE])[0], q.get("rotation", ["free"])[0])
+                        q.get("rotation", ["free"])[0])
                 settings["parallel"] = parallel
         except Exception as exc:
             return self.reply(400, json.dumps({"error": f"{type(exc).__name__}: {exc}"}).encode())
