@@ -1,0 +1,171 @@
+{
+  "kind": "local CPU experimental build, code not included",
+  "base": "a403ddfc7e7d1c2d479112b44b06af234e67da83",
+  "solver": "order",
+  "seed": 223,
+  "jobs": 5,
+  "rotation": "free",
+  "samples": [
+    {
+      "checkpoint_s": 10,
+      "valid_orders": 11,
+      "valid_plans": 33,
+      "strict_plans": 29,
+      "utilization_pct": 83.92137351326679,
+      "length_m": 7266.430104063631,
+      "markers": 66,
+      "latest_write_s": 9.985193299999992
+    },
+    {
+      "checkpoint_s": 30,
+      "valid_orders": 11,
+      "valid_plans": 33,
+      "strict_plans": 30,
+      "utilization_pct": 84.54799759651505,
+      "length_m": 7212.919189658232,
+      "markers": 63,
+      "latest_write_s": 29.83521010000004
+    },
+    {
+      "checkpoint_s": 60,
+      "valid_orders": 11,
+      "valid_plans": 33,
+      "strict_plans": 30,
+      "utilization_pct": 84.96001075602466,
+      "length_m": 7178.17952317583,
+      "markers": 58,
+      "latest_write_s": 59.9615649000001
+    },
+    {
+      "checkpoint_s": 120,
+      "valid_orders": 11,
+      "valid_plans": 33,
+      "strict_plans": 30,
+      "utilization_pct": 85.24551191319826,
+      "length_m": 7154.335600589603,
+      "markers": 54,
+      "latest_write_s": 119.9601110000001
+    },
+    {
+      "checkpoint_s": 300,
+      "valid_orders": 11,
+      "valid_plans": 33,
+      "strict_plans": 33,
+      "utilization_pct": 85.49570466603441,
+      "length_m": 7133.506008702769,
+      "markers": 50,
+      "latest_write_s": 299.9585963000002
+    },
+    {
+      "checkpoint_s": 600,
+      "valid_orders": 11,
+      "valid_plans": 33,
+      "strict_plans": 33,
+      "utilization_pct": 85.65711653373336,
+      "length_m": 7119.95035893298,
+      "markers": 55,
+      "latest_write_s": 597.1796940000002
+    }
+  ],
+  "cases_600s": [
+    {
+      "case": "228",
+      "utilization_pct": 82.55330124568933,
+      "length_m": 726.3629599171212,
+      "fabric_m2": 1089.544439875682,
+      "pattern_m2": 899.45490365623,
+      "markers": 4,
+      "elapsed_s": 597.3693481
+    },
+    {
+      "case": "232161",
+      "utilization_pct": 84.7605695566969,
+      "length_m": 706.7474047910208,
+      "fabric_m2": 1060.1211071865312,
+      "pattern_m2": 898.564688442065,
+      "markers": 8,
+      "elapsed_s": 597.2639733999999
+    },
+    {
+      "case": "282626",
+      "utilization_pct": 88.56792137192004,
+      "length_m": 678.9416336591571,
+      "fabric_m2": 1018.4124504887357,
+      "pattern_m2": 901.9867383907075,
+      "markers": 4,
+      "elapsed_s": 597.1862143999999
+    },
+    {
+      "case": "44720",
+      "utilization_pct": 87.470388104003,
+      "length_m": 688.9873493480835,
+      "fabric_m2": 1033.4810240221252,
+      "pattern_m2": 903.9898626933775,
+      "markers": 6,
+      "elapsed_s": 597.2754393000002
+    },
+    {
+      "case": "54304",
+      "utilization_pct": 86.25882613166792,
+      "length_m": 693.088476001333,
+      "fabric_m2": 1039.6327140019996,
+      "pattern_m2": 896.774975178925,
+      "markers": 8,
+      "elapsed_s": 597.3732320000001
+    },
+    {
+      "case": "9968",
+      "utilization_pct": 81.63717787109275,
+      "length_m": 800.4841976207795,
+      "fabric_m2": 1112.6730346928834,
+      "pattern_m2": 908.3548644559148,
+      "markers": 6,
+      "elapsed_s": 597.3055184
+    },
+    {
+      "case": "IN51",
+      "utilization_pct": 86.61485433859994,
+      "length_m": 697.5665257567582,
+      "fabric_m2": 1046.3497886351372,
+      "pattern_m2": 906.2943452985725,
+      "markers": 5,
+      "elapsed_s": 597.2899116000001
+    },
+    {
+      "case": "PPJ-QJM-002-100CT",
+      "utilization_pct": 86.86506064163147,
+      "length_m": 688.9432932675554,
+      "fabric_m2": 1033.4149399013331,
+      "pattern_m2": 897.6765142249725,
+      "markers": 4,
+      "elapsed_s": 597.1140570999999
+    },
+    {
+      "case": "V3207-BLUE",
+      "utilization_pct": 82.85065811068316,
+      "length_m": 724.771854592842,
+      "fabric_m2": 1087.157781889263,
+      "pattern_m2": 900.71737699676,
+      "markers": 5,
+      "elapsed_s": 597.3060387
+    },
+    {
+      "case": "Z80252",
+      "utilization_pct": 89.14334250292521,
+      "length_m": 675.0415379603289,
+      "fabric_m2": 1012.5623069404935,
+      "pattern_m2": 902.6318853314849,
+      "markers": 4,
+      "elapsed_s": 597.3043254000002
+    },
+    {
+      "case": "dev3-105-pcs",
+      "utilization_pct": 96.11011624723493,
+      "length_m": 39.015126018,
+      "fabric_m2": 58.522689027,
+      "pattern_m2": 56.2462244548575,
+      "markers": 1,
+      "elapsed_s": 597.1362510999998
+    }
+  ]
+}

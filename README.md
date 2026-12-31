@@ -67,6 +67,8 @@ Lectra and GarmentCodeData orders come only from their test splits. Each source 
 
 The 100 orders measured so far are 47 from Lectra, 47 from GarmentCodeData, 4 from Open+Pattern and 2 from ESICUP.
 
+For the A100 experiments, see the [GPU research notes](gpu_research/README.md) and [team handoff prompt](gpu_research/HANDOFF.md). The experimental kernels are opt-in.
+
 ## Project structure
 
 ```text

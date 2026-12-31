@@ -1,0 +1,5 @@
+/evidence/
+/reports/
+*.tgz
+*.tar.gz
+__pycache__/
